@@ -1,0 +1,5 @@
+# Prompt — subagentes independentes (uma tarefa por papel)
+
+Ticket [R-XXX / #FILHO], PR [URL], worktree [PATH], HEAD [SHA]. Papel atribuído: [STANDARDS | SPEC | VALIDATOR]. Não implementar, não fazer merge, não fechar issue, não modificar evidências; usar mesmo HEAD e coordenar acesso à worktree. Carregue AGENTS.md e skills relevantes.
+
+STANDARDS: revisar diff, manutenção, segurança, autorização, integrações, migrations, invariantes e regressões. SPEC: conferir cada requisito, checklist, contratos, dependências, escopo e rastreabilidade; distinguir inferência, mock e fato verificado. VALIDATOR: executar testes pertinentes, negativos, regressão, lint/build, smoke e conferir CI; para UI, navegador e comparação API/UI; para fontes, recorte oficial autorizado ou blocker registrado. Sem mascarar erros e sem compressão de resultados críticos. Relate achados com severidade/arquivo/linha, resultados, comandos e links; indique PASS/FAIL/BLOCKED no HEAD exato. Se mudar HEAD, revisar e validar de novo.

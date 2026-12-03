@@ -1,0 +1,70 @@
+{
+  "synthetic": true,
+  "municipality_ibge": "4207304",
+  "records": [
+    {
+      "source": "municipal_loa_demo",
+      "code": "02",
+      "budget_year": 2026,
+      "origin_sphere": "municipal",
+      "amount": "400000.00",
+      "object": "Pavimentação Rua Exemplo",
+      "allocation_id": "demo-a"
+    },
+    {
+      "source": "tce_demo",
+      "code": "02",
+      "budget_year": 2026,
+      "origin_sphere": "municipal",
+      "amount": "400000.00",
+      "object": "Pavimentação Rua Exemplo",
+      "same_fact_as": "demo-a"
+    },
+    {
+      "source": "municipal_loa_demo",
+      "code": "02",
+      "budget_year": 2025,
+      "origin_sphere": "municipal",
+      "amount": "100000.00",
+      "object": "Pavimentação Rua Exemplo"
+    },
+    {
+      "source": "local_finance_demo",
+      "allocation_id": "demo-a",
+      "stage": "received",
+      "amount": "200000.00",
+      "event_id": "ev1"
+    },
+    {
+      "source": "local_finance_demo",
+      "allocation_id": "demo-a",
+      "stage": "paid_local",
+      "amount": "70000.00",
+      "event_id": "ev2"
+    },
+    {
+      "source": "local_finance_demo",
+      "allocation_id": "demo-a",
+      "stage": "paid_local",
+      "amount": "10000.00",
+      "reverses": "ev2",
+      "event_id": "ev3"
+    }
+  ],
+  "external_project": {
+    "system": "demo",
+    "id": "project-01",
+    "object": "Pavimentação Rua Exemplo",
+    "cost": "514151.03",
+    "link_status": "candidate"
+  },
+  "expected": {
+    "2026_unique_allocated": "400000.00",
+    "2025_unique_allocated": "100000.00",
+    "received": "200000.00",
+    "local_paid_net": "60000.00",
+    "estimated_balance_if_complete": "140000.00",
+    "confirmed_project_links": 0,
+    "counterpart": null
+  }
+}

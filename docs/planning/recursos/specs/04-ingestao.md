@@ -1,0 +1,34 @@
+# 04 — Ingestão e integração
+
+## Adapter contract
+Interface conceitual Go: `Discover(ctx) -> DatasetManifest`, `Extract(ctx, partition, cursor) -> Batch`, `Normalize(ctx, raw, mappingVersion) -> Observations`, `Checkpoint(ctx, runID)`. Cada manifesto tem source_id, dataset_id, adapter_version, schema_version, auth_ref, coverage, pagination_type, cadence, keys, source_timezone, license, visibility. Batch possui raw artifact SHA-256, fetched_at UTC, http metadata não secreta, row_count, next_cursor, source watermark e partition. Nenhum adapter recebe credenciais de outro tenant.
+
+## Ciclo
+1. Scheduler gera partições (fonte, dataset, tenant se privado, UF/município/ano/período conforme filtro real). `run_key` único por janela; locks por partição e lease. Prioridade manual respeita quotas.
+2. Fetch HTTPS, allowlist de hosts, timeout inicial 30s ajustável, máximo 3 tentativas com backoff+jitter e Retry-After; 401/403 interrompem e alertam, 429 respeita limite, 5xx retomável. SSRF, zip bomb e path traversal bloqueados; tamanho máximo configurável; CSV streaming sem carregar arquivo inteiro.
+3. Raw append-only: armazenar payload e hash, headers pertinentes, URL sanitizada, snapshot_id; não guardar tokens, conta bancária ou identificadores pessoais desnecessários (raw restrito ou redigido conforme classificação). Identidade da observação = fonte+dataset+external_key+hash, não timestamp de coleta. Lote incompleto não é publicado como snapshot completo.
+4. Parsing: detectar encoding UTF-8/Latin-1 conforme contrato; CSV delimitador explícito, XLSX cabeçalho/aba, PDF texto com indicação de página e revisão. Preservar zeros de identificadores. Converter datas conforme layout, moeda decimal em BRL, preservar original; formato ambíguo vira erro. Não interpretar célula vazia como 0.
+5. Validar esquema, escopo, campos mínimos, valores monetários, datas e referências; classificar fatal (schema drift, cobertura não confiável) ou row-level (quarentena). Informar contagem de entrada, aceitas, rejeitadas, ignoradas, duplicadas e publicadas; nenhuma perda silenciosa.
+6. Resolver identidade canônica e materializar assertions por campo. Dedupe por chaves oficiais; candidatos sem ID vão para conciliação. Publish transacional por batch/partição fechada, versionar valores selecionados, outbox. Cursor só avança após commit.
+7. Controle de completude: fechamento de partição, total fornecido quando existir, fingerprint de colunas, lacunas de páginas, cobertura por período. Se origem não expõe total, declarar completude desconhecida. Ausência em snapshot parcial não é remoção; snapshot completo repetido + evidência de cancelamento pode marcar inativo, nunca apagar histórico.
+8. Reprocessar por versão de mapping a partir do raw; manter antes/depois, promover após teste e diffs. Retificações no mesmo ID geram revisão. Janela incremental com sobreposição (proposta 30 dias) quando watermark confiável, recarga mensal de períodos recentes e varredura histórica sob demanda.
+
+## Agenda proposta (não SLA dos portais)
+- IBGE mensal; CGU diária com arquivos conforme publicação; Transferegov APIs diariamente, CSV conforme manifesto; SC Transferências e TCE diariamente se automatizáveis; Diário oficial diário; transparência municipal diária ou semanal conforme exportação; Sheets diariamente e manual; PNCP e Siconfi por publicação.
+- Expor last_attempt, last_success, published_at, freshness, rows e coverage. Jobs falhos preservam snapshot anterior marcado stale. Alertar após 2 ciclos perdidos. Reprocessamento autenticado e auditado.
+
+## Planilha Convênios — mapeamento granular (leitura)
+Cabeçalhos constatados em amostras; discovery deve medir última linha e validar variações, colunas e abas. Mapear pelo nome normalizado + posição, versionado; duplicidade de cabeçalho exige definição explícita. Pular linhas 1 de abas de vereadores (metadado solto), cabeçalho linha 2. Demais abas cabeçalho linha 1. Proibido modificar a origem.
+
+| Aba | Colunas/posições observadas | Destino |
+|---|---|---|
+| CONVÊNIO ESTADO | A objeto, B situação (rótulo “Coluna 2”), C portaria, D DOE, E secretaria, F convênio, G vigência, H prioridade, I SGP-e, J memorando, K setor, L valor estado, N situação SGPE, O observações | instrumento, refs, valor informado, workflow interno |
+| UNIÃO | A objeto (cabeçalho irregular), B situação, C observações, D código proposta/convênio, E ano, F portaria/operação (pode conter código emenda), H vigência, I prioridade, J emenda/programa, K órgão, L secretaria/ministério, M memorando, N setor, O última movimentação, P valor União, Q cabeçalho repetido “VALOR UNIÃO” porém texto de relatório | observação interna, instrumentos e candidatos de emenda; não inferir tipo do campo sem parse/validação |
+| EMENDAS ESTADUAIS | A LOA, B ano LOA, C portaria, D data, E emenda, F ano, G objeto, H situação, I valor, J pago (amostras datas), K conta função, L deputado, M memorando, N setor, O data movimentação, P observações | emenda/ano/autor, status, data informada; não inferir montante pago pela coluna J |
+| EMENDAS VEREADORES 2025-2026 / 2024-2025 | A objeto, B situação, C emenda, D vereador, E beneficiário, F secretaria, G unidade orçamentária, H prioridade, I natureza despesa, J memorando, K setor, L data, M valor, O observações | emenda municipal + exercício a confirmar na LOA; preservar período de aba e nº com zeros, autor individual/bancada |
+| CONVÊNIO ESTADO-PORTARIA NÃO PUBLICADA AINDA | A objeto, B situação, C portaria, D DOE, E secretaria, F convênio, G vigência, H prioridade, I SGP-e, J memorando, K setor, L valor, N situação SGPE, O observações | intenção/proposta sem instrumento publicado; não criar código fictício ou incluir como recebido |
+
+Abas complementares: OBRAS EM ANDAMENTO, ` OBRAS FINALIZADAS` (espaço inicial), PRESTAÇÃO DE CONTAS, CONTAS RECURSOS. As primeiras três após discovery/autorizações e mapeamento; a última fora do MVP por dados bancários. Excluir colunas bancárias (M na aba estadual/portaria; G União; N vereadores); conteúdo livre passa por classificação e redaction. Linha/aba/GID são localizadores, não chaves estáveis após reordenação. Se IDs múltiplos separados por “e”, produzir candidatos individuais e preservar relação; não repetir total em cada candidato. Se valor misturar total e parcelas em texto, registrar total e componentes separadamente, exigir conferência de soma. Snapshot de planilha com revisão/timestamp e range; se alteração durante leitura, refazer snapshot limitado. Usar service account/OAuth autorizado read-only, não share público.
+
+## Imports manuais
+Wizard: escolher fonte/dataset, período, filtros, licença, visibilidade; upload CSV/XLSX/PDF; prévia e mapeamento versionado; report de colunas, amostra, erros, hash; aprovação e commit idempotente. Fonte manual continua manual; UI indica data da exportação e data da ingestão. Reupload mesmo hash não duplica. Guardar documento original sob política de acesso.

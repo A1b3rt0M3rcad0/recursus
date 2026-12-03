@@ -1,0 +1,412 @@
+{
+  "version": 2,
+  "repository": "A1b3rt0M3rcad0/recursos",
+  "default_branch_at_last_check": "master",
+  "parent_title": "RECURSOS — Implementação da plataforma (MVP + expansão)",
+  "parent_key": "RECURSOS-EPIC-v2",
+  "tickets": [
+    {
+      "key": "R-001",
+      "title": "Bootstrap do repositório e CI",
+      "file": "issues/R-001-bootstrap-do-repositorio-e-ci.md",
+      "dependencies": [],
+      "wave": 1,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "foundation, CI, compose, configs globais do repositório"
+    },
+    {
+      "key": "R-002",
+      "title": "Discovery de fontes federais e IBGE",
+      "file": "issues/R-002-discovery-de-fontes-federais-e-ibge.md",
+      "dependencies": [
+        "R-001"
+      ],
+      "wave": 2,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "discovery/federal, discovery/ibge"
+    },
+    {
+      "key": "R-003",
+      "title": "Discovery de fontes estaduais e TCE",
+      "file": "issues/R-003-discovery-de-fontes-estaduais-e-tce.md",
+      "dependencies": [
+        "R-001"
+      ],
+      "wave": 2,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "discovery/sc, discovery/tce"
+    },
+    {
+      "key": "R-004",
+      "title": "Discovery municipal e planilha de Convênios",
+      "file": "issues/R-004-discovery-municipal-e-planilha-de-convenios.md",
+      "dependencies": [
+        "R-001"
+      ],
+      "wave": 2,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "discovery/municipal, discovery/sheets"
+    },
+    {
+      "key": "R-005",
+      "title": "Geografia, identidade e tenancy",
+      "file": "issues/R-005-geografia-identidade-e-tenancy.md",
+      "dependencies": [
+        "R-001"
+      ],
+      "wave": 2,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "geography, tenant, migrations/geografia"
+    },
+    {
+      "key": "R-006",
+      "title": "Autenticação, RBAC e trilha de auditoria",
+      "file": "issues/R-006-autenticacao-rbac-e-trilha-de-auditoria.md",
+      "dependencies": [
+        "R-005"
+      ],
+      "wave": 3,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "auth, authorization, audit, migrations/auth"
+    },
+    {
+      "key": "R-007",
+      "title": "Registro de fontes, raw storage e manifests",
+      "file": "issues/R-007-registro-de-fontes-raw-storage-e-manifests.md",
+      "dependencies": [
+        "R-005"
+      ],
+      "wave": 3,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "source, storage, observations, migrations/source"
+    },
+    {
+      "key": "R-008",
+      "title": "Scheduler, fila, checkpoints e sincronização",
+      "file": "issues/R-008-scheduler-fila-checkpoints-e-sincronizacao.md",
+      "dependencies": [
+        "R-007"
+      ],
+      "wave": 4,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "worker, scheduler, sync, migrations/sync"
+    },
+    {
+      "key": "R-009",
+      "title": "Core canônico de emendas e instrumentos",
+      "file": "issues/R-009-core-canonico-de-emendas-e-instrumentos.md",
+      "dependencies": [
+        "R-005",
+        "R-007"
+      ],
+      "wave": 4,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "amendment, agreement, allocation, migrations/core"
+    },
+    {
+      "key": "R-010",
+      "title": "Core de eventos financeiros e atribuição",
+      "file": "issues/R-010-core-de-eventos-financeiros-e-atribuicao.md",
+      "dependencies": [
+        "R-009"
+      ],
+      "wave": 5,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "financial, transfer, migrations/financial"
+    },
+    {
+      "key": "R-011",
+      "title": "Parser, normalização e quarentena",
+      "file": "issues/R-011-parser-normalizacao-e-quarentena.md",
+      "dependencies": [
+        "R-007",
+        "R-009"
+      ],
+      "wave": 5,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "parsers, quarantine, manual-import"
+    },
+    {
+      "key": "R-012",
+      "title": "Identidade, deduplicação e precedência",
+      "file": "issues/R-012-identidade-deduplicacao-e-precedencia.md",
+      "dependencies": [
+        "R-010",
+        "R-011"
+      ],
+      "wave": 6,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "identity, deduplication, assertions, migrations/dedup"
+    },
+    {
+      "key": "R-013",
+      "title": "Adapter CGU Portal da Transparência",
+      "file": "issues/R-013-adapter-cgu-portal-da-transparencia.md",
+      "dependencies": [
+        "R-002",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/cgu"
+    },
+    {
+      "key": "R-014",
+      "title": "Adapter Transferegov Especiais",
+      "file": "issues/R-014-adapter-transferegov-especiais.md",
+      "dependencies": [
+        "R-002",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/transferegov_especiais"
+    },
+    {
+      "key": "R-015",
+      "title": "Adapters Transferegov Parcerias e Discricionárias",
+      "file": "issues/R-015-adapters-transferegov-parcerias-e-discricionarias.md",
+      "dependencies": [
+        "R-002",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/transferegov_parcerias, adapters/transferegov_discricionarias"
+    },
+    {
+      "key": "R-016",
+      "title": "Adapter SC Transferências e SEF",
+      "file": "issues/R-016-adapter-sc-transferencias-e-sef.md",
+      "dependencies": [
+        "R-003",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/sc_transferencias, adapters/sef"
+    },
+    {
+      "key": "R-017",
+      "title": "Adapter TCE/SC e emendas ALESC/DOE",
+      "file": "issues/R-017-adapter-tce-sc-e-emendas-alesc-doe.md",
+      "dependencies": [
+        "R-003",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/tce_sc, adapters/alesc, adapters/doe"
+    },
+    {
+      "key": "R-018",
+      "title": "Adapter transparência municipal e LOA",
+      "file": "issues/R-018-adapter-transparencia-municipal-e-loa.md",
+      "dependencies": [
+        "R-004",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/transparencia_municipal, adapters/loa"
+    },
+    {
+      "key": "R-019",
+      "title": "Adapter Sheets Convênios somente leitura",
+      "file": "issues/R-019-adapter-sheets-convenios-somente-leitura.md",
+      "dependencies": [
+        "R-004",
+        "R-008",
+        "R-012"
+      ],
+      "wave": 7,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "adapters/google_sheets"
+    },
+    {
+      "key": "R-020",
+      "title": "Busca, filtros e métricas consolidadas",
+      "file": "issues/R-020-busca-filtros-e-metricas-consolidadas.md",
+      "dependencies": [
+        "R-012",
+        "R-013",
+        "R-014",
+        "R-015",
+        "R-016",
+        "R-017",
+        "R-018",
+        "R-019"
+      ],
+      "wave": 8,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "queries, metrics, projections"
+    },
+    {
+      "key": "R-021",
+      "title": "REST API de consulta e fontes",
+      "file": "issues/R-021-rest-api-de-consulta-e-fontes.md",
+      "dependencies": [
+        "R-006",
+        "R-020"
+      ],
+      "wave": 9,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "interfaces/rest, OpenAPI"
+    },
+    {
+      "key": "R-022",
+      "title": "Domínio de conciliação e vínculos externos",
+      "file": "issues/R-022-dominio-de-conciliacao-e-vinculos-externos.md",
+      "dependencies": [
+        "R-006",
+        "R-012",
+        "R-020"
+      ],
+      "wave": 9,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "reconciliation, external_links, migrations/reconciliation"
+    },
+    {
+      "key": "R-023",
+      "title": "MCP Streamable HTTP de leitura",
+      "file": "issues/R-023-mcp-streamable-http-de-leitura.md",
+      "dependencies": [
+        "R-021"
+      ],
+      "wave": 10,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "interfaces/mcp/read"
+    },
+    {
+      "key": "R-024",
+      "title": "MCP de conciliação e sincronização",
+      "file": "issues/R-024-mcp-de-conciliacao-e-sincronizacao.md",
+      "dependencies": [
+        "R-022",
+        "R-023"
+      ],
+      "wave": 11,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "interfaces/mcp/write"
+    },
+    {
+      "key": "R-025",
+      "title": "Dashboard base e visão geral",
+      "file": "issues/R-025-dashboard-base-e-visao-geral.md",
+      "dependencies": [
+        "R-021"
+      ],
+      "wave": 10,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "web/shell, web/overview"
+    },
+    {
+      "key": "R-026",
+      "title": "Dashboard de emendas, instrumentos e execução",
+      "file": "issues/R-026-dashboard-de-emendas-instrumentos-e-execucao.md",
+      "dependencies": [
+        "R-025"
+      ],
+      "wave": 11,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "web/funding, web/financial"
+    },
+    {
+      "key": "R-027",
+      "title": "Dashboard de conciliação, fontes e auditoria",
+      "file": "issues/R-027-dashboard-de-conciliacao-fontes-e-auditoria.md",
+      "dependencies": [
+        "R-022",
+        "R-025"
+      ],
+      "wave": 11,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "web/reconciliation, web/sources, web/audit"
+    },
+    {
+      "key": "R-028",
+      "title": "Piloto com agente externo e CONGRES",
+      "file": "issues/R-028-piloto-com-agente-externo-e-congres.md",
+      "dependencies": [
+        "R-024",
+        "R-026",
+        "R-027"
+      ],
+      "wave": 12,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "pilot, external-agent, docs/integration"
+    },
+    {
+      "key": "R-029",
+      "title": "Monitoramento, webhooks e operação",
+      "file": "issues/R-029-monitoramento-webhooks-e-operacao.md",
+      "dependencies": [
+        "R-020",
+        "R-022"
+      ],
+      "wave": 10,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "monitoring, outbox, webhooks"
+    },
+    {
+      "key": "R-030",
+      "title": "Hardening, deploy, backup e aceite MVP",
+      "file": "issues/R-030-hardening-deploy-backup-e-aceite-mvp.md",
+      "dependencies": [
+        "R-028",
+        "R-029"
+      ],
+      "wave": 13,
+      "priority": "P0",
+      "phase": "MVP",
+      "write_scope_hint": "deployments, backup, security, release"
+    },
+    {
+      "key": "R-031",
+      "title": "Expansão fontes complementares e novos municípios",
+      "file": "issues/R-031-expansao-fontes-complementares-e-novos-municipios.md",
+      "dependencies": [
+        "R-030"
+      ],
+      "wave": 14,
+      "priority": "P1",
+      "phase": "expansion",
+      "write_scope_hint": "expansion, complementary adapters"
+    }
+  ]
+}

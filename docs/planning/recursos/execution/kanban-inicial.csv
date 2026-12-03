@@ -1,0 +1,32 @@
+Ticket key,Title,Issue number,Parent number,Priority,Wave,Phase,Depends on,Status,Batch,Assignee,Branch,Worktree,Base SHA,Head SHA,PR,Tests,CI,Review,Smoke,Approval,Merge SHA,Blocker
+R-001,Bootstrap do repositório e CI,,,P0,1,MVP,,Ready,,,,,,,,Not run,Not run,Not run,Not run,,,Baseline/setup verification required
+R-002,Discovery de fontes federais e IBGE,,,P0,2,MVP,R-001,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-003,Discovery de fontes estaduais e TCE,,,P0,2,MVP,R-001,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-004,Discovery municipal e planilha de Convênios,,,P0,2,MVP,R-001,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-005,"Geografia, identidade e tenancy",,,P0,2,MVP,R-001,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-006,"Autenticação, RBAC e trilha de auditoria",,,P0,3,MVP,R-005,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-007,"Registro de fontes, raw storage e manifests",,,P0,3,MVP,R-005,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-008,"Scheduler, fila, checkpoints e sincronização",,,P0,4,MVP,R-007,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-009,Core canônico de emendas e instrumentos,,,P0,4,MVP,R-005;R-007,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-010,Core de eventos financeiros e atribuição,,,P0,5,MVP,R-009,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-011,"Parser, normalização e quarentena",,,P0,5,MVP,R-007;R-009,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-012,"Identidade, deduplicação e precedência",,,P0,6,MVP,R-010;R-011,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-013,Adapter CGU Portal da Transparência,,,P0,7,MVP,R-002;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-014,Adapter Transferegov Especiais,,,P0,7,MVP,R-002;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-015,Adapters Transferegov Parcerias e Discricionárias,,,P0,7,MVP,R-002;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-016,Adapter SC Transferências e SEF,,,P0,7,MVP,R-003;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-017,Adapter TCE/SC e emendas ALESC/DOE,,,P0,7,MVP,R-003;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-018,Adapter transparência municipal e LOA,,,P0,7,MVP,R-004;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-019,Adapter Sheets Convênios somente leitura,,,P0,7,MVP,R-004;R-008;R-012,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-020,"Busca, filtros e métricas consolidadas",,,P0,8,MVP,R-012;R-013;R-014;R-015;R-016;R-017;R-018;R-019,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-021,REST API de consulta e fontes,,,P0,9,MVP,R-006;R-020,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-022,Domínio de conciliação e vínculos externos,,,P0,9,MVP,R-006;R-012;R-020,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-023,MCP Streamable HTTP de leitura,,,P0,10,MVP,R-021,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-024,MCP de conciliação e sincronização,,,P0,11,MVP,R-022;R-023,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-025,Dashboard base e visão geral,,,P0,10,MVP,R-021,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-026,"Dashboard de emendas, instrumentos e execução",,,P0,11,MVP,R-025,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-027,"Dashboard de conciliação, fontes e auditoria",,,P0,11,MVP,R-022;R-025,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-028,Piloto com agente externo e CONGRES,,,P0,12,MVP,R-024;R-026;R-027,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-029,"Monitoramento, webhooks e operação",,,P0,10,MVP,R-020;R-022,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-030,"Hardening, deploy, backup e aceite MVP",,,P0,13,MVP,R-028;R-029,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending
+R-031,Expansão fontes complementares e novos municípios,,,P1,14,expansion,R-030,Blocked,,,,,,,,Not run,Not run,Not run,Not run,,,Dependencies pending

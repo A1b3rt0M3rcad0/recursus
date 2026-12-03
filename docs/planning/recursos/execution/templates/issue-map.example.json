@@ -1,0 +1,10 @@
+{
+  "repository": "A1b3rt0M3rcad0/recursos",
+  "branch": "master",
+  "baseline_sha": "SUBSTITUIR_PELO_SHA_REAL_40_HEX",
+  "kanban": "SUBSTITUIR_PELA_URL_REAL",
+  "parent": {"number": null, "id": null},
+  "tickets": {
+    "R-001": {"number": null, "id": null}
+  }
+}

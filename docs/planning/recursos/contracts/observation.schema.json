@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:recursos:observation:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_id",
+    "dataset_id",
+    "external_key",
+    "observed_at",
+    "content_sha256",
+    "mapping_version",
+    "entity_type",
+    "fields",
+    "visibility"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string"
+    },
+    "dataset_id": {
+      "type": "string"
+    },
+    "external_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "content_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "mapping_version": {
+      "type": "string"
+    },
+    "entity_type": {
+      "enum": [
+        "amendment",
+        "allocation",
+        "instrument",
+        "transfer",
+        "financial_event",
+        "accountability",
+        "document",
+        "administrative_observation"
+      ]
+    },
+    "visibility": {
+      "enum": [
+        "public",
+        "private"
+      ]
+    },
+    "tenant_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "locator": {
+      "type": "object"
+    },
+    "fields": {
+      "type": "object",
+      "properties": {
+        "municipality_ibge": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{7}$"
+        },
+        "origin_sphere": {
+          "enum": [
+            "federal",
+            "state",
+            "municipal",
+            null
+          ]
+        },
+        "budget_year": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1900,
+          "maximum": 2200
+        },
+        "official_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "object_original": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "amount": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+\\.\\d{2}$"
+        },
+        "currency": {
+          "const": "BRL"
+        },
+        "raw_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "visibility": {
+            "const": "private"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tenant_id"
+        ],
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    }
+  ]
+}

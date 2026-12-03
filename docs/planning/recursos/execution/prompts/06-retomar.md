@@ -1,0 +1,3 @@
+# Prompt — recuperar execução sem duplicar
+
+Recupere pai, filhos nativos, board, PRs, branches/worktrees e SHAs. Compare `execution/backlog.json` com dependências reais. Reconstitua estado pelas evidências, nunca pela aparência do board. Retome PR/worktree existente, preserve alterações locais e locks, detecte blockers, mudanças de base/head e aprovações vencidas. Não crie duplicatas nem reset/destrua trabalho. Corrija somente divergências comprovadas no checklist/board após readback. Relate estado real, trabalho restante e próximos Ready; aguarde autorização se não houver lote ativo autorizado.
