@@ -27,6 +27,7 @@ jobs:
         with:
           go-version-input: 1.27.4
           go-package: ./cmd/api
+          repo-checkout: false
       - name: Compose health and readiness smoke
         run: make smoke SMOKE_PROJECT_NAME=recursos-ci
 
