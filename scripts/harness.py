@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -197,10 +198,19 @@ def hook(mode, payload):
         if command.strip() not in ALLOWED or os.environ.get("RECURSOS_RAW") == "1":
             return
         try:
-            result = call([tool("rtk"), "hook", "codex"], capture=True, data=json.dumps(payload))
-            if result.stdout.strip():
-                print(result.stdout, end="")
-        except (OSError, RuntimeError, subprocess.CalledProcessError):
+            result = call([tool("rtk"), "hook", "codex"], cwd=cwd, capture=True, data=json.dumps(payload))
+            if not result.stdout.strip():
+                return
+            response = json.loads(result.stdout)
+            output = response.get("hookSpecificOutput", {})
+            updated = output.get("updatedInput", {})
+            rewritten = shlex.split(updated.get("command", ""))
+            # Only wrap a known native RTK rewrite; never pass shell metacharacters.
+            if not rewritten or Path(rewritten[0]).name != "rtk" or rewritten[1:] != shlex.split(command):
+                return
+            updated["command"] = shlex.join([sys.executable, str(ROOT / "scripts/harness.py"), "run", "rtk", *rewritten[1:]])
+            print(json.dumps(response))
+        except (OSError, RuntimeError, ValueError, TypeError, subprocess.CalledProcessError):
             pass # fail open; original command and native approval stay intact
 
 def selftest():
@@ -228,6 +238,8 @@ def smoke():
     call([tool("rtk"), "--version"])
     with tempfile.TemporaryDirectory(dir=LOCAL) as tmp:
         fixture = Path(tmp)
+        call(["git", "init", "-q", "."], cwd=fixture)
+        call([tool("rtk"), "git", "status", "--short"], cwd=fixture)
         (fixture / "demo.py").write_text("def alpha():\n    return 1\n\ndef beta():\n    return alpha()\n")
         call([tool("graphify"), "update", "."], cwd=fixture)
         call([tool("graphify"), "query", "alpha"], cwd=fixture)
@@ -250,7 +262,7 @@ def main():
     elif args == ["selftest"]:
         selftest()
     elif len(args) >= 2 and args[0] == "run":
-        call([tool(args[1]), *args[2:]])
+        call([tool(args[1]), *args[2:]], cwd=local_path(Path.cwd()))
     elif len(args) == 2 and args[0] == "toon":
         print(compact(Path(args[1]).read_text()), end="")
     elif len(args) == 2 and args[0] == "hook":
