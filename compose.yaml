@@ -2,7 +2,10 @@ name: ${PROJECT_NAME:-recursus}
 
 services:
   postgres:
-    image: postgres:18.1-alpine
+    image: recursus-postgres:18.1-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
     environment:
       POSTGRES_DB: recursos
       POSTGRES_USER: recursos
@@ -11,7 +14,6 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
-      - ./migrations/000001_bootstrap.sql:/docker-entrypoint-initdb.d/000001_bootstrap.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U recursos -d recursos"]
       interval: 5s
