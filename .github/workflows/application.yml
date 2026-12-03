@@ -22,6 +22,11 @@ jobs:
           node-version: 24.22.3
       - name: Lint, test and build
         run: make ci
+      - name: Scan Go dependencies
+        uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f
+        with:
+          go-version-input: 1.27.4
+          go-package: ./cmd/api
       - name: Compose health and readiness smoke
         run: make smoke SMOKE_PROJECT_NAME=recursos-ci
 

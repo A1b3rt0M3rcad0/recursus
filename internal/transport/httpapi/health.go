@@ -8,11 +8,12 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type Pinger interface {
+type ReadinessChecker interface {
 	Ping(context.Context) error
+	SchemaCompatible(context.Context) error
 }
 
-func NewRouter(database Pinger) *gin.Engine {
+func NewRouter(database ReadinessChecker) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Recovery())
 	router.GET("/healthz", func(c *gin.Context) {
@@ -22,6 +23,10 @@ func NewRouter(database Pinger) *gin.Engine {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
 		defer cancel()
 		if err := database.Ping(ctx); err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not_ready"})
+			return
+		}
+		if err := database.SchemaCompatible(ctx); err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not_ready"})
 			return
 		}

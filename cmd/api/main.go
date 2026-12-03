@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/transport/httpapi"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -36,9 +37,10 @@ func run() error {
 	defer pool.Close()
 
 	gin.SetMode(gin.ReleaseMode)
+	readiness := postgres.NewReadiness(pool)
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           httpapi.NewRouter(pool),
+		Handler:           httpapi.NewRouter(readiness),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

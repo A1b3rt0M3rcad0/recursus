@@ -11,17 +11,22 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type fakePinger struct {
-	err error
+type fakeReadinessChecker struct {
+	pingErr   error
+	schemaErr error
 }
 
-func (p fakePinger) Ping(context.Context) error {
-	return p.err
+func (c fakeReadinessChecker) Ping(context.Context) error {
+	return c.pingErr
+}
+
+func (c fakeReadinessChecker) SchemaCompatible(context.Context) error {
+	return c.schemaErr
 }
 
 func TestHealthzIsIndependentOfDatabaseReadiness(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	router := NewRouter(fakePinger{err: errors.New("database offline")})
+	router := NewRouter(fakeReadinessChecker{pingErr: errors.New("database offline")})
 	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	response := httptest.NewRecorder()
 
@@ -35,21 +40,22 @@ func TestHealthzIsIndependentOfDatabaseReadiness(t *testing.T) {
 	}
 }
 
-func TestReadyzRequiresDatabaseAndDoesNotExposeErrors(t *testing.T) {
+func TestReadyzRequiresDatabaseAndCompatibleSchema(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	tests := []struct {
 		name       string
-		pingError  error
+		checker    fakeReadinessChecker
 		wantStatus int
 		wantBody   string
 	}{
-		{name: "database reachable", wantStatus: http.StatusOK, wantBody: `"status":"ready"`},
-		{name: "database unavailable", pingError: errors.New("database offline"), wantStatus: http.StatusServiceUnavailable, wantBody: `"status":"not_ready"`},
+		{name: "database and schema compatible", wantStatus: http.StatusOK, wantBody: `"status":"ready"`},
+		{name: "database unavailable", checker: fakeReadinessChecker{pingErr: errors.New("database offline")}, wantStatus: http.StatusServiceUnavailable, wantBody: `"status":"not_ready"`},
+		{name: "schema unavailable", checker: fakeReadinessChecker{schemaErr: errors.New("schema version mismatch")}, wantStatus: http.StatusServiceUnavailable, wantBody: `"status":"not_ready"`},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			router := NewRouter(fakePinger{err: test.pingError})
+			router := NewRouter(test.checker)
 			request := httptest.NewRequest(http.MethodGet, "/readyz", nil)
 			response := httptest.NewRecorder()
 
@@ -61,8 +67,8 @@ func TestReadyzRequiresDatabaseAndDoesNotExposeErrors(t *testing.T) {
 			if !strings.Contains(response.Body.String(), test.wantBody) {
 				t.Fatalf("body = %q, want %q", response.Body.String(), test.wantBody)
 			}
-			if strings.Contains(response.Body.String(), "database offline") {
-				t.Fatalf("database error leaked in response: %q", response.Body.String())
+			if strings.Contains(response.Body.String(), "database offline") || strings.Contains(response.Body.String(), "schema version mismatch") {
+				t.Fatalf("readiness error leaked in response: %q", response.Body.String())
 			}
 		})
 	}

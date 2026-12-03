@@ -21,7 +21,7 @@ make dev
 A web fica em http://localhost:5173 e a API em http://localhost:8084. O PostgreSQL é publicado em localhost:5433. POSTGRES_PASSWORD no arquivo local é um placeholder público para desenvolvimento; substitua-o em ambientes privados.
 
 - GET /healthz confirma que o processo da API está ativo.
-- GET /readyz confirma conexão com o PostgreSQL e retorna 503 quando o banco está indisponível. A verificação de schema será adicionada com as migrations.
+- GET /readyz confirma conexão com o PostgreSQL e compatibilidade com a versão de schema. O bootstrap inicializa a tabela de versões; um runner de migrations será definido em ticket próprio.
 - O volume raw-storage, montado em /data/raw, reserva storage de filesystem local para o ticket de ingestão; este bootstrap ainda não grava arquivos nele.
 - O serviço web encaminha /api/* para a API.
 
@@ -37,6 +37,10 @@ make down
 ```
 
 make smoke sobe um projeto Compose isolado chamado recursos-smoke, consulta health/ready, valida o proxy da web e remove apenas os containers e volumes desse projeto. Para usar portas diferentes, passe SMOKE_API_PORT, SMOKE_WEB_PORT e SMOKE_POSTGRES_PORT; para desenvolvimento paralelo, use make dev PROJECT_NAME=recursos-outro.
+
+## Proteção de branch recomendada
+
+Para master, exigir pull request e os checks obrigatórios application e secrets antes de permitir merge.
 
 ## Harness de desenvolvimento
 

@@ -1,4 +1,4 @@
-GO_IMAGE := golang:1.27.4-alpine
+GO_IMAGE := golang:1.27.4-bookworm
 PROJECT_NAME ?= recursos
 SMOKE_PROJECT_NAME ?= recursos-smoke
 API_PORT ?= 8084
@@ -17,7 +17,7 @@ COMPOSE = docker compose --env-file $(ENV_FILE)
 
 export API_PORT WEB_PORT POSTGRES_PORT
 
-.PHONY: dev down smoke go-deps go-lint go-test go-build web-deps web-lint web-test web-build lint test build ci
+.PHONY: dev down smoke go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -39,7 +39,7 @@ go-lint: go-deps
 	$(GO_RUN) go vet ./cmd/... ./internal/...
 
 go-test: go-deps
-	$(GO_RUN) go test ./cmd/... ./internal/...
+	$(GO_RUN) go test -race ./cmd/... ./internal/...
 
 go-build: go-deps
 	$(GO_RUN) go build -o /tmp/recursus-api ./cmd/api
@@ -57,10 +57,13 @@ web-test: web-deps
 web-build: web-deps
 	npm --cache "$(NPM_CACHE)" --prefix web run build
 
+web-audit: web-deps
+	npm --cache "$(NPM_CACHE)" --prefix web audit --audit-level=high
+
 lint: go-lint web-lint
 
 test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build
+ci: lint test build web-audit
