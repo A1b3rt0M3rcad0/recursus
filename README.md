@@ -1,4 +1,4 @@
-# RECURSOS
+# RECURSUS
 
 Plataforma de dados e inteligência sobre recursos públicos. Este commit inicial configura exclusivamente o harness de desenvolvimento; não implementa funcionalidades da aplicação.
 
