@@ -1,0 +1,86 @@
+{
+  "sources": {
+    "ponytail": {
+      "repo": "DietrichGebert/ponytail",
+      "rev": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "skills": [
+        "skills/ponytail"
+      ]
+    },
+    "graphify": {
+      "repo": "Graphify-Labs/graphify",
+      "rev": "9d5aaf128f36a4b58fdff617434b3fb114dbbd19",
+      "skills": [
+        "skills/graphify"
+      ]
+    },
+    "skills": {
+      "repo": "vercel-labs/skills",
+      "rev": "48b26c69ffee94fe2208b77230204f5200d76a80",
+      "skills": [
+        "skills/find-skills"
+      ]
+    },
+    "engineering": {
+      "repo": "mattpocock/skills",
+      "rev": "58af1d77d729302e277e034758973e42561a63f8",
+      "skills": [
+        "skills/productivity/grill-me",
+        "skills/engineering/domain-modeling",
+        "skills/engineering/codebase-design",
+        "skills/engineering/to-spec",
+        "skills/engineering/tdd",
+        "skills/engineering/diagnosing-bugs",
+        "skills/engineering/code-review",
+        "skills/productivity/handoff",
+        "skills/engineering/setup-matt-pocock-skills"
+      ]
+    },
+    "frontend": {
+      "repo": "anthropics/skills",
+      "rev": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "skills": [
+        "skills/frontend-design"
+      ]
+    },
+    "browser": {
+      "repo": "vercel-labs/agent-browser",
+      "rev": "6b86f23e8e453a7a4cc1a773824f32f628812881",
+      "skills": [
+        "skills/agent-browser"
+      ]
+    },
+    "caveman": {
+      "repo": "JuliusBrussee/caveman",
+      "rev": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "skills": [
+        "skills/caveman"
+      ]
+    },
+    "toon": {
+      "repo": "toon-format/toon",
+      "rev": "604e499918f68c60dff0f0b44f31b31db962a0f6",
+      "skills": []
+    },
+    "rtk": {
+      "repo": "rtk-ai/rtk",
+      "rev": "c089965bb45fab320403b5f560969d92b22b4f65",
+      "skills": []
+    }
+  },
+  "npm": {
+    "skills": "1.10.0",
+    "agent-browser": "0.45.0",
+    "@toon-format/cli": "4.4.0"
+  },
+  "python": "3.11.5–3.14",
+  "node": "24+",
+  "rust": "1.91+",
+  "policy": {
+    "ponytail": "ultra",
+    "caveman": "full",
+    "graphify": "first",
+    "toon": "lossless opt-in",
+    "rtk": "read-only allowlist"
+  }
+}

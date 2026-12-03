@@ -1,0 +1,8 @@
+.harness/
+.agents/
+node_modules/
+.git/
+graphify-out/
+.env*
+data/raw/
+data/private/
