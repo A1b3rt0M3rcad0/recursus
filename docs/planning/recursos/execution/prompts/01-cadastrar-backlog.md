@@ -1,0 +1,5 @@
+# Prompt — cadastrar issue-mãe, filhos e Kanban
+
+Use exclusivamente `A1b3rt0M3rcad0/recursos`. Leia AGENTS.md, o plano v2 e `execution/00-publicacao-github.md`. Preserve o harness e LICENSE já publicados. Publique as specs em `docs/planning/recursos/` por PR de documentação, submetendo ao gate de autorização antes do merge. Não implemente funcionalidades.
+
+Depois de autorizado o cadastro: crie ou recupere uma única issue principal e as 31 sub-issues nativas (uma mini-SPEC por ticket), na ordem do DAG. Preserve os marcadores e checklists. Grave IDs reais, dependências nativas blocked-by e referências da baseline. Crie/reutilize o Project v2, configure estados e campos, adicione os 31 cards sem duplicar. Valide todas as relações, status e checklists por readback. Use `render_backlog.py` offline e comandos oficiais documentados. Se já houver backlog, retome sem recriar e preserve progresso. Não use dados privados no repositório público. Entregue links do pai, filhos, board, contagem de dependências e blockers. Pare; aguarde minha autorização do primeiro lote.

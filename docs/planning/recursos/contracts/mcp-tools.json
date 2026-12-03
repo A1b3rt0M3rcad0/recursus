@@ -1,0 +1,1473 @@
+{
+  "status": "proposed",
+  "transport": "streamable-http",
+  "path": "/mcp",
+  "approval": "REST/dashboard human authenticated; no agent self-approval",
+  "output_envelopes": {
+    "list": {
+      "items": [],
+      "next_cursor": null,
+      "coverage": {},
+      "as_of": "ISO-8601"
+    },
+    "detail": {
+      "data": {},
+      "provenance": [],
+      "coverage": {},
+      "as_of": "ISO-8601"
+    },
+    "command": {
+      "id": "uuid",
+      "version": 1,
+      "state": "string",
+      "request_id": "string"
+    }
+  },
+  "tools": [
+    {
+      "name": "search_amendments",
+      "description": "Buscar emendas",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_agreements",
+      "description": "Buscar instrumentos",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_transfers",
+      "description": "Buscar parcelas/transferências",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_financial_events",
+      "description": "Buscar eventos financeiros",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_funding_by_object",
+      "description": "Buscar candidatos de objeto",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "municipality_ibge"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_authors",
+      "description": "Buscar autores",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_unlinked_funding",
+      "description": "Buscar alocações sem vínculo confirmado",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "municipality_ibge"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_amendment",
+      "description": "Detalhe e proveniência",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_agreement",
+      "description": "Detalhe de instrumento",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_transfer",
+      "description": "Detalhe de parcela",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_financial_execution",
+      "description": "Execução por fase e cobertura",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_accountability",
+      "description": "Prestação de contas",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_record_history",
+      "description": "Revisões de entidade",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_amendment_allocations",
+      "description": "Destinações de emenda",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "entity_id"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_agreement_documents",
+      "description": "Documentos do instrumento",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "entity_id"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_source_records",
+      "description": "Observações autorizadas",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "entity_id"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_external_links",
+      "description": "Vínculos externos",
+      "scope": "reconciliation:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_discrepancies",
+      "description": "Divergências",
+      "scope": "reconciliation:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "search_reconciliations",
+      "description": "Conciliações",
+      "scope": "reconciliation:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_municipality_summary",
+      "description": "Indicadores com cobertura",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "municipality_ibge"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_parliamentarian_summary",
+      "description": "Valores por autor sem duplicar total",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "origin_sphere": {
+            "enum": [
+              "federal",
+              "state",
+              "municipal"
+            ]
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "official_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "beneficiary_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "author_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "author_id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_expiring_agreements",
+      "description": "Vigências",
+      "scope": "funding:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "within_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "municipality_ibge",
+          "within_days"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "list_data_sources",
+      "description": "Catálogo",
+      "scope": "source:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": []
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_source_status",
+      "description": "Status/cobertura",
+      "scope": "source:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source_id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_sync_history",
+      "description": "Histórico de runs",
+      "scope": "source:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source_id"
+        ]
+      },
+      "output_kind": "list",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "get_reconciliation",
+      "description": "Detalhe da conciliação",
+      "scope": "reconciliation:read",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output_kind": "detail",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "sync_source",
+      "description": "Solicitar job autorizado",
+      "scope": "source:sync",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "municipality_ibge": {
+            "type": "string",
+            "pattern": "^[0-9]{7}$"
+          },
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "source_id",
+          "idempotency_key"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "create_reconciliation",
+      "description": "Abrir caso",
+      "scope": "reconciliation:propose",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "allocation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "external_system": {
+            "type": "string",
+            "minLength": 1
+          },
+          "external_entity_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "allocation_id",
+          "external_system",
+          "external_entity_id",
+          "rationale",
+          "idempotency_key"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "add_reconciliation_evidence",
+      "description": "Adicionar evidência verificável",
+      "scope": "reconciliation:propose",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "observation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "external_locator": {
+            "type": "object"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "id",
+          "expected_version",
+          "idempotency_key",
+          "rationale"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "propose_reconciliation",
+      "description": "Registrar proposta",
+      "scope": "reconciliation:propose",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "expected_version",
+          "idempotency_key",
+          "rationale",
+          "evidence_ids"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "create_external_link",
+      "description": "Registrar vínculo após decisão aprovada",
+      "scope": "reconciliation:apply",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "external_snapshot_hash": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "expected_version",
+          "idempotency_key",
+          "amount",
+          "external_snapshot_hash"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "record_external_result",
+      "description": "Registrar readback externo",
+      "scope": "reconciliation:apply",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "external_result": {
+            "enum": [
+              "verified",
+              "failed",
+              "stale",
+              "pending_record"
+            ]
+          },
+          "before_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "after_hash": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "id",
+          "expected_version",
+          "idempotency_key",
+          "external_result",
+          "before_hash",
+          "after_hash",
+          "rationale"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "revoke_external_link",
+      "description": "Revogar vínculo autorizado",
+      "scope": "reconciliation:apply",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "id",
+          "expected_version",
+          "idempotency_key",
+          "rationale"
+        ]
+      },
+      "output_kind": "command",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    }
+  ]
+}

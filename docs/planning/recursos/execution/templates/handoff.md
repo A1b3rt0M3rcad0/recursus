@@ -1,0 +1,13 @@
+# Handoff — R-xxx
+- Issue principal / filho / PR: <links reais>
+- Lote, responsável, estado, objetivo: <dados>
+- Resultado observável: <o que funciona de fato>
+- Spec e critérios satisfeitos/pendentes: <IDs e evidências>
+- Branch/worktree, base/head SHA, commits e paths alterados: <dados>
+- Testes, CI, lint/build, revisão Standards/Spec, smoke: <comandos/resultados/links>
+- Achados resolvidos e blockers restantes: <dados>
+- Aprovação humana: <ausente ou decisão e SHA>
+- Merge SHA e pós-merge: <ausente ou prova>
+- Pai/filho/Kanban: <readback>
+- Próximos elegíveis após conclusão verificada: <recalcular DAG>
+- Instrução para retomar: <passo exato sem duplicar branch/PR>
