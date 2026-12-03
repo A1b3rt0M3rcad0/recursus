@@ -2,7 +2,10 @@
 .agents/skills/
 graphify-out/
 .graphify_python
+.cache/
 node_modules/
+web/dist/
+web/coverage/
 __pycache__/
 *.pyc
 .env
