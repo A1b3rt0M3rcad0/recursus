@@ -1,0 +1,33 @@
+name: Harness validation
+on:
+  push:
+    paths:
+      - 'scripts/harness.py'
+      - 'harness/sources.json'
+      - '.codex/hooks.json'
+      - '.github/workflows/harness-validation.yml'
+  pull_request:
+    paths:
+      - 'scripts/harness.py'
+      - 'harness/sources.json'
+      - '.codex/hooks.json'
+      - '.github/workflows/harness-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Static checks and policy self-test
+        run: |
+          python3 -m py_compile scripts/harness.py
+          python3 -m json.tool harness/sources.json > /dev/null
+          python3 -m json.tool .codex/hooks.json > /dev/null
+          python3 scripts/harness.py selftest
+          printf '{"hook_event_name":"SessionStart","cwd":"%s"}' "$PWD" | python3 scripts/harness.py hook session | python3 -m json.tool
+          result=$(printf '{"hook_event_name":"PreToolUse","cwd":"%s","tool_input":{"command":"go test ./..."}}' "$PWD" | python3 scripts/harness.py hook rtk)
+          test -z "$result"
