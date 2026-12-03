@@ -2,7 +2,6 @@ name: ${PROJECT_NAME:-recursus}
 
 services:
   postgres:
-    image: recursus-postgres:18.1-alpine
     build:
       context: .
       dockerfile: Dockerfile.postgres
