@@ -1,0 +1,55 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-05",
+  "dataset_id": "esfinge_declaracoes",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-05-esfinge_declaracoes-001",
+      "fields": {
+        "declaration_id": "SYN-ESF-001",
+        "exercise": 2024,
+        "declaring_municipality_code": "4207304",
+        "amendment_code": "SYN-FAROL-002",
+        "reported_amount_brl": 30000.0,
+        "reporting_status": "declarado",
+        "is_secondary_evidence": true
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-05-esfinge_declaracoes-002",
+      "fields": {
+        "declaration_id": "SYN-ESF-002",
+        "exercise": 2025,
+        "declaring_municipality_code": "4207304",
+        "amendment_code": "SYN-FAROL-003",
+        "reported_amount_brl": 18000.0,
+        "reporting_status": "retificado",
+        "is_secondary_evidence": true
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-05-esfinge_declaracoes-003",
+      "fields": {
+        "declaration_id": "SYN-ESF-003",
+        "exercise": 2026,
+        "declaring_municipality_code": "4207304",
+        "amendment_code": "SYN-FAROL-004",
+        "reported_amount_brl": 22000.0,
+        "reporting_status": "declarado",
+        "is_secondary_evidence": true
+      }
+    }
+  ]
+}

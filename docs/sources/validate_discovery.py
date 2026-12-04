@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Validate R-002 manifests and their explicitly synthetic fixtures."""
+"""Validate current discovery manifests and their explicitly synthetic fixtures."""
 
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-EXPECTED = {"GEO-01", "FED-01", "FED-02", "FED-03", "FED-04"}
+EXPECTED = {
+    "GEO-01", "FED-01", "FED-02", "FED-03", "FED-04",
+    "SC-01", "SC-02", "SC-03", "SC-04", "SC-05",
+}
 REQUIRED_MANIFEST = {
     "manifest_version",
     "source_id",

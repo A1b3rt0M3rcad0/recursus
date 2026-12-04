@@ -1,0 +1,312 @@
+{
+  "manifest_version": 1,
+  "source_id": "SC-05",
+  "name": "TCE/SC Farol e e-Sfinge",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D/P",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "Painel Farol citado no catálogo; automação não comprovada.",
+      "description": "https://paineistransparencia.tce.sc.gov.br/extensions/appEmendasParlamentares/index.html",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Publicação institucional sobre ampliação do painel.",
+      "description": "https://www.tcesc.tc.br/tcesc-amplia-painel-de-emendas-parlamentares-com-mais-dados-e-transparencia",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Referência institucional adicional citada no plano.",
+      "description": "https://www.tcesc.tc.br/radiover/69249",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "SC-05",
+    "proposed_method": "export/manual",
+    "candidate_grain": "emenda/destinação/fornecedor/pagamento/declaracao",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P16",
+      "P17",
+      "P18"
+    ],
+    "urls_tested": [
+      "Painel Farol citado no catálogo; automação não comprovada.",
+      "Publicação institucional sobre ampliação do painel.",
+      "Referência institucional adicional citada no plano."
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos efetivos não observados. Não presumir credencial ou acesso anônimo sem confirmação oficial."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos de uso/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "reported_history_since": 2015,
+    "reported_payment_traceability_from": 2026,
+    "reported_daily_update": true,
+    "source_of_report": "spec/catalog summary of TCE/SC publications",
+    "coverage_verified": false,
+    "automation_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "painel_emendas_agregadas",
+      "name": "Emendas agregadas no painel Farol",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação oficial do painel se permitida; importação manual",
+      "candidate_grain": "Um registro agregado por unidade do painel; grão efetivo depende da tabela exportada.",
+      "candidate_keys": [
+        "Chave composta e definição do grão devem ser obtidas no dicionário/export oficial."
+      ],
+      "candidate_filters": [
+        "Exercício, esfera/origem, município, beneficiário e fornecedor quando disponíveis."
+      ],
+      "candidate_period": "Plano cita histórico desde 2015; atualização diária declarada em divulgação oficial; ambos não verificados neste run.",
+      "candidate_relationships": [
+        "Espelho/agregador de dados federais, estaduais e municipais; não somar com fontes primárias CGU/SC/município sem deduplicação demonstrada."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "source_sphere",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "origin_source_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "municipality_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "aggregation_role",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Marcar como MIRROR até classificação oficial confirmar origem e deduplicação."
+        }
+      ],
+      "synthetic_fixture": "fixtures/painel_emendas_agregadas.json"
+    },
+    {
+      "dataset_id": "pagamentos_rastreaveis",
+      "name": "Pagamentos rastreáveis no painel",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação oficial por exercício/origem/município quando publicada; manual",
+      "candidate_grain": "Um pagamento ou parcela rastreável por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial de pagamento/documento e origem; fornecedor apenas quando disponível."
+      ],
+      "candidate_filters": [
+        "Exercício, origem, município e beneficiário; confirmar filtros e fornecedores exportados."
+      ],
+      "candidate_period": "Plano cita rastreabilidade ampliada de pagamentos a partir de 2026; período real e histórico anterior não verificados.",
+      "candidate_relationships": [
+        "Espelho potencial de pagamentos publicados por outra fonte; conciliar chave e não duplicar valores. Sede de organização não prova local de execução."
+      ],
+      "candidate_schema": [
+        {
+          "name": "payment_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "origin_source_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "payment_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "municipality_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "supplier_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Disponibilidade do fornecedor não verificada."
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/pagamentos_rastreaveis.json"
+    },
+    {
+      "dataset_id": "esfinge_declaracoes",
+      "name": "Declarações municipais e-Sfinge",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação/consulta autorizada se disponível; importação manual",
+      "candidate_grain": "Uma declaração municipal por período e chave publicada.",
+      "candidate_keys": [
+        "ID de declaração + município/período, se publicados; campos atuais desconhecidos."
+      ],
+      "candidate_filters": [
+        "Exercício e município declarante; filtros de emenda conforme schema real."
+      ],
+      "candidate_period": "Cobertura por período e atraso de declaração não verificados.",
+      "candidate_relationships": [
+        "Fonte secundária declarada pelo município; não somar como nova transferência. Chave de origem deve ser conciliada com TCE e registros municipais."
+      ],
+      "candidate_schema": [
+        {
+          "name": "declaration_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "declaring_municipality_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Vínculo candidato; pode estar ausente na fonte real."
+        },
+        {
+          "name": "reported_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "reporting_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "is_secondary_evidence",
+          "type": "boolean",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Marcar true para impedir contabilização como fluxo adicional."
+        }
+      ],
+      "synthetic_fixture": "fixtures/esfinge_declaracoes.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Exportação do painel por filtros publicados; fallback manual autorizado. e-Sfinge tratado como declaração/evidência secundária.",
+    "instructions": "Exportar apenas pelos filtros/documentos públicos oficiais. Guardar definição de tabela, filtros, período, data e hash. Tratar Farol e e-Sfinge como espelhos/declaratórios; não agregar junto com CGU, SC Transferências ou registros municipais sem deduplicação comprovada."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte.",
+  "aggregation_constraints": {
+    "farol_role": "aggregated_mirror_across_federal_state_and_municipal_sources",
+    "esfinge_role": "secondary_municipal_declaration",
+    "automatic_sum_with_primary_sources": false,
+    "deduplication_status": "NOT_MEASURED",
+    "location_caveat": "Sede do beneficiário/OS não comprova local de execução; exigir campo ou documento explícito."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-05",
+  "dataset_id": "painel_emendas_agregadas",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-05-painel_emendas_agregadas-001",
+      "fields": {
+        "exercise": 2015,
+        "source_sphere": "federal",
+        "origin_source_label": "Origem Sintética A",
+        "amendment_code": "SYN-FAROL-001",
+        "municipality_code": "4207304",
+        "beneficiary_label": "Beneficiário Sintético A",
+        "amount_brl": 10000.0,
+        "aggregation_role": "MIRROR"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-05-painel_emendas_agregadas-002",
+      "fields": {
+        "exercise": 2024,
+        "source_sphere": "state",
+        "origin_source_label": "Origem Sintética B",
+        "amendment_code": "SYN-FAROL-002",
+        "municipality_code": "4207304",
+        "beneficiary_label": "Beneficiário Sintético B",
+        "amount_brl": 30000.0,
+        "aggregation_role": "MIRROR"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-05-painel_emendas_agregadas-003",
+      "fields": {
+        "exercise": 2026,
+        "source_sphere": "municipal",
+        "origin_source_label": "Origem Sintética C",
+        "amendment_code": "SYN-FAROL-003",
+        "municipality_code": "4207304",
+        "beneficiary_label": "Beneficiário Sintético C",
+        "amount_brl": 5000.0,
+        "aggregation_role": "MIRROR"
+      }
+    }
+  ]
+}

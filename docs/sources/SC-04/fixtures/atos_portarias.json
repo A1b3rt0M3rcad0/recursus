@@ -1,0 +1,61 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-04",
+  "dataset_id": "atos_portarias",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-04-atos_portarias-001",
+      "fields": {
+        "act_id": "SYN-ACT-001",
+        "act_type": "portaria",
+        "instrument_code": "SYN-SC01-2024-001",
+        "publication_date": "2024-04-12",
+        "edition": "SYN-ED-001",
+        "page_number": "SYN-PG-001",
+        "document_url": "https://example.invalid/synthetic/001",
+        "text_hash": "sha256-synthetic-001",
+        "value_attribution_status": "UNATTRIBUTED"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-04-atos_portarias-002",
+      "fields": {
+        "act_id": "SYN-ACT-002",
+        "act_type": "extrato",
+        "instrument_code": "SYN-SC01-2025-002",
+        "publication_date": "2025-03-20",
+        "edition": "SYN-ED-002",
+        "page_number": "SYN-PG-002",
+        "document_url": "https://example.invalid/synthetic/002",
+        "text_hash": "sha256-synthetic-002",
+        "value_attribution_status": "UNATTRIBUTED"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-04-atos_portarias-003",
+      "fields": {
+        "act_id": "SYN-ACT-003",
+        "act_type": "retificacao",
+        "instrument_code": "SYN-SC01-2026-003",
+        "publication_date": "2026-06-17",
+        "edition": "SYN-ED-003",
+        "page_number": "SYN-PG-003",
+        "document_url": "https://example.invalid/synthetic/003",
+        "text_hash": "sha256-synthetic-003",
+        "value_attribution_status": "UNATTRIBUTED"
+      }
+    }
+  ]
+}

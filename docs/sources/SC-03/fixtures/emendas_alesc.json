@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-03",
+  "dataset_id": "emendas_alesc",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-03-emendas_alesc-001",
+      "fields": {
+        "exercise": 2024,
+        "amendment_code": "SYN-ALESC-2024-001",
+        "author_label": "Parlamentar Sintético A",
+        "group_label": "Individual",
+        "recipient_label": "Destinatário Sintético A",
+        "recipient_municipality_code": "4207304",
+        "amount_brl": 60000.0,
+        "amendment_status": "indicada"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-03-emendas_alesc-002",
+      "fields": {
+        "exercise": 2025,
+        "amendment_code": "SYN-ALESC-2025-002",
+        "author_label": "Bancada Sintética B",
+        "group_label": "Bancada",
+        "recipient_label": "Destinatário Sintético B",
+        "recipient_municipality_code": "4207304",
+        "amount_brl": 150000.0,
+        "amendment_status": "plano_pendente"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-03-emendas_alesc-003",
+      "fields": {
+        "exercise": 2026,
+        "amendment_code": "SYN-ALESC-2026-003",
+        "author_label": "Parlamentar Sintético C",
+        "group_label": "Individual",
+        "recipient_label": "Destinatário Sintético C",
+        "recipient_municipality_code": "4207304",
+        "amount_brl": 30000.0,
+        "amendment_status": "aprovada"
+      }
+    }
+  ]
+}

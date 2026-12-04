@@ -1,6 +1,8 @@
 """Negative and boundary tests for the local discovery envelope validator."""
 
 import json
+import csv
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -71,6 +73,67 @@ class DiscoveryValidatorTests(unittest.TestCase):
         self.fixture["pilot_scope"]["cnpj"] = "SYNTHETIC"
         with self.assertRaisesRegex(ValueError, "sensitive field"):
             self.check_fixture()
+
+
+class StateDiscoveryFixtureTests(unittest.TestCase):
+    sources_root = Path(__file__).resolve().parent
+
+    @staticmethod
+    def parse_csv_value(value, field_type):
+        if field_type == "integer":
+            return int(value)
+        if field_type == "number":
+            return float(value)
+        if field_type == "boolean":
+            if value not in {"True", "False"}:
+                raise ValueError(f"invalid boolean CSV value: {value}")
+            return value == "True"
+        return value
+
+    def test_each_candidate_fixture_round_trips_three_records_through_csv(self):
+        manifests = sorted(self.sources_root.glob("SC-*/manifest.json"))
+        self.assertEqual(len(manifests), 5)
+        for manifest_path in manifests:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for dataset in manifest["datasets"]:
+                fixture_path = manifest_path.parent / dataset["synthetic_fixture"]
+                fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+                field_types = {field["name"]: field["type"] for field in dataset["candidate_schema"]}
+                self.assertEqual(len(fixture["records"]), 3, fixture_path)
+
+                exported = io.StringIO(newline="")
+                writer = csv.DictWriter(exported, fieldnames=list(field_types))
+                writer.writeheader()
+                for record in fixture["records"]:
+                    writer.writerow(record["fields"])
+
+                exported.seek(0)
+                imported = [
+                    {
+                        name: self.parse_csv_value(value, field_types[name])
+                        for name, value in row.items()
+                    }
+                    for row in csv.DictReader(exported)
+                ]
+                expected = [record["fields"] for record in fixture["records"]]
+                self.assertEqual(imported, expected, fixture_path)
+
+    def test_reported_sc_periods_remain_distinct_from_unverified_fixtures(self):
+        sc01 = json.loads((self.sources_root / "SC-01/manifest.json").read_text(encoding="utf-8"))
+        sc01_dataset = next(dataset for dataset in sc01["datasets"] if dataset["dataset_id"] == "transferencias_instrumentos")
+        sc01_fixture = json.loads((self.sources_root / "SC-01" / sc01_dataset["synthetic_fixture"]).read_text(encoding="utf-8"))
+        sc01_years = {record["fields"]["exercise"] for record in sc01_fixture["records"]}
+        self.assertEqual(sc01_years, {2024, 2025, 2026})
+        self.assertEqual(sc01["coverage"]["reported_period_in_plan"], "2012–2023")
+        self.assertEqual(sc01["coverage"]["current_coverage_after_2023"], "NOT_VERIFIED")
+        self.assertFalse(sc01["coverage"]["coverage_verified"])
+
+        sc05 = json.loads((self.sources_root / "SC-05/manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(sc05["coverage"]["reported_history_since"], 2015)
+        self.assertEqual(sc05["coverage"]["reported_payment_traceability_from"], 2026)
+        self.assertFalse(sc05["coverage"]["coverage_verified"])
+        self.assertFalse(sc05["aggregation_constraints"]["automatic_sum_with_primary_sources"])
+        self.assertEqual(sc05["aggregation_constraints"]["deduplication_status"], "NOT_MEASURED")
 
 
 if __name__ == "__main__":

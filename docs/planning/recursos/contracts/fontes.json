@@ -116,7 +116,22 @@
       "target_cadence": "diária proposta",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P07",
+        "P08",
+        "P09"
+      ],
+      "source_server_status": "NOT_OBSERVED",
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "reported_period_in_project_spec": "2012–2023",
+        "coverage_after_2023": "NOT_VERIFIED",
+        "csv_files_downloaded": false
+      }
     },
     {
       "id": "SC-02",
@@ -129,7 +144,19 @@
       "target_cadence": "diária proposta",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P10",
+        "P11"
+      ],
+      "source_server_status": "NOT_OBSERVED",
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "execution_exports_and_amendment_keys": "NOT_VERIFIED"
+      }
     },
     {
       "id": "SC-03",
@@ -142,7 +169,20 @@
       "target_cadence": "por publicação",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P12",
+        "P13",
+        "P14"
+      ],
+      "source_server_status": "NOT_OBSERVED",
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "municipal_portal_access_condition": "POSSIBLE_PER_PROJECT_SPEC; actual requirement NOT_VERIFIED"
+      }
     },
     {
       "id": "SC-04",
@@ -155,7 +195,19 @@
       "target_cadence": "diária",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P15"
+      ],
+      "source_server_status": "NOT_OBSERVED",
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "published_document_range": "NOT_VERIFIED",
+        "automatic_value_attribution": false
+      }
     },
     {
       "id": "SC-05",
@@ -168,7 +220,25 @@
       "target_cadence": "diária proposta",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P16",
+        "P17",
+        "P18"
+      ],
+      "source_server_status": "NOT_OBSERVED",
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "reported_panel_history_since": 2015,
+        "reported_payment_traceability_from": 2026,
+        "coverage_verified": false,
+        "automation_verified": false,
+        "deduplication_status": "NOT_MEASURED",
+        "e_sfinge_role": "secondary declaration; do not sum with primary sources"
+      }
     },
     {
       "id": "MUN-01",
@@ -235,5 +305,6 @@
       "actual_endpoint": null,
       "coverage_verified": null
     }
-  ]
+  ],
+  "evidence_as_of": "2026-12-04"
 }
