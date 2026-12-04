@@ -1,6 +1,6 @@
 # RECURSUS
 
-Plataforma de dados e inteligência sobre recursos públicos. O repositório contém o harness de desenvolvimento e a fundação da aplicação; módulos de domínio serão implementados pelos tickets correspondentes.
+Plataforma de dados e inteligência sobre recursos públicos. O repositório contém o harness de desenvolvimento e a fundação da aplicação; os módulos de domínio são implementados pelos tickets correspondentes. R-005 estabelece a identidade geográfica e as primeiras chaves de tenant.
 
 ## Stack inicial
 
@@ -24,6 +24,21 @@ A web fica em http://localhost:5173 e a API em http://localhost:8084. O PostgreS
 - GET /readyz confirma conexão com o PostgreSQL e compatibilidade com a versão de schema. O bootstrap inicializa a tabela de versões; um runner de migrations será definido em ticket próprio.
 - O volume raw-storage, montado em /data/raw, reserva storage de filesystem local para o ticket de ingestão; este bootstrap ainda não grava arquivos nele.
 - O serviço web encaminha /api/* para a API.
+
+## Geografia, identidade e tenancy
+
+Municípios usam o código IBGE de sete dígitos como identidade; nomes e aliases podem se repetir. Entidades públicas e autores usam `(identity_namespace, external_key)`, e o mesmo código em namespaces distintos representa registros distintos. Beneficiário e território de execução são referências diferentes. Dados públicos de município/entidade são compartilhados; evidências e decisões privadas permanecem associadas ao tenant.
+
+O adapter IBGE consome um JSON no formato candidato do catálogo; o schema e os valores da origem não foram reobservados porque a saída do workspace foi bloqueada antes de TLS. A fixture do adapter é sintética e não comprova o código 4207304 na origem.
+
+Volumes novos inicializam as migrações 000001 e 000002. Para atualizar um volume existente ainda na versão 1, aplique a migração 000002 uma vez com PostgreSQL em execução:
+
+```sh
+docker compose --env-file .env.example up -d postgres
+docker compose --env-file .env.example exec -T postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000002_geography_tenancy.sql
+```
+
+Confirme `SELECT MAX(version) FROM schema_migrations` igual a 1 antes de aplicar. Um runner geral de migrações será definido em ticket próprio.
 
 Comandos de qualidade e build:
 

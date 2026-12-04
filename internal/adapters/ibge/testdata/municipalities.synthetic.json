@@ -1,0 +1,29 @@
+[
+  {
+    "id": 4207304,
+    "nome": "Imbituba",
+    "microrregiao": {
+      "mesorregiao": {
+        "UF": {"sigla": "SC"}
+      }
+    }
+  },
+  {
+    "id": 9999991,
+    "nome": "Santa Clara",
+    "microrregiao": {
+      "mesorregiao": {
+        "UF": {"sigla": "SC"}
+      }
+    }
+  },
+  {
+    "id": 9999992,
+    "nome": "Santa Clara",
+    "microrregiao": {
+      "mesorregiao": {
+        "UF": {"sigla": "RS"}
+      }
+    }
+  }
+]

@@ -17,7 +17,7 @@ COMPOSE = docker compose --env-file $(ENV_FILE)
 
 export API_PORT WEB_PORT POSTGRES_PORT
 
-.PHONY: dev down smoke go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke geography-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -30,6 +30,9 @@ smoke:
 	trap 'API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(SMOKE_PROJECT_NAME) down --volumes --remove-orphans' EXIT; \
 	API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(SMOKE_PROJECT_NAME) up --detach --build; \
 	API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) sh ./scripts/app-smoke.sh
+
+geography-migration-test:
+	sh ./scripts/geography-migration-test.sh
 
 go-deps:
 	@mkdir -p "$(GO_MOD_CACHE)" "$(GO_BUILD_CACHE)"
@@ -70,4 +73,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check
+ci: lint test build web-audit docs-check geography-migration-test
