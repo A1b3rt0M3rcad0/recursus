@@ -180,6 +180,19 @@ class DiscoveryFixtureRoundTripTests(unittest.TestCase):
         self.assertIsNone(evidence["curl_exit_code"])
         self.assertEqual(manifest["verified_endpoints"], [])
 
+    def test_validator_rejects_private_sheet_url_in_any_manifest_field(self):
+        manifest_path = self.sources_root / "MUN-03/manifest.json"
+        private_urls = (
+            "https://docs.google.com/spreadsheets/d/SYNTHETIC_PRIVATE_SHEET_ID/edit#gid=123",
+            "docs.google.com/spreadsheets/d/SYNTHETIC_PRIVATE_SHEET_ID/edit#gid=123",
+        )
+        for private_url in private_urls:
+            with self.subTest(private_url=private_url):
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["unrelated_note"] = private_url
+                with self.assertRaisesRegex(ValueError, "private spreadsheet URLs or identifiers"):
+                    validate_discovery.check_private_sheet_manifest(manifest, manifest_path)
+
     def test_private_and_unpublished_sheet_columns_are_not_promoted_as_data(self):
         manifest_path = self.sources_root / "MUN-03/manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

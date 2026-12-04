@@ -2,6 +2,7 @@
 """Validate current discovery manifests and their explicitly synthetic fixtures."""
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -206,6 +207,30 @@ def check_network_probe_catalog():
 def check_private_sheet_manifest(manifest, manifest_path):
     if manifest["source_id"] != "MUN-03":
         return
+
+    def check_no_private_sheet_urls(value):
+        if isinstance(value, dict):
+            for child in value.values():
+                check_no_private_sheet_urls(child)
+        elif isinstance(value, list):
+            for child in value:
+                check_no_private_sheet_urls(child)
+        elif isinstance(value, str):
+            references = re.findall(
+                r"(?:https?://)?docs\.google\.com/spreadsheets/[^\s\"'<>]+",
+                value,
+                re.IGNORECASE,
+            )
+            for reference in references:
+                normalized_reference = reference.rstrip(".,);]").lower().lstrip("/")
+                if normalized_reference not in {
+                    "https://docs.google.com/spreadsheets/",
+                    "http://docs.google.com/spreadsheets/",
+                    "docs.google.com/spreadsheets/",
+                }:
+                    raise ValueError(f"{manifest_path}: private spreadsheet URLs or identifiers must not be embedded")
+
+    check_no_private_sheet_urls(manifest)
     access = manifest.get("spreadsheet_access", {})
     require_fields(access, {
         "access_mode_from_plan",
