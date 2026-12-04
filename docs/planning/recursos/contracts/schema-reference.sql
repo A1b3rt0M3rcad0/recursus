@@ -1,14 +1,13 @@
--- DDL de referência (proposta, não migration de produção). Implementar via issues.
--- PostgreSQL 16+; IDs UUID gerados na aplicação ou pgcrypto. Dinheiro em BRL.
+-- DDL de referência para entidades canônicas futuras; não é migration de produção.
+-- R-007 implementa fontes, datasets, raw_artifact e observation em 000004_sources_artifacts.sql.
+-- Cada dataset persiste o manifesto tipado definido em dataset-manifest.schema.json.
+-- Observation preserva schema_version, mapping_version, metadata, coverage e origem do raw.
+-- PostgreSQL 18+; IDs UUID gerados na aplicação ou pgcrypto. Dinheiro em BRL.
 CREATE TABLE municipality (ibge text PRIMARY KEY CHECK(ibge ~ '^[0-9]{7}$'), uf text NOT NULL CHECK(uf IN ('AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO')), name text NOT NULL CHECK(name=btrim(name) AND name<>''));
 CREATE TABLE municipality_alias (municipality_ibge text NOT NULL REFERENCES municipality ON DELETE CASCADE, alias text NOT NULL CHECK(alias=btrim(alias) AND alias<>''), PRIMARY KEY(municipality_ibge,alias));
 CREATE UNIQUE INDEX uq_municipality_alias_normalized ON municipality_alias(municipality_ibge,lower(btrim(alias)));
 CREATE TABLE tenant (id uuid PRIMARY KEY, name text NOT NULL CHECK(name=btrim(name) AND name<>''), municipality_ibge text REFERENCES municipality);
-CREATE TABLE data_source (id text PRIMARY KEY, name text NOT NULL, visibility text NOT NULL CHECK (visibility IN ('public','private')));
-CREATE TABLE dataset (id uuid PRIMARY KEY, source_id text NOT NULL REFERENCES data_source, key text NOT NULL, schema_version text NOT NULL, UNIQUE(source_id,key));
-CREATE TABLE sync_run (id uuid PRIMARY KEY, dataset_id uuid NOT NULL REFERENCES dataset, tenant_id uuid REFERENCES tenant, run_key text NOT NULL UNIQUE, partition jsonb NOT NULL, status text NOT NULL, started_at timestamptz, finished_at timestamptz, checkpoint jsonb, counts jsonb, coverage jsonb);
-CREATE TABLE raw_artifact (id uuid PRIMARY KEY, run_id uuid NOT NULL REFERENCES sync_run, sha256 char(64) NOT NULL, storage_key text NOT NULL, fetched_at timestamptz NOT NULL, source_url text, metadata jsonb NOT NULL DEFAULT '{}');
-CREATE TABLE observation (id uuid PRIMARY KEY, dataset_id uuid NOT NULL REFERENCES dataset, tenant_id uuid REFERENCES tenant, artifact_id uuid NOT NULL REFERENCES raw_artifact, external_key text NOT NULL, content_hash char(64) NOT NULL, locator jsonb, parsed_payload jsonb NOT NULL, mapping_version text NOT NULL, observed_at timestamptz NOT NULL, UNIQUE NULLS NOT DISTINCT(dataset_id,tenant_id,external_key,content_hash,mapping_version));
+CREATE TABLE sync_run (id uuid PRIMARY KEY, source_id text NOT NULL, dataset_id text NOT NULL, tenant_id uuid REFERENCES tenant, run_key text NOT NULL UNIQUE, partition jsonb NOT NULL, status text NOT NULL, started_at timestamptz, finished_at timestamptz, checkpoint jsonb, counts jsonb, coverage jsonb, FOREIGN KEY (source_id,dataset_id) REFERENCES dataset(source_id,id));
 CREATE TABLE public_entity (id uuid PRIMARY KEY, identity_namespace text NOT NULL CHECK(identity_namespace=btrim(identity_namespace) AND identity_namespace<>''), external_key text NOT NULL CHECK(external_key ~ '[^[:space:]]'), cnpj text CHECK(cnpj IS NULL OR cnpj ~ '^[0-9]{14}$'), name text NOT NULL CHECK(name=btrim(name) AND name<>''), municipality_ibge text REFERENCES municipality, UNIQUE(identity_namespace,external_key), UNIQUE(identity_namespace,id));
 CREATE TABLE public_entity_alias (identity_namespace text NOT NULL, entity_id uuid NOT NULL, alias text NOT NULL CHECK(alias=btrim(alias) AND alias<>''), FOREIGN KEY(identity_namespace,entity_id) REFERENCES public_entity(identity_namespace,id) ON DELETE CASCADE);
 CREATE UNIQUE INDEX uq_public_entity_alias_normalized ON public_entity_alias(identity_namespace,entity_id,lower(btrim(alias)));
