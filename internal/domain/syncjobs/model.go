@@ -163,6 +163,11 @@ type ClaimLimits struct {
 	MaxPerTenant int
 }
 
+type AdapterKey struct {
+	SourceID  string
+	DatasetID string
+}
+
 func (r EnqueueRequest) Validate() error {
 	if !sourceIDPattern.MatchString(r.SourceID) || !datasetIDPattern.MatchString(r.DatasetID) ||
 		(r.TenantID != "" && !tenantIDPattern.MatchString(r.TenantID)) ||

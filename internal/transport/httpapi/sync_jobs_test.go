@@ -18,14 +18,29 @@ import (
 const syncRunTestID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 
 type syncRunReaderStub struct {
-	run   domainsync.Run
-	err   error
-	calls int
+	run      domainsync.Run
+	err      error
+	calls    int
+	tenantID string
 }
 
-func (reader *syncRunReaderStub) GetRun(_ context.Context, _ string) (domainsync.Run, error) {
+func (reader *syncRunReaderStub) GetRun(_ context.Context, _, tenantID string) (domainsync.Run, error) {
 	reader.calls++
+	reader.tenantID = tenantID
 	return reader.run, reader.err
+}
+
+type syncRunEnqueuerStub struct {
+	request domainsync.EnqueueRequest
+	run     domainsync.Run
+	err     error
+	calls   int
+}
+
+func (enqueuer *syncRunEnqueuerStub) EnqueueManualRun(_ context.Context, request domainsync.EnqueueRequest) (domainsync.Run, bool, error) {
+	enqueuer.calls++
+	enqueuer.request = request
+	return enqueuer.run, true, enqueuer.err
 }
 
 func TestSyncRunReaderReturnsCountsAndAuditsTenantOperator(t *testing.T) {
@@ -50,7 +65,7 @@ func TestSyncRunReaderReturnsCountsAndAuditsTenantOperator(t *testing.T) {
 		"tenant_ids": []string{httpTenantA}, "roles": []string{"source_operator"}, "scope": "source:sync",
 		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 	})
-	request := httptest.NewRequest(http.MethodGet, "/v1/sync/runs/"+syncRunTestID, nil)
+	request := httptest.NewRequest(http.MethodGet, "/v1/sync/runs/"+syncRunTestID+"?tenant_id="+httpTenantA, nil)
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
@@ -62,6 +77,9 @@ func TestSyncRunReaderReturnsCountsAndAuditsTenantOperator(t *testing.T) {
 	}
 	if len(auditLog.events) != 1 || auditLog.events[0].Action != "sync.run.read" || auditLog.events[0].Outcome != audit.OutcomeAllowed || auditLog.events[0].TenantID != httpTenantA {
 		t.Fatalf("sync run read was not audited: %#v", auditLog.events)
+	}
+	if reader.tenantID != httpTenantA {
+		t.Fatalf("tenant scope was not passed to storage before reading: %q", reader.tenantID)
 	}
 }
 
@@ -78,11 +96,11 @@ func TestSyncRunReaderConcealsCrossTenantRuns(t *testing.T) {
 		"tenant_ids": []string{httpTenantA}, "roles": []string{"source_operator"}, "scope": "source:sync",
 		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 	})
-	request := httptest.NewRequest(http.MethodGet, "/v1/sync/runs/"+syncRunTestID, nil)
+	request := httptest.NewRequest(http.MethodGet, "/v1/sync/runs/"+syncRunTestID+"?tenant_id="+httpTenantB, nil)
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
-	if response.Code != http.StatusNotFound || strings.Contains(response.Body.String(), "run_key") {
+	if response.Code != http.StatusForbidden || strings.Contains(response.Body.String(), "run_key") || reader.calls != 0 {
 		t.Fatalf("cross-tenant sync run was not concealed: %d %q", response.Code, response.Body.String())
 	}
 	if len(auditLog.events) != 1 || auditLog.events[0].Outcome != audit.OutcomeDenied || auditLog.events[0].ReasonCode != "policy_denied" {
@@ -103,7 +121,7 @@ func TestSyncRunReaderRequiresSourceSyncScopeBeforeStorage(t *testing.T) {
 		"tenant_ids": []string{httpTenantA}, "roles": []string{"source_operator"}, "scope": "tenant:read",
 		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
 	})
-	request := httptest.NewRequest(http.MethodGet, "/v1/sync/runs/"+syncRunTestID, nil)
+	request := httptest.NewRequest(http.MethodGet, "/v1/sync/runs/"+syncRunTestID+"?tenant_id="+httpTenantA, nil)
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
@@ -144,4 +162,44 @@ func TestSyncRunReaderMapsMissingRunAndAuditFailure(t *testing.T) {
 	}
 }
 
+func TestSyncRunEnqueueRequiresTenantScopeAndIsAudited(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	reader := &syncRunReaderStub{}
+	enqueuer := &syncRunEnqueuerStub{run: domainsync.Run{ID: syncRunTestID, Status: domainsync.RunQueued}}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouterWithSyncRuns(fakeReadinessChecker{}, verifier, tenants.NewService(&fakeTenantReader{}), auditLog, nil, reader, enqueuer)
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "source-operator", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"source_operator"}, "scope": "source:sync",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	request := httptest.NewRequest(http.MethodPost, "/v1/source-syncs", strings.NewReader(`{"source_id":"SYNTHETIC","dataset_id":"private-fixture","partitions":["all"]}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "request-idempotency-1234")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusAccepted || !strings.Contains(response.Body.String(), `"state":"queued"`) ||
+		enqueuer.calls != 1 || enqueuer.request.TenantID != httpTenantA || enqueuer.request.RunKey != "request-idempotency-1234" {
+		t.Fatalf("tenant sync enqueue = %d %q; request=%+v calls=%d", response.Code, response.Body.String(), enqueuer.request, enqueuer.calls)
+	}
+	if len(auditLog.events) != 1 || auditLog.events[0].Action != "sync.run.enqueue" || auditLog.events[0].Outcome != audit.OutcomeAllowed {
+		t.Fatalf("tenant sync enqueue was not audited: %#v", auditLog.events)
+	}
+
+	request = httptest.NewRequest(http.MethodPost, "/v1/source-syncs", strings.NewReader(`{"source_id":"SYNTHETIC","dataset_id":"private-fixture"}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantB)
+	request.Header.Set("Idempotency-Key", "request-idempotency-denied")
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden || enqueuer.calls != 1 || len(auditLog.events) != 2 || auditLog.events[1].Outcome != audit.OutcomeDenied {
+		t.Fatalf("cross-tenant enqueue was not denied before storage: status=%d calls=%d events=%#v", response.Code, enqueuer.calls, auditLog.events)
+	}
+}
+
 var _ SyncRunReader = (*syncRunReaderStub)(nil)
+var _ SyncRunEnqueuer = (*syncRunEnqueuerStub)(nil)

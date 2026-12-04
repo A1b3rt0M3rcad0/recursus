@@ -34,16 +34,20 @@ func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 	if len(sourceServices) > 0 {
 		sourceService = sourceServices[0]
 	}
-	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, nil)
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, nil, nil)
 }
 
 func NewSecureRouterWithSyncRuns(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
-	sourceService SourceArtifactService, syncRunReader SyncRunReader) *gin.Engine {
-	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader)
+	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuers ...SyncRunEnqueuer) *gin.Engine {
+	var syncRunEnqueuer SyncRunEnqueuer
+	if len(syncRunEnqueuers) > 0 {
+		syncRunEnqueuer = syncRunEnqueuers[0]
+	}
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer)
 }
 
 func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
-	sourceService SourceArtifactService, syncRunReader SyncRunReader) *gin.Engine {
+	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer) *gin.Engine {
 	router := newBaseRouter(database)
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
@@ -103,7 +107,7 @@ func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 		registerSourceRoutes(router, verifier, sourceService, auditSink)
 	}
 	if syncRunReader != nil {
-		registerSyncRunRoutes(router, verifier, syncRunReader, auditSink)
+		registerSyncRunRoutes(router, verifier, syncRunReader, syncRunEnqueuer, auditSink)
 	}
 	return router
 }

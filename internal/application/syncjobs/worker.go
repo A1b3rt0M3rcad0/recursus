@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -13,8 +14,8 @@ import (
 // The worker only depends on scheduler operations; persistence adapters own
 // transaction types and keep them out of the domain and adapter contracts.
 type CompletionStore interface {
-	ScheduleDue(context.Context, time.Time) (int, error)
-	Claim(context.Context, string, time.Duration, domainsync.ClaimLimits) (domainsync.Claim, bool, error)
+	ScheduleDue(context.Context, time.Time, []domainsync.AdapterKey) (int, error)
+	ClaimSupported(context.Context, string, time.Duration, domainsync.ClaimLimits, []domainsync.AdapterKey) (domainsync.Claim, bool, error)
 	Heartbeat(context.Context, domainsync.Claim, time.Duration) (time.Time, error)
 	Complete(context.Context, domainsync.Claim, domainsync.Result) (domainsync.Run, error)
 	Fail(context.Context, domainsync.Claim, domainsync.AttemptError, time.Time) (domainsync.FailureResult, error)
@@ -32,11 +33,11 @@ func (f HandlerFunc) Process(ctx context.Context, claim domainsync.Claim) (domai
 
 type Registry struct {
 	mu       sync.RWMutex
-	handlers map[string]Handler
+	handlers map[domainsync.AdapterKey]Handler
 }
 
 func NewRegistry() *Registry {
-	return &Registry{handlers: make(map[string]Handler)}
+	return &Registry{handlers: make(map[domainsync.AdapterKey]Handler)}
 }
 
 func (r *Registry) Register(sourceID, datasetID string, handler Handler) error {
@@ -45,7 +46,7 @@ func (r *Registry) Register(sourceID, datasetID string, handler Handler) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	key := sourceID + ":" + datasetID
+	key := domainsync.AdapterKey{SourceID: sourceID, DatasetID: datasetID}
 	if _, exists := r.handlers[key]; exists {
 		return fmt.Errorf("handler already registered for %s", key)
 	}
@@ -56,7 +57,23 @@ func (r *Registry) Register(sourceID, datasetID string, handler Handler) error {
 func (r *Registry) lookup(sourceID, datasetID string) Handler {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.handlers[sourceID+":"+datasetID]
+	return r.handlers[domainsync.AdapterKey{SourceID: sourceID, DatasetID: datasetID}]
+}
+
+func (r *Registry) Keys() []domainsync.AdapterKey {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	keys := make([]domainsync.AdapterKey, 0, len(r.handlers))
+	for key := range r.handlers {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if keys[i].SourceID != keys[j].SourceID {
+			return keys[i].SourceID < keys[j].SourceID
+		}
+		return keys[i].DatasetID < keys[j].DatasetID
+	})
+	return keys
 }
 
 type Worker struct {
@@ -74,7 +91,7 @@ func (w Worker) Run(ctx context.Context) error {
 		return domainsync.ErrInvalid
 	}
 	for {
-		if _, err := w.Store.ScheduleDue(ctx, w.now()); err != nil {
+		if _, err := w.Store.ScheduleDue(ctx, w.now(), w.Registry.Keys()); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -104,7 +121,11 @@ func (w Worker) RunOnce(ctx context.Context) (bool, error) {
 	if w.Store == nil || w.Registry == nil || w.ID == "" || w.LeaseDuration < 5*time.Second {
 		return false, domainsync.ErrInvalid
 	}
-	claim, found, err := w.Store.Claim(ctx, w.ID, w.LeaseDuration, w.Limits)
+	registered := w.Registry.Keys()
+	if len(registered) == 0 {
+		return false, nil
+	}
+	claim, found, err := w.Store.ClaimSupported(ctx, w.ID, w.LeaseDuration, w.Limits, registered)
 	if err != nil || !found {
 		return false, err
 	}

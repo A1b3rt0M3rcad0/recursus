@@ -24,9 +24,16 @@ ON CONFLICT DO NOTHING;
 INSERT INTO sync_run (source_id, dataset_id, run_key, request_hash, coverage)
 VALUES ('SMOKE-SOURCE', 'private-fixture', 'scheduler:migration', repeat('a',64), '{"synthetic":true}')
 ON CONFLICT (source_id, dataset_id, tenant_id, run_key) DO NOTHING;
+INSERT INTO sync_run (id, source_id, dataset_id, tenant_id, run_key, request_hash, coverage)
+VALUES ('10000000-0000-4000-8000-000000000003', 'SMOKE-SOURCE', 'private-fixture',
+        '11111111-1111-4111-8111-111111111111', 'scheduler:tenant-migration', repeat('b',64), '{"synthetic":true}')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO sync_partition (id, run_id, partition_key, status, attempts, input_count, accepted_count, published_count, started_at, finished_at)
 VALUES ('10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'page:1', 'succeeded', 1, 2, 2, 2, now(), now())
+ON CONFLICT DO NOTHING;
+INSERT INTO sync_partition (id, run_id, partition_key)
+VALUES ('10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000003', 'tenant:page:1')
 ON CONFLICT DO NOTHING;
 INSERT INTO sync_checkpoint (source_id, dataset_id, partition_key, cursor, committed_run_id)
 VALUES ('SMOKE-SOURCE', 'private-fixture', 'page:1', '{"next":"2"}', '10000000-0000-4000-8000-000000000001')
@@ -50,18 +57,22 @@ $assert$;
 
 BEGIN;
 SET LOCAL ROLE recursos_app;
+SELECT set_config('app.tenant_ids', '11111111-1111-4111-8111-111111111111', true);
 SELECT set_config('app.platform_admin', 'false', true);
 DO $assert$
 BEGIN
-    IF (SELECT count(*) FROM sync_run WHERE run_key = 'scheduler:migration') <> 0 THEN
-        RAISE EXCEPTION 'worker queue must be hidden without an explicit worker scope';
+    IF (SELECT count(*) FROM sync_run WHERE run_key = 'scheduler:migration') <> 0 OR
+       (SELECT count(*) FROM sync_run WHERE run_key = 'scheduler:tenant-migration') <> 1 OR
+       (SELECT count(*) FROM sync_partition WHERE id = '10000000-0000-4000-8000-000000000004') <> 1 THEN
+        RAISE EXCEPTION 'tenant-scoped sync RLS did not expose only the authorized tenant run and partitions';
     END IF;
 END
 $assert$;
+SELECT set_config('app.tenant_ids', '', true);
 SELECT set_config('app.platform_admin', 'true', true);
 DO $assert$
 BEGIN
-    IF (SELECT count(*) FROM sync_run WHERE run_key = 'scheduler:migration') <> 1 THEN
+    IF (SELECT count(*) FROM sync_run WHERE run_key IN ('scheduler:migration','scheduler:tenant-migration')) <> 2 THEN
         RAISE EXCEPTION 'worker scope could not read sync queue';
     END IF;
 END

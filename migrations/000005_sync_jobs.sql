@@ -113,7 +113,29 @@ BEGIN
     FOREACH table_name IN ARRAY ARRAY['sync_run','sync_partition','sync_checkpoint','sync_partition_lease','sync_snapshot'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', table_name);
-        EXECUTE format('CREATE POLICY %I ON %I FOR ALL TO recursos_app USING (current_setting(''app.platform_admin'', true) = ''true'') WITH CHECK (current_setting(''app.platform_admin'', true) = ''true'')', table_name || '_worker_access', table_name);
+        IF table_name = 'sync_partition' THEN
+            EXECUTE format(
+                'CREATE POLICY %I ON %I FOR ALL TO recursos_app USING (
+                    current_setting(''app.platform_admin'', true) = ''true'' OR EXISTS (
+                        SELECT 1 FROM sync_run r WHERE r.id = sync_partition.run_id
+                          AND r.tenant_id::text = ANY(string_to_array(COALESCE(current_setting(''app.tenant_ids'', true), ''''), '',''))
+                    )
+                ) WITH CHECK (
+                    current_setting(''app.platform_admin'', true) = ''true'' OR EXISTS (
+                        SELECT 1 FROM sync_run r WHERE r.id = sync_partition.run_id
+                          AND r.tenant_id::text = ANY(string_to_array(COALESCE(current_setting(''app.tenant_ids'', true), ''''), '',''))
+                    )
+                )', table_name || '_worker_access', table_name);
+        ELSE
+            EXECUTE format(
+                'CREATE POLICY %I ON %I FOR ALL TO recursos_app USING (
+                    current_setting(''app.platform_admin'', true) = ''true'' OR
+                    (tenant_id IS NOT NULL AND tenant_id::text = ANY(string_to_array(COALESCE(current_setting(''app.tenant_ids'', true), ''''), '','')))
+                ) WITH CHECK (
+                    current_setting(''app.platform_admin'', true) = ''true'' OR
+                    (tenant_id IS NOT NULL AND tenant_id::text = ANY(string_to_array(COALESCE(current_setting(''app.tenant_ids'', true), ''''), '','')))
+                )', table_name || '_worker_access', table_name);
+        END IF;
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO recursos_app', table_name);
     END LOOP;
 END

@@ -13,14 +13,18 @@ import (
 type workerStore struct {
 	claim       domainsync.Claim
 	found       bool
+	claimCalls  int
 	complete    int
 	fail        int
 	heartbeats  int
 	lastFailure domainsync.AttemptError
 }
 
-func (s *workerStore) ScheduleDue(context.Context, time.Time) (int, error) { return 0, nil }
-func (s *workerStore) Claim(context.Context, string, time.Duration, domainsync.ClaimLimits) (domainsync.Claim, bool, error) {
+func (s *workerStore) ScheduleDue(context.Context, time.Time, []domainsync.AdapterKey) (int, error) {
+	return 0, nil
+}
+func (s *workerStore) ClaimSupported(context.Context, string, time.Duration, domainsync.ClaimLimits, []domainsync.AdapterKey) (domainsync.Claim, bool, error) {
+	s.claimCalls++
 	return s.claim, s.found, nil
 }
 func (s *workerStore) Heartbeat(context.Context, domainsync.Claim, time.Duration) (time.Time, error) {
@@ -84,12 +88,12 @@ func TestRunOnceCompletesSyntheticPartition(t *testing.T) {
 	}
 }
 
-func TestRunOnceFailsUnregisteredAdapterWithoutExposingSourceText(t *testing.T) {
+func TestRunOnceWithEmptyRegistryLeavesJobsUnclaimed(t *testing.T) {
 	store := &workerStore{claim: testClaim(), found: true}
 	worker := Worker{Store: store, Registry: NewRegistry(), ID: "worker-a", LeaseDuration: 9 * time.Second}
 	worked, err := worker.RunOnce(context.Background())
-	if err != nil || !worked || store.fail != 1 || store.lastFailure.Code != "adapter_unavailable" {
-		t.Fatalf("unregistered adapter result: worked=%v error=%v failure=%+v", worked, err, store.lastFailure)
+	if err != nil || worked || store.claimCalls != 0 || store.fail != 0 {
+		t.Fatalf("worker with no registered handlers claimed jobs: worked=%v error=%v calls=%d failures=%d", worked, err, store.claimCalls, store.fail)
 	}
 }
 

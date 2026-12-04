@@ -27,7 +27,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "FAIL: scheduler smoke:", err)
 		os.Exit(1)
 	}
-	fmt.Println("PASS: cadence scheduling, synthetic 429 retry, atomic checkpoint, lease recovery, concurrency, idempotent replay and snapshot preservation")
+	fmt.Println("PASS: registered-handler cadence, tenant-scoped enqueue, concurrent quotas, 429 retry, atomic checkpoint, bounded crash recovery, idempotent replay and snapshot preservation")
 }
 
 func run() error {
@@ -69,7 +69,16 @@ func run() error {
 	if err := exerciseSourceQuota(ctx, store); err != nil {
 		return err
 	}
+	if err := exerciseConcurrentQuotas(ctx, store); err != nil {
+		return err
+	}
 	if err := exerciseLeaseRestartAndDeadLetter(ctx, store, pool); err != nil {
+		return err
+	}
+	if err := exerciseCrashAtMaxAttempts(ctx, store, pool); err != nil {
+		return err
+	}
+	if err := exerciseTenantEnqueue(ctx, store); err != nil {
 		return err
 	}
 	return nil
@@ -105,7 +114,7 @@ func exerciseUnstableReplay(ctx context.Context, store postgres.SyncStore) error
 		if _, err := worker.RunOnce(ctx); err != nil {
 			return err
 		}
-		current, err := store.GetRun(ctx, run.ID)
+		current, err := store.GetRun(ctx, run.ID, "")
 		if err != nil {
 			return err
 		}
@@ -120,7 +129,7 @@ func exerciseUnstableReplay(ctx context.Context, store postgres.SyncStore) error
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	current, err := store.GetRun(ctx, run.ID)
+	current, err := store.GetRun(ctx, run.ID, "")
 	if err != nil || current.Status != domainsync.RunSucceeded {
 		return errors.New("synthetic retry did not complete before its deadline")
 	}
@@ -145,13 +154,51 @@ func exerciseUnstableReplay(ctx context.Context, store postgres.SyncStore) error
 
 func exerciseSchedulerDue(ctx context.Context, store postgres.SyncStore) error {
 	now := time.Now().UTC()
-	created, err := store.ScheduleDue(ctx, now)
+	created, err := store.ScheduleDue(ctx, now, nil)
+	if err != nil || created != 0 {
+		return errors.New("scheduler enqueued a dataset without a registered handler")
+	}
+	registered := []domainsync.AdapterKey{{SourceID: sourceID, DatasetID: "scheduled-fixture"}}
+	created, err = store.ScheduleDue(ctx, now, registered)
 	if err != nil || created != 1 {
 		return errors.New("daily cadence did not enqueue the verified synthetic dataset")
 	}
-	created, err = store.ScheduleDue(ctx, now)
+	created, err = store.ScheduleDue(ctx, now, registered)
 	if err != nil || created != 0 {
 		return errors.New("daily cadence duplicated its run window")
+	}
+	return nil
+}
+
+func exerciseTenantEnqueue(ctx context.Context, store postgres.SyncStore) error {
+	request := newRequest("smoke:private-tenant-run", []string{"private:all"})
+	request.DatasetID = "private-fixture"
+	request.TenantID = "11111111-1111-4111-8111-111111111111"
+	run, created, err := store.EnqueueManualRun(ctx, request)
+	if err != nil || !created || run.TenantID != request.TenantID {
+		return errors.New("tenant-scoped private dataset run was not enqueued")
+	}
+	visible, err := store.GetRun(ctx, run.ID, request.TenantID)
+	if err != nil || visible.ID != run.ID || visible.PartitionCount != 1 {
+		return errors.New("tenant-scoped RLS did not expose the authorized run and partitions")
+	}
+	if _, err := store.GetRun(ctx, run.ID, "22222222-2222-4222-8222-222222222222"); !errors.Is(err, domainsync.ErrNotFound) {
+		return errors.New("tenant-scoped RLS exposed another tenant's run")
+	}
+	if _, err := store.GetRun(ctx, run.ID, ""); !errors.Is(err, domainsync.ErrNotFound) {
+		return errors.New("public run query returned a private tenant run")
+	}
+	publicRequest := request
+	publicRequest.RunKey = "smoke:private-run-on-public-dataset"
+	publicRequest.DatasetID = datasetID
+	if _, _, err := store.EnqueueManualRun(ctx, publicRequest); !errors.Is(err, domainsync.ErrNotFound) {
+		return errors.New("tenant-scoped request was allowed for a public dataset")
+	}
+	publicRequest.RunKey = "smoke:public-platform-run"
+	publicRequest.TenantID = ""
+	publicRequest.DatasetID = datasetID
+	if _, created, err := store.EnqueueManualRun(ctx, publicRequest); err != nil || !created {
+		return errors.New("platform-scoped public dataset run was not enqueued")
 	}
 	return nil
 }
@@ -204,7 +251,7 @@ func exercisePartialSnapshot(ctx context.Context, store postgres.SyncStore) (str
 	if err != nil || !worked {
 		return "", errors.New("could not complete the first synthetic partition")
 	}
-	partial, err := store.GetRun(ctx, run.ID)
+	partial, err := store.GetRun(ctx, run.ID, "")
 	if err != nil || partial.Status != domainsync.RunRunning {
 		return "", errors.New("partially completed run was not left in progress")
 	}
@@ -216,7 +263,7 @@ func exercisePartialSnapshot(ctx context.Context, store postgres.SyncStore) (str
 	if err != nil || !worked {
 		return "", errors.New("could not complete the final synthetic partition")
 	}
-	completed, err := store.GetRun(ctx, run.ID)
+	completed, err := store.GetRun(ctx, run.ID, "")
 	if err != nil || completed.Status != domainsync.RunSucceeded {
 		return "", errors.New("complete synthetic refresh did not succeed")
 	}
@@ -228,7 +275,7 @@ func exercisePartialSnapshot(ctx context.Context, store postgres.SyncStore) (str
 }
 
 func exercisePermanentFailurePreservesSnapshot(ctx context.Context, store postgres.SyncStore, snapshotID string) error {
-	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:permanent-failure", []string{"failure:401"}))
+	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:permanent-failure", []string{"failure:401", "failure:sibling"}))
 	if err != nil {
 		return err
 	}
@@ -236,14 +283,34 @@ func exercisePermanentFailurePreservesSnapshot(ctx context.Context, store postgr
 	if err != nil || !found || claim.RunID != run.ID {
 		return errors.New("could not claim synthetic permanent failure partition")
 	}
+	failedPartitionKey := claim.PartitionKey
 	if _, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "credentials_rejected", HTTPStatus: 401}, time.Now().UTC()); err != nil {
 		return err
+	}
+	partial, err := store.GetRun(ctx, run.ID, "")
+	if err != nil || partial.Status != domainsync.RunRunning {
+		return errors.New("terminal partition failure stopped its pending sibling")
+	}
+	registry := applicationsync.NewRegistry()
+	if err := registry.Register(sourceID, datasetID, applicationsync.HandlerFunc(func(context.Context, domainsync.Claim) (domainsync.Result, error) {
+		return domainsync.Result{NextCursor: []byte(`{"sibling":"complete"}`), Counts: domainsync.Counts{Input: 1, Accepted: 1, Published: 1}}, nil
+	})); err != nil {
+		return err
+	}
+	worker := applicationsync.Worker{Store: store, Registry: registry, ID: "failure-sibling-worker", LeaseDuration: 9 * time.Second}
+	worked, err := worker.RunOnce(ctx)
+	if err != nil || !worked {
+		return errors.New("terminal partition failure orphaned its sibling")
+	}
+	completed, err := store.GetRun(ctx, run.ID, "")
+	if err != nil || completed.Status != domainsync.RunFailed {
+		return errors.New("run did not become terminal after all partitions settled")
 	}
 	current, err := store.GetCurrentSnapshotRunID(ctx, sourceID, datasetID, "")
 	if err != nil || current != snapshotID {
 		return errors.New("failed run replaced the previous published snapshot")
 	}
-	if _, err := store.GetCheckpoint(ctx, sourceID, datasetID, "", "failure:401"); !errors.Is(err, domainsync.ErrNotFound) {
+	if _, err := store.GetCheckpoint(ctx, sourceID, datasetID, "", failedPartitionKey); !errors.Is(err, domainsync.ErrNotFound) {
 		return errors.New("permanently failed run advanced its cursor")
 	}
 	return nil
@@ -314,6 +381,70 @@ func exerciseSourceQuota(ctx context.Context, store postgres.SyncStore) error {
 	return err
 }
 
+func exerciseConcurrentQuotas(ctx context.Context, store postgres.SyncStore) error {
+	request := newRequest("smoke:quota:source-concurrent", []string{"source:1", "source:2", "source:3", "source:4"})
+	if err := exerciseConcurrentQuotaFor(ctx, store, request, domainsync.ClaimLimits{MaxPerSource: 1}, "source-quota"); err != nil {
+		return err
+	}
+	tenantRequest := newRequest("smoke:quota:tenant-concurrent", []string{"tenant:1", "tenant:2", "tenant:3", "tenant:4"})
+	tenantRequest.TenantID = "11111111-1111-4111-8111-111111111111"
+	if err := exerciseConcurrentQuotaFor(ctx, store, tenantRequest, domainsync.ClaimLimits{MaxPerTenant: 1}, "tenant-quota"); err != nil {
+		return err
+	}
+	return nil
+}
+
+func exerciseConcurrentQuotaFor(ctx context.Context, store postgres.SyncStore, request domainsync.EnqueueRequest,
+	limits domainsync.ClaimLimits, prefix string) error {
+	run, created, err := store.EnqueueRun(ctx, request)
+	if err != nil || !created {
+		return errors.New("could not enqueue concurrent quota fixture")
+	}
+	const workers = 8
+	start := make(chan struct{})
+	var wait sync.WaitGroup
+	var mu sync.Mutex
+	var claims []domainsync.Claim
+	var failures int
+	for index := 0; index < workers; index++ {
+		wait.Add(1)
+		go func(index int) {
+			defer wait.Done()
+			<-start
+			claim, found, err := store.Claim(ctx, fmt.Sprintf("%s-%d", prefix, index), 9*time.Second, limits)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				failures++
+			} else if found && claim.RunID == run.ID {
+				claims = append(claims, claim)
+			}
+		}(index)
+	}
+	close(start)
+	wait.Wait()
+	if failures != 0 || len(claims) != 1 {
+		return fmt.Errorf("concurrent %s quota allowed %d active claims (failures=%d)", prefix, len(claims), failures)
+	}
+	claim := claims[0]
+	var found bool
+	for completed := 0; completed < len(request.Partitions); completed++ {
+		if claim.RunID != run.ID {
+			return fmt.Errorf("concurrent %s quota claimed a different run", prefix)
+		}
+		if _, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "synthetic_unauthorized", HTTPStatus: 403}, time.Now().UTC()); err != nil {
+			return err
+		}
+		if completed+1 < len(request.Partitions) {
+			claim, found, err = store.Claim(ctx, prefix+"-sequential", 9*time.Second, limits)
+			if err != nil || !found {
+				return fmt.Errorf("%s quota did not release after a failed partition", prefix)
+			}
+		}
+	}
+	return nil
+}
+
 func exerciseLeaseRestartAndDeadLetter(ctx context.Context, store postgres.SyncStore, pool *pgxpool.Pool) error {
 	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:lease-restart", []string{"crash:1"}))
 	if err != nil {
@@ -346,6 +477,42 @@ func exerciseLeaseRestartAndDeadLetter(ctx context.Context, store postgres.SyncS
 	}
 	if _, err := store.GetCheckpoint(ctx, sourceID, datasetID, "", "crash:1"); !errors.Is(err, domainsync.ErrNotFound) {
 		return errors.New("recovered but failed partition advanced its cursor")
+	}
+	return nil
+}
+
+func exerciseCrashAtMaxAttempts(ctx context.Context, store postgres.SyncStore, pool *pgxpool.Pool) error {
+	previousSnapshot, err := store.GetCurrentSnapshotRunID(ctx, sourceID, datasetID, "")
+	if err != nil {
+		return err
+	}
+	request := newRequest("smoke:crash-at-max", []string{"crash:max-attempt"})
+	request.MaxAttempts = 1
+	run, _, err := store.EnqueueRun(ctx, request)
+	if err != nil {
+		return err
+	}
+	claim, found, err := store.Claim(ctx, "crashed-at-max-worker", 9*time.Second, domainsync.ClaimLimits{})
+	if err != nil || !found || claim.RunID != run.ID || claim.Attempt != 1 {
+		return errors.New("could not claim final allowed attempt")
+	}
+	if err := expireLease(ctx, pool, claim.PartitionID); err != nil {
+		return err
+	}
+	if _, found, err := store.Claim(ctx, "recovery-at-max-worker", 9*time.Second, domainsync.ClaimLimits{}); err != nil || found {
+		return errors.New("expired lease exceeded the configured maximum attempts")
+	}
+	completed, err := store.GetRun(ctx, run.ID, "")
+	if err != nil || completed.Status != domainsync.RunDeadLetter || len(completed.Partitions) != 1 ||
+		completed.Partitions[0].Attempts != 1 || completed.Partitions[0].Status != domainsync.PartitionDeadLetter {
+		return errors.New("crash at maximum attempts was not dead-lettered")
+	}
+	currentSnapshot, err := store.GetCurrentSnapshotRunID(ctx, sourceID, datasetID, "")
+	if err != nil || currentSnapshot != previousSnapshot {
+		return errors.New("crash at maximum attempts replaced the prior snapshot")
+	}
+	if _, err := store.GetCheckpoint(ctx, sourceID, datasetID, "", "crash:max-attempt"); !errors.Is(err, domainsync.ErrNotFound) {
+		return errors.New("crash at maximum attempts advanced the cursor")
 	}
 	return nil
 }

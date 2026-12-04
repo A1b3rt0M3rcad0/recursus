@@ -69,7 +69,7 @@ func run() error {
 		return errors.New("configure raw artifact storage")
 	}
 	sourceService := applicationSources.NewService(sourceStore, artifactStore)
-	server := newAPIServer(httpapi.NewSecureRouterWithSyncRuns(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService, syncStore))
+	server := newAPIServer(httpapi.NewSecureRouterWithSyncRuns(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService, syncStore, syncStore))
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.ListenAndServe() }()
