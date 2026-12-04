@@ -1,0 +1,4 @@
+# syntax=docker/dockerfile:1.7
+FROM postgres:18.1-alpine
+
+COPY --chmod=0444 migrations/000001_bootstrap.sql /docker-entrypoint-initdb.d/000001_bootstrap.sql
