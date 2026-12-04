@@ -1,0 +1,284 @@
+{
+  "manifest_version": 1,
+  "source_id": "MUN-02",
+  "name": "Diário Oficial, LOA e Emendas — Imbituba",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "P",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://imbituba.atende.net/cidadao/pagina/diario-oficial-municipal",
+      "description": "Página do Diário Oficial municipal citada no plano.",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://diariomunicipal.sc.gov.br/",
+      "description": "Diário dos Municípios de Santa Catarina citado no plano.",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://www.imbituba.sc.leg.br/",
+      "description": "Portal da Câmara Municipal citado no plano.",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "MUN-02",
+    "proposed_method": "document/manual",
+    "candidate_grain": "documento/ato/emenda",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN",
+    "probe_ids": [
+      "P21",
+      "P22",
+      "P23"
+    ],
+    "urls_tested": [
+      "https://imbituba.atende.net/cidadao/pagina/diario-oficial-municipal",
+      "https://diariomunicipal.sc.gov.br/",
+      "https://www.imbituba.sc.leg.br/"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos de acesso efetivos não foram observados. Não presumir acesso anônimo, login, filtros ou credenciais sem confirmação oficial."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "reported_structured_2026_download": "NOT_FOUND_IN_PROJECT_RESEARCH",
+    "coverage_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "loa_emendas_atos",
+      "name": "LOA, anexos de emendas e atos municipais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Documentos/exports oficiais; coleta documental manual autorizada",
+      "candidate_grain": "Um registro de emenda ou previsão por exercício e documento oficial.",
+      "candidate_keys": [
+        "Número de emenda + exercício + lei/anexo/edição, conforme documento; sem chave oficial confirmada."
+      ],
+      "candidate_filters": [
+        "Exercício e autor/bancada/destino apenas quando publicados; filtro municipal fixo Imbituba."
+      ],
+      "candidate_period": "Plano sinaliza cobertura estruturada incompleta para emendas 2026; período atual não verificado.",
+      "candidate_relationships": [
+        "Separar proposição, autorização/aprovação, alteração e execução; documento LOA não prova empenho ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "law_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Preservar número como texto, inclusive zeros."
+        },
+        {
+          "name": "author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Exemplo sintético de entidade; sem dado real."
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "documented_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Status apenas se explícito no ato/anexo."
+        },
+        {
+          "name": "edition",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "page_number",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_url",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_hash",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Hash do artefato oficial se obtido; valores de fixture são sintéticos."
+        }
+      ],
+      "synthetic_fixture": "fixtures/loa_emendas_atos.json",
+      "documentation_note": "O plano lista LOA, emendas, alterações e anexos; nenhum download integral estruturado de emendas 2026 foi localizado na pesquisa que originou a spec."
+    },
+    {
+      "dataset_id": "atos_retificacoes",
+      "name": "Atos, alterações e retificações",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Documento oficial; arquivamento manual de metadados e hash",
+      "candidate_grain": "Um ato de alteração/retificação por edição e página.",
+      "candidate_keys": [
+        "URL + edição + página + hash, ou identificador persistente da origem se existir."
+      ],
+      "candidate_filters": [
+        "Data, lei/emenda e exercício conforme texto publicado; busca/filtros do portal não observados."
+      ],
+      "candidate_period": "Intervalo de publicação e completude desconhecidos.",
+      "candidate_relationships": [
+        "Retificação altera o registro documentado; preservar ato anterior e relação, não assumir status atual por texto original."
+      ],
+      "candidate_schema": [
+        {
+          "name": "act_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "target_amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Chave candidata a confirmar no documento."
+        },
+        {
+          "name": "act_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "publication_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "previous_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "new_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "edition",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "page_number",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_url",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_hash",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/atos_retificacoes.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Documento oficial e exportação estruturada somente se encontrada; fallback de coleta manual de leis/anexos/atos com edição, página e hash.",
+    "instructions": "Guardar documento oficial, URL, exercício, lei/edição, página e hash. Preservar atos anteriores e retificações; diferenciar indicação, previsão em LOA, aprovação e execução."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

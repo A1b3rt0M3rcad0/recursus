@@ -9,8 +9,8 @@
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
-      "url": "Portal oficial citado para pesquisa de atos e publicações.",
-      "description": "https://portal.doe.sea.sc.gov.br/",
+      "url": "https://portal.doe.sea.sc.gov.br/",
+      "description": "Portal oficial citado para pesquisa de atos e publicações.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     }
   ],
@@ -27,13 +27,14 @@
       "P15"
     ],
     "urls_tested": [
-      "Portal oficial citado para pesquisa de atos e publicações."
+      "https://portal.doe.sea.sc.gov.br/"
     ],
     "curl_exit_code": 56,
     "http_status": 0,
     "proxy_error": "CONNECT tunnel failed, response 403",
     "tls_established": false,
-    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida",
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN"
   },
   "verified_endpoints": [],
   "authentication": {

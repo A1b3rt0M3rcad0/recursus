@@ -1,0 +1,67 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-03",
+  "dataset_id": "sheet_emendas_estaduais",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_emendas_estaduais-001",
+      "fields": {
+        "loa_reference": "SYN-LOA-EST-001",
+        "loa_exercise": 2024,
+        "ordinance_number": "SYN-PORT-001",
+        "ordinance_date": "2024-04-18",
+        "amendment_code": "SYN-EME-EST-001",
+        "exercise": 2024,
+        "object_description": "Emenda estadual sintética A",
+        "status_label": "indicada",
+        "amount_brl": 22000.0,
+        "payment_column_date_candidate": "2024-10-03",
+        "author_label": "Autor Sintético A"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_emendas_estaduais-002",
+      "fields": {
+        "loa_reference": "SYN-LOA-EST-002",
+        "loa_exercise": 2025,
+        "ordinance_number": "SYN-PORT-002",
+        "ordinance_date": "2025-05-20",
+        "amendment_code": "SYN-EME-EST-002",
+        "exercise": 2025,
+        "object_description": "Emenda estadual sintética B",
+        "status_label": "em_analise",
+        "amount_brl": 32000.0,
+        "payment_column_date_candidate": "2025-11-14",
+        "author_label": "Autor Sintético B"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_emendas_estaduais-003",
+      "fields": {
+        "loa_reference": "SYN-LOA-EST-003",
+        "loa_exercise": 2026,
+        "ordinance_number": "SYN-PORT-003",
+        "ordinance_date": "2026-02-06",
+        "amendment_code": "SYN-EME-EST-003",
+        "exercise": 2026,
+        "object_description": "Emenda estadual sintética C",
+        "status_label": "aprovada",
+        "amount_brl": 28000.0,
+        "payment_column_date_candidate": "2026-09-08",
+        "author_label": "Autor Sintético C"
+      }
+    }
+  ]
+}

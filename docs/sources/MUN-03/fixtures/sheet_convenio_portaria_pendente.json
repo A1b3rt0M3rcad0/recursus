@@ -1,0 +1,73 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-03",
+  "dataset_id": "sheet_convenio_portaria_pendente",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_convenio_portaria_pendente-001",
+      "fields": {
+        "exercise": 2024,
+        "object_description": "Proposta estadual sintética ainda sem publicação A",
+        "status_label": "aguardando_portaria",
+        "ordinance_reference": "SYN-PENDING-A",
+        "gazette_reference": "SYN-NOT-PUBLISHED-A",
+        "secretariat_label": "Secretaria Sintética A",
+        "proposal_reference": "SYN-PROP-001",
+        "validity_period": "não_confirmada",
+        "priority_label": "media",
+        "sgpe_reference": "SYN-SGPE-PEND-001",
+        "amount_brl": 18000.0,
+        "sgpe_status_label": "pendente",
+        "instrument_published": false
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_convenio_portaria_pendente-002",
+      "fields": {
+        "exercise": 2025,
+        "object_description": "Proposta estadual sintética ainda sem publicação B",
+        "status_label": "em_analise",
+        "ordinance_reference": "SYN-PENDING-B",
+        "gazette_reference": "SYN-NOT-PUBLISHED-B",
+        "secretariat_label": "Secretaria Sintética B",
+        "proposal_reference": "SYN-PROP-002",
+        "validity_period": "não_confirmada",
+        "priority_label": "baixa",
+        "sgpe_reference": "SYN-SGPE-PEND-002",
+        "amount_brl": 21000.0,
+        "sgpe_status_label": "em_analise",
+        "instrument_published": false
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_convenio_portaria_pendente-003",
+      "fields": {
+        "exercise": 2026,
+        "object_description": "Proposta estadual sintética ainda sem publicação C",
+        "status_label": "aguardando_publicacao",
+        "ordinance_reference": "SYN-PENDING-C",
+        "gazette_reference": "SYN-NOT-PUBLISHED-C",
+        "secretariat_label": "Secretaria Sintética C",
+        "proposal_reference": "SYN-PROP-003",
+        "validity_period": "não_confirmada",
+        "priority_label": "alta",
+        "sgpe_reference": "SYN-SGPE-PEND-003",
+        "amount_brl": 24000.0,
+        "sgpe_status_label": "pendente",
+        "instrument_published": false
+      }
+    }
+  ]
+}

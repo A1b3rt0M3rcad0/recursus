@@ -1,0 +1,73 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-02",
+  "dataset_id": "loa_emendas_atos",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-02-loa_emendas_atos-001",
+      "fields": {
+        "exercise": 2024,
+        "document_type": "lei_orcamentaria",
+        "law_reference": "SYN-LEI-001",
+        "amendment_code": "SYN-LOA-2024-001",
+        "author_label": "Autor Sintético A",
+        "object_description": "Objeto de emenda sintético A",
+        "beneficiary_label": "Beneficiário Sintético A",
+        "amount_brl": 25000.0,
+        "documented_status": "prevista",
+        "edition": "SYN-ED-001",
+        "page_number": "SYN-PG-001",
+        "document_url": "https://example.invalid/loa/synthetic-001",
+        "document_hash": "sha256-synthetic-mun02-001"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-02-loa_emendas_atos-002",
+      "fields": {
+        "exercise": 2025,
+        "document_type": "anexo_loa",
+        "law_reference": "SYN-LEI-002",
+        "amendment_code": "SYN-LOA-2025-002",
+        "author_label": "Bancada Sintética B",
+        "object_description": "Objeto de emenda sintético B",
+        "beneficiary_label": "Beneficiário Sintético B",
+        "amount_brl": 50000.0,
+        "documented_status": "aprovada_no_documento",
+        "edition": "SYN-ED-002",
+        "page_number": "SYN-PG-002",
+        "document_url": "https://example.invalid/loa/synthetic-002",
+        "document_hash": "sha256-synthetic-mun02-002"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-02-loa_emendas_atos-003",
+      "fields": {
+        "exercise": 2026,
+        "document_type": "ato_retificador",
+        "law_reference": "SYN-LEI-003",
+        "amendment_code": "SYN-LOA-2026-003",
+        "author_label": "Autor Sintético C",
+        "object_description": "Objeto de emenda sintético C",
+        "beneficiary_label": "Beneficiário Sintético C",
+        "amount_brl": 40000.0,
+        "documented_status": "alterada_no_documento",
+        "edition": "SYN-ED-003",
+        "page_number": "SYN-PG-003",
+        "document_url": "https://example.invalid/loa/synthetic-003",
+        "document_hash": "sha256-synthetic-mun02-003"
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-03",
+  "dataset_id": "sheet_uniao",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_uniao-001",
+      "fields": {
+        "exercise": 2024,
+        "object_description": "Objeto sintético União A",
+        "status_label": "em_execucao",
+        "proposal_or_agreement_code": "SYN-UNI-2024-001",
+        "ordinance_or_operation_reference": "SYN-REF-UNI-001",
+        "validity_period": "2024-03/2024-12",
+        "priority_label": "alta",
+        "amendment_or_program_label": "Programa Sintético A",
+        "agency_label": "Órgão Sintético A",
+        "ministry_label": "Ministério Sintético A",
+        "amount_brl": 70000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_uniao-002",
+      "fields": {
+        "exercise": 2025,
+        "object_description": "Objeto sintético União B",
+        "status_label": "pendente",
+        "proposal_or_agreement_code": "SYN-UNI-2025-002",
+        "ordinance_or_operation_reference": "SYN-REF-UNI-002",
+        "validity_period": "2025-01/2025-12",
+        "priority_label": "media",
+        "amendment_or_program_label": "Programa Sintético B",
+        "agency_label": "Órgão Sintético B",
+        "ministry_label": "Ministério Sintético B",
+        "amount_brl": 85000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_uniao-003",
+      "fields": {
+        "exercise": 2026,
+        "object_description": "Objeto sintético União C",
+        "status_label": "concluido",
+        "proposal_or_agreement_code": "SYN-UNI-2026-003",
+        "ordinance_or_operation_reference": "SYN-REF-UNI-003",
+        "validity_period": "2026-02/2026-11",
+        "priority_label": "baixa",
+        "amendment_or_program_label": "Programa Sintético C",
+        "agency_label": "Órgão Sintético C",
+        "ministry_label": "Ministério Sintético C",
+        "amount_brl": 60000.0
+      }
+    }
+  ]
+}

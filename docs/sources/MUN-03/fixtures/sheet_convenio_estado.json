@@ -1,0 +1,70 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-03",
+  "dataset_id": "sheet_convenio_estado",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_convenio_estado-001",
+      "fields": {
+        "exercise": 2024,
+        "object_description": "Objeto sintético de convênio estadual A",
+        "status_label": "em_andamento",
+        "ordinance_reference": "SYN-PORT-EST-001",
+        "gazette_reference": "SYN-DOE-001",
+        "secretariat_label": "Secretaria Sintética A",
+        "agreement_code": "SYN-EST-2024-001",
+        "validity_period": "2024-01/2024-12",
+        "priority_label": "alta",
+        "sgpe_reference": "SYN-SGPE-001",
+        "state_amount_brl": 30000.0,
+        "sgpe_status_label": "registrado"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_convenio_estado-002",
+      "fields": {
+        "exercise": 2025,
+        "object_description": "Objeto sintético de convênio estadual B",
+        "status_label": "aguardando",
+        "ordinance_reference": "SYN-PORT-EST-002",
+        "gazette_reference": "SYN-DOE-002",
+        "secretariat_label": "Secretaria Sintética B",
+        "agreement_code": "SYN-EST-2025-002",
+        "validity_period": "2025-02/2025-12",
+        "priority_label": "media",
+        "sgpe_reference": "SYN-SGPE-002",
+        "state_amount_brl": 45000.0,
+        "sgpe_status_label": "em_analise"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_convenio_estado-003",
+      "fields": {
+        "exercise": 2026,
+        "object_description": "Objeto sintético de convênio estadual C",
+        "status_label": "em_execucao",
+        "ordinance_reference": "SYN-PORT-EST-003",
+        "gazette_reference": "SYN-DOE-003",
+        "secretariat_label": "Secretaria Sintética C",
+        "agreement_code": "SYN-EST-2026-003",
+        "validity_period": "2026-01/2026-12",
+        "priority_label": "baixa",
+        "sgpe_reference": "SYN-SGPE-003",
+        "state_amount_brl": 25000.0,
+        "sgpe_status_label": "atualizado"
+      }
+    }
+  ]
+}

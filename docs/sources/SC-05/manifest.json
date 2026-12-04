@@ -9,18 +9,18 @@
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
-      "url": "Painel Farol citado no catálogo; automação não comprovada.",
-      "description": "https://paineistransparencia.tce.sc.gov.br/extensions/appEmendasParlamentares/index.html",
+      "url": "https://paineistransparencia.tce.sc.gov.br/extensions/appEmendasParlamentares/index.html",
+      "description": "Painel Farol citado no catálogo; automação não comprovada.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Publicação institucional sobre ampliação do painel.",
-      "description": "https://www.tcesc.tc.br/tcesc-amplia-painel-de-emendas-parlamentares-com-mais-dados-e-transparencia",
+      "url": "https://www.tcesc.tc.br/tcesc-amplia-painel-de-emendas-parlamentares-com-mais-dados-e-transparencia",
+      "description": "Publicação institucional sobre ampliação do painel.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Referência institucional adicional citada no plano.",
-      "description": "https://www.tcesc.tc.br/radiover/69249",
+      "url": "https://www.tcesc.tc.br/radiover/69249",
+      "description": "Referência institucional adicional citada no plano.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     }
   ],
@@ -39,15 +39,16 @@
       "P18"
     ],
     "urls_tested": [
-      "Painel Farol citado no catálogo; automação não comprovada.",
-      "Publicação institucional sobre ampliação do painel.",
-      "Referência institucional adicional citada no plano."
+      "https://paineistransparencia.tce.sc.gov.br/extensions/appEmendasParlamentares/index.html",
+      "https://www.tcesc.tc.br/tcesc-amplia-painel-de-emendas-parlamentares-com-mais-dados-e-transparencia",
+      "https://www.tcesc.tc.br/radiover/69249"
     ],
     "curl_exit_code": 56,
     "http_status": 0,
     "proxy_error": "CONNECT tunnel failed, response 403",
     "tls_established": false,
-    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida",
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN"
   },
   "verified_endpoints": [],
   "authentication": {

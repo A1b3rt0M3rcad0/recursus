@@ -9,18 +9,18 @@
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
-      "url": "Página institucional do SC Transferências citada no plano.",
-      "description": "https://www.cge.sc.gov.br/sctransferencias/",
+      "url": "https://www.cge.sc.gov.br/sctransferencias/",
+      "description": "Página institucional do SC Transferências citada no plano.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Publicação de dados abertos, apontada no plano como anúncio dos CSVs 2012–2023.",
-      "description": "https://www.cge.sc.gov.br/cge-publica-dados-abertos-das-transferencias-voluntarias/",
+      "url": "https://www.cge.sc.gov.br/cge-publica-dados-abertos-das-transferencias-voluntarias/",
+      "description": "Publicação de dados abertos, apontada no plano como anúncio dos CSVs 2012–2023.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Página de dados abertos citada como navegação oficial; acesso direto não verificado.",
-      "description": "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos",
+      "url": "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos",
+      "description": "Página de dados abertos citada como navegação oficial; acesso direto não verificado.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     }
   ],
@@ -39,15 +39,16 @@
       "P09"
     ],
     "urls_tested": [
-      "Página institucional do SC Transferências citada no plano.",
-      "Publicação de dados abertos, apontada no plano como anúncio dos CSVs 2012–2023.",
-      "Página de dados abertos citada como navegação oficial; acesso direto não verificado."
+      "https://www.cge.sc.gov.br/sctransferencias/",
+      "https://www.cge.sc.gov.br/cge-publica-dados-abertos-das-transferencias-voluntarias/",
+      "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos"
     ],
     "curl_exit_code": 56,
     "http_status": 0,
     "proxy_error": "CONNECT tunnel failed, response 403",
     "tls_established": false,
-    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida",
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN"
   },
   "verified_endpoints": [],
   "authentication": {

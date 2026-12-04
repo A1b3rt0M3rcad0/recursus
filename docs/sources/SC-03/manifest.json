@@ -9,18 +9,18 @@
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
-      "url": "Portal de Emendas citado no catálogo.",
-      "description": "https://emendas.alesc.sc.gov.br/inicio",
+      "url": "https://emendas.alesc.sc.gov.br/inicio",
+      "description": "Portal de Emendas citado no catálogo.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Notícia institucional citada no plano.",
-      "description": "https://alesc.sc.gov.br/agencia/noticia/alesc-desenvolve-plataforma-digital-para-ampliar-transparencia-no-repasse-d/",
+      "url": "https://alesc.sc.gov.br/agencia/noticia/alesc-desenvolve-plataforma-digital-para-ampliar-transparencia-no-repasse-d/",
+      "description": "Notícia institucional citada no plano.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Referência normativa anual citada no plano; não implica API pública.",
-      "description": "https://leis.alesc.sc.gov.br/ato-normativo/53110",
+      "url": "https://leis.alesc.sc.gov.br/ato-normativo/53110",
+      "description": "Referência normativa anual citada no plano; não implica API pública.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     }
   ],
@@ -39,15 +39,16 @@
       "P14"
     ],
     "urls_tested": [
-      "Portal de Emendas citado no catálogo.",
-      "Notícia institucional citada no plano.",
-      "Referência normativa anual citada no plano; não implica API pública."
+      "https://emendas.alesc.sc.gov.br/inicio",
+      "https://alesc.sc.gov.br/agencia/noticia/alesc-desenvolve-plataforma-digital-para-ampliar-transparencia-no-repasse-d/",
+      "https://leis.alesc.sc.gov.br/ato-normativo/53110"
     ],
     "curl_exit_code": 56,
     "http_status": 0,
     "proxy_error": "CONNECT tunnel failed, response 403",
     "tls_established": false,
-    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida",
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN"
   },
   "verified_endpoints": [],
   "authentication": {

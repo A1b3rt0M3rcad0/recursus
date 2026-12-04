@@ -1,0 +1,70 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-03",
+  "dataset_id": "sheet_emendas_vereadores_2025_2026",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_emendas_vereadores_2025_2026-001",
+      "fields": {
+        "exercise": 2025,
+        "object_description": "Objeto de vereador sintético A",
+        "status_label": "prevista",
+        "amendment_code": "SYN-VER-25001",
+        "author_label": "Vereador Sintético A",
+        "beneficiary_label": "Entidade Sintética A",
+        "secretariat_label": "Secretaria Sintética A",
+        "budget_unit_label": "Unidade Sintética A",
+        "priority_label": "alta",
+        "expense_nature_label": "natureza sintética A",
+        "entry_date": "2025-03-14",
+        "amount_brl": 12000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_emendas_vereadores_2025_2026-002",
+      "fields": {
+        "exercise": 2026,
+        "object_description": "Objeto de vereador sintético B",
+        "status_label": "em_analise",
+        "amendment_code": "SYN-VER-26002",
+        "author_label": "Vereador Sintético B",
+        "beneficiary_label": "Entidade Sintética B",
+        "secretariat_label": "Secretaria Sintética B",
+        "budget_unit_label": "Unidade Sintética B",
+        "priority_label": "media",
+        "expense_nature_label": "natureza sintética B",
+        "entry_date": "2026-04-22",
+        "amount_brl": 15000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-03-sheet_emendas_vereadores_2025_2026-003",
+      "fields": {
+        "exercise": 2025,
+        "object_description": "Objeto de vereador sintético C",
+        "status_label": "indicada",
+        "amendment_code": "SYN-VER-25003",
+        "author_label": "Bancada Sintética C",
+        "beneficiary_label": "Entidade Sintética C",
+        "secretariat_label": "Secretaria Sintética C",
+        "budget_unit_label": "Unidade Sintética C",
+        "priority_label": "baixa",
+        "expense_nature_label": "natureza sintética C",
+        "entry_date": "2025-08-11",
+        "amount_brl": 9000.0
+      }
+    }
+  ]
+}
