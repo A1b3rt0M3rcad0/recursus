@@ -175,6 +175,13 @@
           "type": "number",
           "status": "UNVERIFIED_CANDIDATE",
           "required_in_fixture": true
+        },
+        {
+          "name": "beneficiary_external_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Identificador de favorecido citado na chave candidata; nome e disponibilidade do campo oficial não verificados."
         }
       ],
       "synthetic_fixture": "fixtures/favorecidos_emenda.json"

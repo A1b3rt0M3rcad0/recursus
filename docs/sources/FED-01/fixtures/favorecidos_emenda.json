@@ -22,7 +22,8 @@
         "exercise": 2024,
         "amendment_code": "SYN-CGU-A-001",
         "beneficiary_municipality_code": "SYN-IBGE-001",
-        "allocated_amount_brl": 25000.0
+        "allocated_amount_brl": 25000.0,
+        "beneficiary_external_id": "SYN-CGU-B-001"
       }
     },
     {
@@ -31,7 +32,8 @@
         "exercise": 2025,
         "amendment_code": "SYN-CGU-A-002",
         "beneficiary_municipality_code": "SYN-IBGE-002",
-        "allocated_amount_brl": 50000.0
+        "allocated_amount_brl": 50000.0,
+        "beneficiary_external_id": "SYN-CGU-B-002"
       }
     },
     {
@@ -40,7 +42,8 @@
         "exercise": 2026,
         "amendment_code": "SYN-CGU-A-003",
         "beneficiary_municipality_code": "SYN-IBGE-003",
-        "allocated_amount_brl": 75000.0
+        "allocated_amount_brl": 75000.0,
+        "beneficiary_external_id": "SYN-CGU-B-003"
       }
     }
   ]
