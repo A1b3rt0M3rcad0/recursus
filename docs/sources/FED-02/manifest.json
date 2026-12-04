@@ -205,6 +205,94 @@
         }
       ],
       "synthetic_fixture": "fixtures/parcelas_repasses.json"
+    },
+    {
+      "dataset_id": "beneficiarios_especiais",
+      "name": "Beneficiários de transferências especiais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um beneficiário associado a uma emenda ou plano, se o vínculo for publicado.",
+      "candidate_keys": [
+        "ID oficial de beneficiário e ID do plano/emenda; pendentes"
+      ],
+      "candidate_filters": [
+        "Filtros de beneficiário e município IBGE 4207304 dependem do modelo oficial."
+      ],
+      "candidate_period": "Exercício ou data de referência a confirmar.",
+      "candidate_relationships": [
+        "Beneficiário vinculado ao plano somente por identificador oficial; não inferir local da obra."
+      ],
+      "candidate_schema": [
+        {
+          "name": "action_plan_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_municipality_code",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "planned_amount_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/beneficiarios_especiais.json"
+    },
+    {
+      "dataset_id": "execucao_documentos_especiais",
+      "name": "Execução e documentos de transferências especiais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um evento de execução ou documento por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial do evento/documento e do plano; pendentes"
+      ],
+      "candidate_filters": [
+        "Período, município e paginação somente conforme filtros publicados; não observados."
+      ],
+      "candidate_period": "Data de execução ou documento a confirmar.",
+      "candidate_relationships": [
+        "Evento/documento pode referenciar plano ou repasse por chave oficial; não somar documento ao total da emenda."
+      ],
+      "candidate_schema": [
+        {
+          "name": "execution_document_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "action_plan_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "record_kind",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_amount_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/execucao_documentos_especiais.json"
     }
   ],
   "fallback": {

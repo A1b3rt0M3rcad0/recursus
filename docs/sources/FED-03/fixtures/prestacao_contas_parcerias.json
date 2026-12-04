@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-03",
+  "dataset_id": "prestacao_contas_parcerias",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-03-prestacao_contas_parcerias-001",
+      "fields": {
+        "accountability_id": "SYN-TGP-PC-001",
+        "instrument_id": "SYN-TGP-I-001",
+        "accountability_status": "status_sintetico_01",
+        "submitted_at": "2024-01-15"
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-03-prestacao_contas_parcerias-002",
+      "fields": {
+        "accountability_id": "SYN-TGP-PC-002",
+        "instrument_id": "SYN-TGP-I-002",
+        "accountability_status": "status_sintetico_02",
+        "submitted_at": "2025-02-15"
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-03-prestacao_contas_parcerias-003",
+      "fields": {
+        "accountability_id": "SYN-TGP-PC-003",
+        "instrument_id": "SYN-TGP-I-003",
+        "accountability_status": "status_sintetico_03",
+        "submitted_at": "2026-03-15"
+      }
+    }
+  ]
+}

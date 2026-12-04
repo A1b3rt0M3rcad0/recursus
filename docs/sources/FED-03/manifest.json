@@ -201,6 +201,94 @@
         }
       ],
       "synthetic_fixture": "fixtures/eventos_financeiros.json"
+    },
+    {
+      "dataset_id": "planos_trabalho_parcerias",
+      "name": "Planos de trabalho de parcerias",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um plano de trabalho por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial do plano e ID do instrumento; pendentes"
+      ],
+      "candidate_filters": [
+        "Filtros de instrumento, localidade e período apenas se documentados pela fonte."
+      ],
+      "candidate_period": "Data/vigência do plano a confirmar.",
+      "candidate_relationships": [
+        "Plano referencia instrumento por chave oficial; plano não implica vínculo a emenda."
+      ],
+      "candidate_schema": [
+        {
+          "name": "work_plan_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "plan_status",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "planned_amount_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/planos_trabalho_parcerias.json"
+    },
+    {
+      "dataset_id": "prestacao_contas_parcerias",
+      "name": "Prestação de contas de parcerias",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um registro de prestação de contas por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial da prestação e ID do instrumento; pendentes"
+      ],
+      "candidate_filters": [
+        "Período e situação conforme filtros oficiais, ainda não observados."
+      ],
+      "candidate_period": "Data de apresentação/análise a confirmar.",
+      "candidate_relationships": [
+        "Prestação de contas referencia instrumento por chave oficial; situação não prova aprovação financeira."
+      ],
+      "candidate_schema": [
+        {
+          "name": "accountability_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "accountability_status",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "submitted_at",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/prestacao_contas_parcerias.json"
     }
   ],
   "fallback": {
