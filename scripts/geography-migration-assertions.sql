@@ -112,7 +112,17 @@ $$;
 INSERT INTO author (identity_namespace, external_key, kind, name) VALUES
     ('sc:author:2024', '17', 'person', 'João Silva'),
     ('sc:author:2024', '18', 'person', 'João Silva'),
-    ('federal:author:2024', '17', 'person', 'João Silva');
+    ('federal:author:2024', '17', 'person', 'João Silva'),
+    ('source:author', '42', 'person', 'Plain key'),
+    ('source:author', ' 42 ', 'person', 'Spaced key');
+
+DO $$
+BEGIN
+    IF (SELECT COUNT(*) FROM author WHERE identity_namespace = 'source:author' AND external_key IN ('42', ' 42 ')) <> 2 THEN
+        RAISE EXCEPTION 'author external keys were not preserved exactly';
+    END IF;
+END;
+$$;
 
 INSERT INTO author_alias (identity_namespace, author_id, alias)
 SELECT identity_namespace, id, 'João Silva'
