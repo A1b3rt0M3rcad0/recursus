@@ -40,12 +40,17 @@ while :; do
 done
 
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000002_geography_tenancy.sql"
+docker exec "$container_name" psql --no-psqlrc --set=ON_ERROR_STOP=1 -U recursos -d recursos \
+	--command 'CREATE ROLE recursos_app LOGIN SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS'
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000003_auth_audit.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/geography-migration-assertions.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/auth-migration-assertions.sql"
 docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env DATABASE_PASSWORD=test-api-only "$container_name" /tmp/create-api-role.sh
 docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env DATABASE_PASSWORD=test-api-only "$container_name" /tmp/create-api-role.sh
-api_login=$(docker exec --env PGPASSWORD=test-api-only "$container_name" psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align -h 127.0.0.1 -U recursos_api -d recursos --command "SELECT CASE WHEN current_user = 'recursos_api' AND pg_has_role('recursos_api', 'recursos_app', 'member') THEN 'PASS' ELSE 'FAIL' END")
+docker exec "$container_name" psql --no-psqlrc --set=ON_ERROR_STOP=1 -U recursos -d recursos \
+	--command 'ALTER ROLE recursos_api SUPERUSER CREATEDB CREATEROLE REPLICATION BYPASSRLS'
+docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env DATABASE_PASSWORD=test-api-only "$container_name" /tmp/create-api-role.sh
+api_login=$(docker exec --env PGPASSWORD=test-api-only "$container_name" psql --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align -h 127.0.0.1 -U recursos_api -d recursos --command "SELECT CASE WHEN current_user = 'recursos_api' AND pg_has_role(current_user, 'recursos_app', 'member') AND (SELECT rolinherit AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN 'PASS' ELSE 'FAIL' END")
 if [ "$api_login" != "PASS" ]; then
 	echo "The recursos_api role could not authenticate as a member of recursos_app" >&2
 	exit 1

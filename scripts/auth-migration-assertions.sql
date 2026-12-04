@@ -9,8 +9,13 @@ BEGIN
     IF (SELECT MAX(version) FROM schema_migrations) <> 3 THEN
         RAISE EXCEPTION 'expected schema version 3';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'recursos_app' AND NOT rolcanlogin) THEN
-        RAISE EXCEPTION 'application database role must not permit direct login';
+	IF NOT EXISTS (
+		SELECT 1 FROM pg_roles
+		WHERE rolname = 'recursos_app'
+		  AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+		  AND NOT rolreplication AND NOT rolbypassrls
+	) THEN
+		RAISE EXCEPTION 'application database role must be NOLOGIN and have no elevated role attributes';
     END IF;
     IF NOT has_table_privilege('recursos_app', 'audit_event', 'INSERT') OR
        has_table_privilege('recursos_app', 'audit_event', 'SELECT') THEN
