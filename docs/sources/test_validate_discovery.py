@@ -22,7 +22,7 @@ class DiscoveryValidatorTests(unittest.TestCase):
             "dataset_id": "municipios",
             "synthetic_fixture": "fixtures/municipios.json",
             "candidate_schema": [
-                {"name": "municipality_code", "type": "string", "required": True, "status": "UNVERIFIED_CANDIDATE"}
+                {"name": "municipality_code", "type": "string", "required_in_fixture": True, "status": "UNVERIFIED_CANDIDATE"}
             ],
         }
         self.manifest = {"source_id": "GEO-01"}

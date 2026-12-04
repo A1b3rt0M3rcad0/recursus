@@ -21,7 +21,8 @@
       "fields": {
         "municipality_code": "SYN-GEO-001",
         "municipality_name": "Município sintético 001",
-        "state_code": "SC"
+        "state_code": "SC",
+        "historical_name_aliases": []
       }
     },
     {
@@ -29,7 +30,8 @@
       "fields": {
         "municipality_code": "SYN-GEO-002",
         "municipality_name": "Município sintético 002",
-        "state_code": "SC"
+        "state_code": "SC",
+        "historical_name_aliases": []
       }
     },
     {
@@ -37,7 +39,8 @@
       "fields": {
         "municipality_code": "SYN-GEO-003",
         "municipality_name": "Município sintético 003",
-        "state_code": "SC"
+        "state_code": "SC",
+        "historical_name_aliases": []
       }
     }
   ]

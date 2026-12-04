@@ -21,7 +21,9 @@
       "fields": {
         "exercise": 2024,
         "amendment_code": "SYN-CGU-A-001",
-        "amount_brl": 100000.0
+        "amount_brl": 100000.0,
+        "amendment_author_label": "Autoria sintética 001",
+        "amendment_type": "tipo_sintetico_001"
       }
     },
     {
@@ -29,7 +31,9 @@
       "fields": {
         "exercise": 2025,
         "amendment_code": "SYN-CGU-A-002",
-        "amount_brl": 200000.0
+        "amount_brl": 200000.0,
+        "amendment_author_label": "Autoria sintética 002",
+        "amendment_type": "tipo_sintetico_002"
       }
     },
     {
@@ -37,7 +41,9 @@
       "fields": {
         "exercise": 2026,
         "amendment_code": "SYN-CGU-A-003",
-        "amount_brl": 300000.0
+        "amount_brl": 300000.0,
+        "amendment_author_label": "Autoria sintética 003",
+        "amendment_type": "tipo_sintetico_003"
       }
     }
   ]

@@ -97,14 +97,14 @@ def check_candidate_schema(dataset, manifest_path):
 
     fields = {}
     for field in schema:
-        require_fields(field, {"name", "type", "required", "status"}, manifest_path)
+        require_fields(field, {"name", "type", "required_in_fixture", "status"}, manifest_path)
         name = field["name"]
         if not isinstance(name, str) or not name or name in fields:
             raise ValueError(f"{manifest_path}: candidate field names must be unique strings")
         if field["type"] not in JSON_TYPES:
             raise ValueError(f"{manifest_path}: unsupported candidate type for {name}")
-        if field["required"] is not True or field["status"] != "UNVERIFIED_CANDIDATE":
-            raise ValueError(f"{manifest_path}: fixture schema must be required and unverified")
+        if field["required_in_fixture"] is not True or field["status"] != "UNVERIFIED_CANDIDATE":
+            raise ValueError(f"{manifest_path}: fixture fields must be required in the fixture and unverified")
         fields[name] = JSON_TYPES[field["type"]]
     return fields
 

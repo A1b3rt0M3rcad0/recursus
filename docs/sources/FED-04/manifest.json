@@ -101,20 +101,20 @@
         {
           "name": "program_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "exercise",
           "type": "integer",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "program_name",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/programas_discricionarias.json"
@@ -139,26 +139,26 @@
         {
           "name": "proposal_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "program_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "municipality_ibge_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "proposed_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/propostas_discricionarias.json"
@@ -183,26 +183,26 @@
         {
           "name": "goal_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "proposal_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "goal_description",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "target_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/metas_discricionarias.json"
@@ -227,26 +227,26 @@
         {
           "name": "instrument_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "proposal_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "exercise",
           "type": "integer",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "instrument_value_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/instrumentos_discricionarias.json"
@@ -256,5 +256,12 @@
     "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
     "automatic_ingestion_enabled": false,
     "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte.",
+  "cross_source_overlap": {
+    "comparison_source_id": "FED-03",
+    "status": "NOT_MEASURED",
+    "reason": "Acesso a FED-03 e FED-04 foi bloqueado antes do TLS; não houve modelo/ID real para comparar.",
+    "follow_up": "Após leitura autorizada, comparar por IDs oficiais e registrar interseções, itens exclusivos e órfãos."
   }
 }

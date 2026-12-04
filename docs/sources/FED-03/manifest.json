@@ -96,20 +96,20 @@
         {
           "name": "program_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "program_name",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "agency_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/programas_parcerias.json"
@@ -134,26 +134,26 @@
         {
           "name": "instrument_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "program_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "municipality_ibge_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "total_value_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/instrumentos_parcerias.json"
@@ -178,26 +178,26 @@
         {
           "name": "financial_event_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "instrument_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "event_type",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/eventos_financeiros.json"
@@ -222,26 +222,26 @@
         {
           "name": "work_plan_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "instrument_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "plan_status",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "planned_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/planos_trabalho_parcerias.json"
@@ -266,26 +266,26 @@
         {
           "name": "accountability_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "instrument_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "accountability_status",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "submitted_at",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/prestacao_contas_parcerias.json"
@@ -295,5 +295,6 @@
     "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
     "automatic_ingestion_enabled": false,
     "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
-  }
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
 }

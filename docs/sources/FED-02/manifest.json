@@ -106,26 +106,26 @@
         {
           "name": "exercise",
           "type": "integer",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amendment_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "municipality_ibge_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "planned_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/emendas_especiais.json"
@@ -150,20 +150,20 @@
         {
           "name": "action_plan_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amendment_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "planned_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/planos_acao.json"
@@ -188,20 +188,20 @@
         {
           "name": "transfer_event_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "action_plan_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "transferred_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/parcelas_repasses.json"
@@ -226,26 +226,26 @@
         {
           "name": "action_plan_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "beneficiary_municipality_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "beneficiary_label",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "planned_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/beneficiarios_especiais.json"
@@ -270,26 +270,26 @@
         {
           "name": "execution_document_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "action_plan_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "record_kind",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "document_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/execucao_documentos_especiais.json"
@@ -299,5 +299,6 @@
     "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
     "automatic_ingestion_enabled": false,
     "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
-  }
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
 }

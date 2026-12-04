@@ -103,20 +103,34 @@
         {
           "name": "exercise",
           "type": "integer",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amendment_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Autoria citada na spec; nome e disponibilidade do campo oficial não verificados."
+        },
+        {
+          "name": "amendment_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Tipo de emenda citado na spec; enumeração oficial não observada."
         }
       ],
       "synthetic_fixture": "fixtures/emendas_parlamentares.json"
@@ -141,26 +155,26 @@
         {
           "name": "exercise",
           "type": "integer",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amendment_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "beneficiary_municipality_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "allocated_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/favorecidos_emenda.json"
@@ -185,20 +199,20 @@
         {
           "name": "expense_document_id",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "amendment_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "document_amount_brl",
           "type": "number",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         }
       ],
       "synthetic_fixture": "fixtures/documentos_despesa.json"
@@ -208,5 +222,6 @@
     "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
     "automatic_ingestion_enabled": false,
     "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
-  }
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
 }

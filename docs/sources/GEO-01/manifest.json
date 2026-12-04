@@ -106,20 +106,27 @@
         {
           "name": "municipality_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "municipality_name",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
         },
         {
           "name": "state_code",
           "type": "string",
-          "required": true,
-          "status": "UNVERIFIED_CANDIDATE"
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "historical_name_aliases",
+          "type": "array",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Aliases históricos citados no catálogo; nomes e disponibilidade dos campos oficiais não verificados."
         }
       ],
       "synthetic_fixture": "fixtures/municipios_referencia.json"
@@ -129,5 +136,6 @@
     "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
     "automatic_ingestion_enabled": false,
     "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
-  }
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
 }
