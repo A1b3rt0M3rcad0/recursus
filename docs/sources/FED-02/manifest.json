@@ -1,0 +1,304 @@
+{
+  "manifest_version": 1,
+  "source_id": "FED-02",
+  "name": "Transferegov — Transferências Especiais",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://api-publica.transferegov.gestao.gov.br/especiais/docs",
+      "description": "documentação citada no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://api-publica.transferegov.gestao.gov.br/",
+      "description": "raiz de documentação citada no catálogo; versão vigente não observada",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://www.gov.br/transferegov/pt-br/ferramentas-gestao/api-de-dados-abertos-transferegov.br",
+      "description": "comunicado oficial citado no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "FED-02",
+    "proposed_method": "api",
+    "candidate_grain": "emenda/plano/parcela",
+    "target_cadence": "diária",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P04"
+    ],
+    "urls_tested": [
+      "https://api-publica.transferegov.gestao.gov.br/especiais/docs"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos de autenticação não observados."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "initial_date": null,
+    "final_date": null,
+    "row_count": null,
+    "verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "diária",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "emendas_especiais",
+      "name": "Emendas de transferências especiais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Uma emenda publicada na cadeia de transferência.",
+      "candidate_keys": [
+        "código de emenda da fonte, distinto do ID de plano; validar no modelo"
+      ],
+      "candidate_filters": [
+        "Exercícios 2024–2026; filtros territoriais oficiais pendentes."
+      ],
+      "candidate_period": "Exercício conforme campo publicado; desconhecido.",
+      "candidate_relationships": [
+        "Raiz candidata da cadeia emenda → plano → parcela; vínculo real pendente."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "planned_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        }
+      ],
+      "synthetic_fixture": "fixtures/emendas_especiais.json"
+    },
+    {
+      "dataset_id": "planos_acao",
+      "name": "Planos de ação",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um plano de ação publicado.",
+      "candidate_keys": [
+        "ID/código do plano e relação com emenda; campos oficiais pendentes"
+      ],
+      "candidate_filters": [
+        "Município IBGE 4207304 se houver filtro publicado; conferir paginação."
+      ],
+      "candidate_period": "Período/data de criação ou exercício a confirmar.",
+      "candidate_relationships": [
+        "Plano referencia emenda e beneficiário somente por IDs declarados pela origem."
+      ],
+      "candidate_schema": [
+        {
+          "name": "action_plan_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "planned_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        }
+      ],
+      "synthetic_fixture": "fixtures/planos_acao.json"
+    },
+    {
+      "dataset_id": "parcelas_repasses",
+      "name": "Parcelas e repasses",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um evento ou parcela de transferência.",
+      "candidate_keys": [
+        "ID do evento/parcela e ID do plano; campos oficiais pendentes"
+      ],
+      "candidate_filters": [
+        "Filtro territorial e janela temporal não observados."
+      ],
+      "candidate_period": "Data do evento e partição incremental a confirmar.",
+      "candidate_relationships": [
+        "Parcela referencia plano; valor planejado não deve ser confundido com valor transferido."
+      ],
+      "candidate_schema": [
+        {
+          "name": "transfer_event_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "action_plan_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "transferred_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        }
+      ],
+      "synthetic_fixture": "fixtures/parcelas_repasses.json"
+    },
+    {
+      "dataset_id": "beneficiarios_especiais",
+      "name": "Beneficiários de transferências especiais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um beneficiário associado a uma emenda ou plano, se o vínculo for publicado.",
+      "candidate_keys": [
+        "ID oficial de beneficiário e ID do plano/emenda; pendentes"
+      ],
+      "candidate_filters": [
+        "Filtros de beneficiário e município IBGE 4207304 dependem do modelo oficial."
+      ],
+      "candidate_period": "Exercício ou data de referência a confirmar.",
+      "candidate_relationships": [
+        "Beneficiário vinculado ao plano somente por identificador oficial; não inferir local da obra."
+      ],
+      "candidate_schema": [
+        {
+          "name": "action_plan_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "beneficiary_municipality_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "planned_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        }
+      ],
+      "synthetic_fixture": "fixtures/beneficiarios_especiais.json"
+    },
+    {
+      "dataset_id": "execucao_documentos_especiais",
+      "name": "Execução e documentos de transferências especiais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um evento de execução ou documento por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial do evento/documento e do plano; pendentes"
+      ],
+      "candidate_filters": [
+        "Período, município e paginação somente conforme filtros publicados; não observados."
+      ],
+      "candidate_period": "Data de execução ou documento a confirmar.",
+      "candidate_relationships": [
+        "Evento/documento pode referenciar plano ou repasse por chave oficial; não somar documento ao total da emenda."
+      ],
+      "candidate_schema": [
+        {
+          "name": "execution_document_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "action_plan_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "record_kind",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "document_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        }
+      ],
+      "synthetic_fixture": "fixtures/execucao_documentos_especiais.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

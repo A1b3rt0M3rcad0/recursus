@@ -1,0 +1,44 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-02",
+  "dataset_id": "parcelas_repasses",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-02-parcelas_repasses-001",
+      "fields": {
+        "transfer_event_id": "SYN-TGE-E-001",
+        "action_plan_id": "SYN-TGE-P-001",
+        "transferred_amount_brl": 3000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-02-parcelas_repasses-002",
+      "fields": {
+        "transfer_event_id": "SYN-TGE-E-002",
+        "action_plan_id": "SYN-TGE-P-002",
+        "transferred_amount_brl": 6000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-02-parcelas_repasses-003",
+      "fields": {
+        "transfer_event_id": "SYN-TGE-E-003",
+        "action_plan_id": "SYN-TGE-P-003",
+        "transferred_amount_brl": 9000.0
+      }
+    }
+  ]
+}

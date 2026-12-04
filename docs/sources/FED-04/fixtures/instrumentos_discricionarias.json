@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-04",
+  "dataset_id": "instrumentos_discricionarias",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-04-instrumentos_discricionarias-001",
+      "fields": {
+        "instrument_id": "SYN-TGD-I-001",
+        "proposal_id": "SYN-TGD-P-001",
+        "exercise": 2024,
+        "instrument_value_brl": 70000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-04-instrumentos_discricionarias-002",
+      "fields": {
+        "instrument_id": "SYN-TGD-I-002",
+        "proposal_id": "SYN-TGD-P-002",
+        "exercise": 2025,
+        "instrument_value_brl": 80000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-04-instrumentos_discricionarias-003",
+      "fields": {
+        "instrument_id": "SYN-TGD-I-003",
+        "proposal_id": "SYN-TGD-P-003",
+        "exercise": 2026,
+        "instrument_value_brl": 90000.0
+      }
+    }
+  ]
+}

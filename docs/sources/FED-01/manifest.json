@@ -1,0 +1,234 @@
+{
+  "manifest_version": 1,
+  "source_id": "FED-01",
+  "name": "CGU — Portal da Transparência",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://portaldatransparencia.gov.br/download-de-dados/",
+      "description": "página de downloads citada no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://api.portaldatransparencia.gov.br/swagger-ui/index.html",
+      "description": "Swagger citado no catálogo; contrato não acessado nesta execução",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "FED-01",
+    "proposed_method": "csv/api",
+    "candidate_grain": "emenda/favorecido/documento",
+    "target_cadence": "diária",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P02",
+      "P03"
+    ],
+    "urls_tested": [
+      "https://portaldatransparencia.gov.br/download-de-dados/",
+      "https://api.portaldatransparencia.gov.br/swagger-ui/index.html"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Credencial e rate limit estão pendentes de verificação conforme spec; requisitos efetivos não observados."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "initial_date": null,
+    "final_date": null,
+    "row_count": null,
+    "verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "diária",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "emendas_parlamentares",
+      "name": "Emendas parlamentares",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "csv/api",
+      "candidate_grain": "Uma emenda por exercício e código da fonte.",
+      "candidate_keys": [
+        "exercício + código da emenda (candidatos citados na spec; modelo oficial pendente)"
+      ],
+      "candidate_filters": [
+        "Exercícios 2024–2026; filtro por município IBGE 4207304 somente se suportado pela fonte."
+      ],
+      "candidate_period": "Partição por exercício; periodicidade real desconhecida.",
+      "candidate_relationships": [
+        "Emenda de origem para linhas de favorecido e documento; cardinalidade deve ser verificada."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Autoria citada na spec; nome e disponibilidade do campo oficial não verificados."
+        },
+        {
+          "name": "amendment_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Tipo de emenda citado na spec; enumeração oficial não observada."
+        }
+      ],
+      "synthetic_fixture": "fixtures/emendas_parlamentares.json"
+    },
+    {
+      "dataset_id": "favorecidos_emenda",
+      "name": "Emendas por favorecido",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "csv/api",
+      "candidate_grain": "Uma destinação por emenda e favorecido, se o modelo publicar esse vínculo.",
+      "candidate_keys": [
+        "IDs oficiais de emenda e favorecido; nomes dos campos pendentes"
+      ],
+      "candidate_filters": [
+        "Exercícios 2024–2026; código IBGE e filtro de favorecido pendentes de confirmação."
+      ],
+      "candidate_period": "Partição por exercício; periodicidade real desconhecida.",
+      "candidate_relationships": [
+        "Vínculo à emenda por identificador publicado; não inferir local da obra pela sede do favorecido."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "beneficiary_municipality_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "allocated_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "beneficiary_external_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Identificador de favorecido citado na chave candidata; nome e disponibilidade do campo oficial não verificados."
+        }
+      ],
+      "synthetic_fixture": "fixtures/favorecidos_emenda.json"
+    },
+    {
+      "dataset_id": "documentos_despesa",
+      "name": "Emendas por documentos de despesa",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "csv/api",
+      "candidate_grain": "Um documento de despesa por chave publicada.",
+      "candidate_keys": [
+        "código oficial do documento e identificador da emenda; pendentes"
+      ],
+      "candidate_filters": [
+        "Exercícios 2024–2026; município IBGE 4207304 se houver filtro oficial."
+      ],
+      "candidate_period": "Partição conforme período efetivamente publicado; desconhecido.",
+      "candidate_relationships": [
+        "Documento referencia emenda quando a origem declarar; não somar documentos novamente ao total da emenda."
+      ],
+      "candidate_schema": [
+        {
+          "name": "expense_document_id",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        },
+        {
+          "name": "document_amount_brl",
+          "type": "number",
+          "status": "UNVERIFIED_CANDIDATE",
+          "required_in_fixture": true
+        }
+      ],
+      "synthetic_fixture": "fixtures/documentos_despesa.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

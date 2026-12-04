@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-04",
+  "dataset_id": "metas_discricionarias",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-04-metas_discricionarias-001",
+      "fields": {
+        "goal_id": "SYN-TGD-M-001",
+        "proposal_id": "SYN-TGD-P-001",
+        "goal_description": "Meta sintética 001",
+        "target_amount_brl": 20000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-04-metas_discricionarias-002",
+      "fields": {
+        "goal_id": "SYN-TGD-M-002",
+        "proposal_id": "SYN-TGD-P-002",
+        "goal_description": "Meta sintética 002",
+        "target_amount_brl": 30000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-04-metas_discricionarias-003",
+      "fields": {
+        "goal_id": "SYN-TGD-M-003",
+        "proposal_id": "SYN-TGD-P-003",
+        "goal_description": "Meta sintética 003",
+        "target_amount_brl": 40000.0
+      }
+    }
+  ]
+}

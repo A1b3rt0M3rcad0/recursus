@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-03",
+  "dataset_id": "instrumentos_parcerias",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-03-instrumentos_parcerias-001",
+      "fields": {
+        "instrument_id": "SYN-TGP-I-001",
+        "program_id": "SYN-TGP-PRG-001",
+        "municipality_ibge_code": "SYN-IBGE-001",
+        "total_value_brl": 40000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-03-instrumentos_parcerias-002",
+      "fields": {
+        "instrument_id": "SYN-TGP-I-002",
+        "program_id": "SYN-TGP-PRG-002",
+        "municipality_ibge_code": "SYN-IBGE-002",
+        "total_value_brl": 50000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-03-instrumentos_parcerias-003",
+      "fields": {
+        "instrument_id": "SYN-TGP-I-003",
+        "program_id": "SYN-TGP-PRG-003",
+        "municipality_ibge_code": "SYN-IBGE-003",
+        "total_value_brl": 60000.0
+      }
+    }
+  ]
+}

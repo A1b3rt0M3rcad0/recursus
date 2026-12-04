@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-02",
+  "dataset_id": "execucao_documentos_especiais",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-02-execucao_documentos_especiais-001",
+      "fields": {
+        "execution_document_id": "SYN-TGE-X-001",
+        "action_plan_id": "SYN-TGE-P-001",
+        "record_kind": "execucao_sintetica",
+        "document_amount_brl": 1000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-02-execucao_documentos_especiais-002",
+      "fields": {
+        "execution_document_id": "SYN-TGE-X-002",
+        "action_plan_id": "SYN-TGE-P-002",
+        "record_kind": "documento_sintetico",
+        "document_amount_brl": 2000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-02-execucao_documentos_especiais-003",
+      "fields": {
+        "execution_document_id": "SYN-TGE-X-003",
+        "action_plan_id": "SYN-TGE-P-003",
+        "record_kind": "execucao_sintetica",
+        "document_amount_brl": 3000.0
+      }
+    }
+  ]
+}
