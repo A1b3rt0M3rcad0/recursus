@@ -22,6 +22,10 @@ Os links abaixo vieram do catálogo e das specs do projeto. Eles não foram aber
 | MUN-02 Diário/LOA/Emendas | Documento oficial/manual | A pesquisa do projeto não localizou download integral de emendas 2026; cobertura atual não verificada. | `UNAVAILABLE_IN_ENVIRONMENT`; P21–P23 bloqueadas antes de TLS |
 | MUN-03 Planilha Convênios | Leitura somente leitura após autorização; exportação manual | Seis abas conforme spec, sem reobservação; ID/range e binding de credencial ausentes neste workspace. | Não sondada sem recurso autorizado; importação automática desabilitada |
 
+### Adapter GEO-01 implementado em R-005
+
+`internal/adapters/ibge.DecodeMunicipalities` converte o formato candidato `id`/`nome`/UF aninhada em municípios identificados pelo código IBGE; `internal/domain/geography` e a migration 000002 armazenam aliases sem torná-los chaves. A fixture do adapter é sintética, incluindo 4207304 conforme o plano e dois municípios homônimos artificiais. O probe P01 falhou no túnel do proxy antes de TLS; portanto, formato, aliases e correspondência do código com uma resposta atual do IBGE não foram verificados, e este adapter ainda não está validado para ingestão de origem.
+
 ## Uso de fontes estaduais e espelhos
 
 SC-01 descreve dados-alvo de proposta, instrumento, portaria, beneficiário, repasse, despesa e prestação de contas. Preservar o código do instrumento como texto. A lacuna pós-2023 não prova ausência de transferências. SC-02 separa empenho, liquidação e pagamento como eventos; cada fase não deve ser somada como se fosse um fluxo independente. SC-03 separa indicação de emenda e plano de trabalho de repasse/pagamento. SC-04 guarda referência documental e trilha de retificações; OCR só entra se necessário e com conferência humana.
