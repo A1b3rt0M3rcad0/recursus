@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 EXPECTED = {
     "GEO-01", "FED-01", "FED-02", "FED-03", "FED-04",
     "SC-01", "SC-02", "SC-03", "SC-04", "SC-05",
+    "MUN-01", "MUN-02", "MUN-03",
 }
 REQUIRED_MANIFEST = {
     "manifest_version",
@@ -57,8 +58,15 @@ FORBIDDEN_KEYS = {
     "email",
     "phone",
     "account_number",
+    "bank_account",
+    "bank_account_number",
+    "agency_number",
     "api_key",
     "token",
+    "secret",
+    "sheet_id",
+    "spreadsheet_id",
+    "range",
 }
 JSON_TYPES = {
     "string": str,
@@ -154,8 +162,74 @@ def check_fixture(dataset, manifest, manifest_path):
     return len(fixture["records"])
 
 
+def check_network_evidence(manifest, manifest_path, probes):
+    evidence = manifest["network_evidence"]
+    status = evidence.get("status", "PROXY_BLOCKED_BEFORE_ORIGIN")
+    if status == "PROXY_BLOCKED_BEFORE_ORIGIN":
+        if evidence["http_status"] != 0 or evidence["curl_exit_code"] != 56:
+            raise ValueError(f"{manifest_path}: expected sanitized CONNECT tunnel denial evidence")
+        if len(evidence["probe_ids"]) != len(evidence["urls_tested"]):
+            raise ValueError(f"{manifest_path}: each tested URL must have a probe ID")
+        for probe_id, url in zip(evidence["probe_ids"], evidence["urls_tested"]):
+            probe = probes.get(probe_id)
+            if not probe or probe["source_id"] != manifest["source_id"] or probe["url"] != url:
+                raise ValueError(f"{manifest_path}: probe reference does not match the source and URL")
+            if probe["curl_exit_code"] != 56 or probe["http_status"] != 0 or probe["tls_established"] is not False:
+                raise ValueError(f"{manifest_path}: probe must record the proxy denial before origin TLS")
+    elif status == "NOT_RUN_NO_AUTHORIZED_RESOURCE":
+        if evidence["probe_ids"] or evidence["urls_tested"]:
+            raise ValueError(f"{manifest_path}: an unattempted private resource cannot list probes or URLs tested")
+        if any(evidence[key] is not None for key in ("curl_exit_code", "http_status", "proxy_error", "tls_established")):
+            raise ValueError(f"{manifest_path}: an unattempted private resource cannot claim network results")
+        access = manifest.get("spreadsheet_access", {})
+        if access.get("access_attempted") is not False or access.get("resource_id_present_in_repository") is not False:
+            raise ValueError(f"{manifest_path}: private spreadsheet access must remain unattempted without its resource ID")
+    else:
+        raise ValueError(f"{manifest_path}: unknown network evidence status {status}")
+
+
+def check_network_probe_catalog():
+    evidence_path = ROOT / "network-probes.json"
+    catalog = read_json(evidence_path)
+    require_fields(catalog, {"probe_count", "probes"}, evidence_path)
+    if catalog["probe_count"] != len(catalog["probes"]):
+        raise ValueError(f"{evidence_path}: probe_count does not match probes")
+    probes = {}
+    for probe in catalog["probes"]:
+        probe_id = probe["probe_id"]
+        if probe_id in probes:
+            raise ValueError(f"{evidence_path}: duplicate probe_id {probe_id}")
+        probes[probe_id] = probe
+    return probes
+
+
+def check_private_sheet_manifest(manifest, manifest_path):
+    if manifest["source_id"] != "MUN-03":
+        return
+    access = manifest.get("spreadsheet_access", {})
+    require_fields(access, {
+        "access_mode_from_plan",
+        "resource_id_present_in_repository",
+        "range_present_in_repository",
+        "credential_binding_observed_in_cloud_environment",
+        "access_attempted",
+    }, manifest_path)
+    if access["access_mode_from_plan"] != "READ_ONLY":
+        raise ValueError(f"{manifest_path}: private sheet must use read-only access")
+    if access["range_present_in_repository"] or access["credential_binding_observed_in_cloud_environment"] or access["access_attempted"]:
+        raise ValueError(f"{manifest_path}: private sheet ID/range/credential or access attempt is not allowed in this discovery fixture")
+    mapping = manifest.get("reported_sheet_mapping", {})
+    require_fields(mapping, {"access_status", "sheets"}, manifest_path)
+    if mapping["access_status"] != "PROJECT_SPEC_REPORTED_NOT_REOBSERVED" or len(mapping["sheets"]) != 6:
+        raise ValueError(f"{manifest_path}: expected six sheet mappings reported by the spec, not re-observed")
+    tab_names = [sheet["tab_name"] for sheet in mapping["sheets"]]
+    if len(set(tab_names)) != 6:
+        raise ValueError(f"{manifest_path}: sheet tab names must be unique")
+
+
 def main():
     manifests = sorted(ROOT.glob("*/manifest.json"))
+    probes = check_network_probe_catalog()
     seen = set()
     fixture_count = 0
     dataset_count = 0
@@ -175,9 +249,8 @@ def main():
             raise ValueError(f"{path}: proxy denial must not be attributed to source")
         if manifest["verified_endpoints"]:
             raise ValueError(f"{path}: no source endpoint was verified")
-        evidence = manifest["network_evidence"]
-        if evidence["http_status"] != 0 or evidence["curl_exit_code"] != 56:
-            raise ValueError(f"{path}: expected sanitized CONNECT tunnel denial evidence")
+        check_network_evidence(manifest, path, probes)
+        check_private_sheet_manifest(manifest, path)
         if not manifest["official_documentation"]:
             raise ValueError(f"{path}: official documentation references are required")
         if not manifest["datasets"]:

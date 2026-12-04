@@ -251,7 +251,21 @@
       "target_cadence": "diária proposta",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "source_server_status": "NOT_OBSERVED",
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P19",
+        "P20"
+      ],
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "actual_export_or_endpoint": "NOT_VERIFIED",
+        "manual_fallback": "official public export or authorized manual export",
+        "amendment_link": "do not infer without explicit accounting/source key"
+      }
     },
     {
       "id": "MUN-02",
@@ -264,7 +278,22 @@
       "target_cadence": "diária",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "source_status_in_this_environment": "UNAVAILABLE_IN_ENVIRONMENT",
+      "source_server_status": "NOT_OBSERVED",
+      "last_probe_date": "2026-12-04",
+      "network_probe_ids": [
+        "P21",
+        "P22",
+        "P23"
+      ],
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "reported_structured_2026_download": "NOT_FOUND_IN_PROJECT_RESEARCH",
+        "coverage_verified": false,
+        "manual_fallback": "retain official document URL, law/edition, page and hash"
+      }
     },
     {
       "id": "MUN-03",
@@ -277,7 +306,19 @@
       "target_cadence": "diária proposta",
       "adapter_verified": false,
       "actual_endpoint": null,
-      "coverage_verified": null
+      "coverage_verified": false,
+      "source_status_in_this_environment": "NOT_TESTED_NO_AUTHORIZED_RESOURCE",
+      "source_server_status": "NOT_OBSERVED",
+      "network_probe_ids": [],
+      "terms_accessed": false,
+      "manual_fallback_status": "MANUAL_ONLY_PENDING_VERIFICATION",
+      "discovery_notes": {
+        "access_mode_from_plan": "READ_ONLY",
+        "resource_id_or_range_in_repository": false,
+        "credential_binding_observed_in_cloud_environment": false,
+        "access_attempted": false,
+        "sheet_mapping": "six tabs reported in project spec; not re-observed"
+      }
     },
     {
       "id": "AUX-01",

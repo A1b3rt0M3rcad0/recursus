@@ -1,0 +1,64 @@
+{
+  "fixture_version": 1,
+  "source_id": "MUN-02",
+  "dataset_id": "atos_retificacoes",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-MUN-02-atos_retificacoes-001",
+      "fields": {
+        "act_id": "SYN-MUN02-ACT-001",
+        "target_amendment_code": "SYN-LOA-2024-001",
+        "act_type": "alteracao",
+        "publication_date": "2024-08-01",
+        "previous_status": "prevista",
+        "new_status": "alterada",
+        "edition": "SYN-ED-004",
+        "page_number": "SYN-PG-004",
+        "document_url": "https://example.invalid/atos/synthetic-001",
+        "document_hash": "sha256-synthetic-act-001"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-02-atos_retificacoes-002",
+      "fields": {
+        "act_id": "SYN-MUN02-ACT-002",
+        "target_amendment_code": "SYN-LOA-2025-002",
+        "act_type": "remanejamento",
+        "publication_date": "2025-10-11",
+        "previous_status": "aprovada",
+        "new_status": "remanejada",
+        "edition": "SYN-ED-005",
+        "page_number": "SYN-PG-005",
+        "document_url": "https://example.invalid/atos/synthetic-002",
+        "document_hash": "sha256-synthetic-act-002"
+      }
+    },
+    {
+      "synthetic_id": "SYN-MUN-02-atos_retificacoes-003",
+      "fields": {
+        "act_id": "SYN-MUN02-ACT-003",
+        "target_amendment_code": "SYN-LOA-2026-003",
+        "act_type": "retificacao",
+        "publication_date": "2026-11-03",
+        "previous_status": "publicada",
+        "new_status": "retificada",
+        "edition": "SYN-ED-006",
+        "page_number": "SYN-PG-006",
+        "document_url": "https://example.invalid/atos/synthetic-003",
+        "document_hash": "sha256-synthetic-act-003"
+      }
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "manifest_version": 1,
+  "source_id": "MUN-01",
+  "name": "Portal da Transparência IPM Atende.Net — Imbituba",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "P",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://imbituba.atende.net/transparencia/",
+      "description": "Portal municipal citado no plano para receitas, despesas, convênios, contratos e emendas.",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://imbituba.atende.net/cidadao/acesso-informacao",
+      "description": "Página de acesso à informação citada no plano.",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "MUN-01",
+    "proposed_method": "discovery/manual",
+    "candidate_grain": "receita/despesa/documento",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN",
+    "probe_ids": [
+      "P19",
+      "P20"
+    ],
+    "urls_tested": [
+      "https://imbituba.atende.net/transparencia/",
+      "https://imbituba.atende.net/cidadao/acesso-informacao"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos de acesso efetivos não foram observados. Não presumir acesso anônimo, login, filtros ou credenciais sem confirmação oficial."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "coverage_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "despesas_municipais",
+      "name": "Despesas e estágios de execução",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação CSV/XLSX oficial se publicada; importação manual autorizada como fallback",
+      "candidate_grain": "Um evento de empenho, liquidação, pagamento ou estorno por documento/data.",
+      "candidate_keys": [
+        "Exercício + unidade + documento publicado; chave e unicidade não observadas."
+      ],
+      "candidate_filters": [
+        "Exercício, unidade, órgão, fonte e fase apenas se disponíveis no filtro oficial."
+      ],
+      "candidate_period": "Cobertura, período, refresh e suporte a filtro por município não reobservados.",
+      "candidate_relationships": [
+        "Não atribuir emenda sem vínculo contábil explícito; empenho, liquidação, pagamento e estorno são eventos distintos."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "budget_unit_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "expense_document_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Preservar zeros/formato do documento, se publicados."
+        },
+        {
+          "name": "execution_stage",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Fase candidata: empenho, liquidação, pagamento ou estorno."
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Rótulo de organização sintético; não é dado pessoal."
+        },
+        {
+          "name": "event_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "reversal_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Não presumir que estorno seja valor negativo sem schema oficial."
+        },
+        {
+          "name": "amendment_link_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Marcar sem vínculo até haver chave explícita."
+        }
+      ],
+      "synthetic_fixture": "fixtures/despesas_municipais.json",
+      "documentation_note": "O plano sugere menus de despesas, documento contábil, fases, fonte e estornos; disponibilidade e cabeçalhos reais pendentes."
+    },
+    {
+      "dataset_id": "receitas_municipais",
+      "name": "Receitas e fontes de recurso",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação CSV/XLSX oficial se publicada; importação manual autorizada",
+      "candidate_grain": "Um lançamento de receita por documento/código e data, conforme a granularidade publicada.",
+      "candidate_keys": [
+        "Exercício + código/documento da receita se exportado; candidatos ainda sem nomes oficiais."
+      ],
+      "candidate_filters": [
+        "Exercício, unidade/órgão, receita/fonte somente conforme filtros públicos."
+      ],
+      "candidate_period": "Cobertura e frequência atual desconhecidas.",
+      "candidate_relationships": [
+        "Receita é contexto orçamentário; não deve ser somada como transferência de emenda sem vínculo documentado."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "budget_unit_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "revenue_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "funding_source_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Identificação de fonte candidata, sem enumeração oficial."
+        },
+        {
+          "name": "revenue_document_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "event_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "adjustment_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Estornos/ajustes permanecem separados até regra oficial."
+        }
+      ],
+      "synthetic_fixture": "fixtures/receitas_municipais.json",
+      "documentation_note": "O plano solicita captura de receita, fonte, unidade e histórico; ajuste e cancelamento não podem virar valor zero sem confirmação."
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Exportação pública CSV/XLSX, caso o portal disponibilize; fallback de consulta e importação manual por canal oficial autorizado. Nenhum endpoint IPM está confirmado.",
+    "instructions": "Consultar apenas menus e exportações públicas oficiais; registrar exercício, unidade, órgão, fonte/fase, data, formato, filtros, checksum, contagem e redaction. Se login/captcha existir, não contornar; solicitar export manual autorizado."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

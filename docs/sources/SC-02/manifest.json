@@ -9,13 +9,13 @@
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
-      "url": "Portal da Transparência estadual indicado pelo catálogo.",
-      "description": "https://www.transparencia.sc.gov.br/",
+      "url": "https://www.transparencia.sc.gov.br/",
+      "description": "Portal da Transparência estadual indicado pelo catálogo.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     },
     {
-      "url": "Secretaria de Estado da Fazenda indicada pelo catálogo.",
-      "description": "https://www.sef.sc.gov.br/",
+      "url": "https://www.sef.sc.gov.br/",
+      "description": "Secretaria de Estado da Fazenda indicada pelo catálogo.",
       "origin": "docs/planning/recursos/specs/03-fontes.md"
     }
   ],
@@ -33,14 +33,15 @@
       "P11"
     ],
     "urls_tested": [
-      "Portal da Transparência estadual indicado pelo catálogo.",
-      "Secretaria de Estado da Fazenda indicada pelo catálogo."
+      "https://www.transparencia.sc.gov.br/",
+      "https://www.sef.sc.gov.br/"
     ],
     "curl_exit_code": 56,
     "http_status": 0,
     "proxy_error": "CONNECT tunnel failed, response 403",
     "tls_established": false,
-    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida",
+    "status": "PROXY_BLOCKED_BEFORE_ORIGIN"
   },
   "verified_endpoints": [],
   "authentication": {

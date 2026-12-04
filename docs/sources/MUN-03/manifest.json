@@ -1,0 +1,868 @@
+{
+  "manifest_version": 1,
+  "source_id": "MUN-03",
+  "name": "Planilha Setor de Convênios — acesso somente leitura",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "I",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://docs.google.com/spreadsheets/",
+      "description": "Raiz do serviço; a URL da planilha privada, ID, GID e range não aparecem na spec/repositório.",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "MUN-03",
+    "proposed_method": "sheets_readonly",
+    "candidate_grain": "linha administrativa por aba",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "status": "NOT_RUN_NO_AUTHORIZED_RESOURCE",
+    "probe_ids": [],
+    "urls_tested": [],
+    "curl_exit_code": null,
+    "http_status": null,
+    "proxy_error": null,
+    "tls_established": null,
+    "observation_scope": "Nenhuma requisição feita: recurso, ID/range e autorização read-only não estavam disponíveis neste workspace."
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos de acesso efetivos não foram observados. O plano requer leitura somente autorizada; não há ID/range do recurso ou segredo vinculado neste workspace, então nenhum acesso à planilha foi tentado."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "coverage_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "sheet_convenio_estado",
+      "name": "CONVÊNIO ESTADO",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Somente leitura autorizada; exportação oficial/manual após autorização e redaction",
+      "candidate_grain": "Uma linha administrativa candidata da aba indicada.",
+      "candidate_keys": [
+        "Código de convênio preservado como texto + exercício, se existente; posição/linha não é chave estável."
+      ],
+      "candidate_filters": [
+        "Exercício/aba; filtros efetivos e GID não verificados."
+      ],
+      "candidate_period": "Exercício indicado no nome da aba ou coluna, a validar contra LOA/documento oficial.",
+      "candidate_relationships": [
+        "Evidência administrativa apenas; não comprova empenho, repasse, publicação ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "ordinance_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "gazette_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "secretariat_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "agreement_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Preservar zeros; confirmar ID oficial."
+        },
+        {
+          "name": "validity_period",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "priority_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "sgpe_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "state_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "sgpe_status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/sheet_convenio_estado.json",
+      "documentation_note": "Especificação relata cabeçalho na linha 1; coluna M bancária excluída; memorando/setor/observações são texto administrativo sujeito a classificação e redaction."
+    },
+    {
+      "dataset_id": "sheet_uniao",
+      "name": "UNIÃO",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Somente leitura autorizada; exportação oficial/manual após autorização e redaction",
+      "candidate_grain": "Uma linha administrativa candidata da aba indicada.",
+      "candidate_keys": [
+        "Código proposta/convênio (coluna D reportada) + exercício; confirmar cardinalidade e se campo F mistura operação/emenda."
+      ],
+      "candidate_filters": [
+        "Exercício/aba; filtros efetivos e GID não verificados."
+      ],
+      "candidate_period": "Exercício indicado no nome da aba ou coluna, a validar contra LOA/documento oficial.",
+      "candidate_relationships": [
+        "Evidência administrativa apenas; não comprova empenho, repasse, publicação ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "proposal_or_agreement_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Código como texto, sem normalizar antes de ver amostra autorizada."
+        },
+        {
+          "name": "ordinance_or_operation_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Coluna reportada pode combinar portaria/operação e código de emenda; não parsear sem regra."
+        },
+        {
+          "name": "validity_period",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "priority_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_or_program_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "agency_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "ministry_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/sheet_uniao.json",
+      "documentation_note": "Especificação relata cabeçalho irregular na linha 1; coluna G bancária excluída; observações/memorando/setor/última movimentação/coluna Q de relatório são omitidos ou redacted."
+    },
+    {
+      "dataset_id": "sheet_emendas_estaduais",
+      "name": "EMENDAS ESTADUAIS",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Somente leitura autorizada; exportação oficial/manual após autorização e redaction",
+      "candidate_grain": "Uma linha administrativa candidata da aba indicada.",
+      "candidate_keys": [
+        "Número da emenda + exercício + referência de LOA/portaria se explícitos; sem ID confirmado."
+      ],
+      "candidate_filters": [
+        "Exercício/aba; filtros efetivos e GID não verificados."
+      ],
+      "candidate_period": "Exercício indicado no nome da aba ou coluna, a validar contra LOA/documento oficial.",
+      "candidate_relationships": [
+        "Evidência administrativa apenas; não comprova empenho, repasse, publicação ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "loa_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "loa_exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "ordinance_number",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "ordinance_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Preservar zeros/formato."
+        },
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "payment_column_date_candidate",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Spec reporta datas em amostras na coluna J; não tratar como valor pago."
+        },
+        {
+          "name": "author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/sheet_emendas_estaduais.json",
+      "documentation_note": "Especificação relata cabeçalho na linha 1; excluir K (classificação de conta/função pendente), memorando/setor/observações e movimento interno; não converter coluna J em valor pago."
+    },
+    {
+      "dataset_id": "sheet_emendas_vereadores_2025_2026",
+      "name": "EMENDAS VEREADORES 2025-2026",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Somente leitura autorizada; exportação oficial/manual após autorização e redaction",
+      "candidate_grain": "Uma linha administrativa candidata da aba indicada.",
+      "candidate_keys": [
+        "Emenda + exercício validado na LOA; preservar número com zeros."
+      ],
+      "candidate_filters": [
+        "Exercício/aba; filtros efetivos e GID não verificados."
+      ],
+      "candidate_period": "Exercício indicado no nome da aba ou coluna, a validar contra LOA/documento oficial.",
+      "candidate_relationships": [
+        "Evidência administrativa apenas; não comprova empenho, repasse, publicação ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "secretariat_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "budget_unit_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "priority_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "expense_nature_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "entry_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/sheet_emendas_vereadores_2025_2026.json",
+      "documentation_note": "Especificação relata metadado na linha 1 e cabeçalho na linha 2; excluir coluna N bancária e memorando/setor/observações."
+    },
+    {
+      "dataset_id": "sheet_emendas_vereadores_2024_2025",
+      "name": "EMENDAS VEREADORES 2024-2025",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Somente leitura autorizada; exportação oficial/manual após autorização e redaction",
+      "candidate_grain": "Uma linha administrativa candidata da aba indicada.",
+      "candidate_keys": [
+        "Emenda + exercício validado na LOA; nome do tab não substitui o ano da linha/documento."
+      ],
+      "candidate_filters": [
+        "Exercício/aba; filtros efetivos e GID não verificados."
+      ],
+      "candidate_period": "Exercício indicado no nome da aba ou coluna, a validar contra LOA/documento oficial.",
+      "candidate_relationships": [
+        "Evidência administrativa apenas; não comprova empenho, repasse, publicação ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "secretariat_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "budget_unit_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "priority_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "expense_nature_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "entry_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/sheet_emendas_vereadores_2024_2025.json",
+      "documentation_note": "Especificação relata metadado na linha 1 e cabeçalho na linha 2; exercício deve ser conferido no documento LOA; excluir coluna N bancária e texto administrativo."
+    },
+    {
+      "dataset_id": "sheet_convenio_portaria_pendente",
+      "name": "CONVÊNIO ESTADO-PORTARIA NÃO PUBLICADA AINDA",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Somente leitura autorizada; exportação oficial/manual após autorização e redaction",
+      "candidate_grain": "Uma linha administrativa candidata da aba indicada.",
+      "candidate_keys": [
+        "Referência de proposta/SGP-e se disponível; não inventar código de instrumento."
+      ],
+      "candidate_filters": [
+        "Exercício/aba; filtros efetivos e GID não verificados."
+      ],
+      "candidate_period": "Exercício indicado no nome da aba ou coluna, a validar contra LOA/documento oficial.",
+      "candidate_relationships": [
+        "Evidência administrativa apenas; não comprova empenho, repasse, publicação ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "ordinance_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Pode estar vazia na origem; fixture usa apenas marcador sintético."
+        },
+        {
+          "name": "gazette_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "secretariat_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "proposal_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "validity_period",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "priority_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "sgpe_reference",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "sgpe_status_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_published",
+          "type": "boolean",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "False enquanto não houver documento de publicação confirmado."
+        }
+      ],
+      "synthetic_fixture": "fixtures/sheet_convenio_portaria_pendente.json",
+      "documentation_note": "Especificação relata cabeçalho na linha 1; coluna M bancária excluída, texto livre passa por classificação/redaction; não criar ID fictício de instrumento nem tratá-la como recebida."
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Leitura somente após recurso/range por tenant e autorização read-only configurados; fallback de exportação manual autorizada sem modificar a origem.",
+    "instructions": "Solicitar configuração por tenant com segredo privado e escopo read-only ou receber exportação autorizada. Guardar snapshot consistente, timestamp, range em armazenamento privado e hash; nunca publicar ID/range, credencial ou linhas reais. Não modificar a planilha."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte.",
+  "spreadsheet_access": {
+    "access_mode_from_plan": "READ_ONLY",
+    "resource_id_present_in_repository": false,
+    "range_present_in_repository": false,
+    "credential_binding_observed_in_cloud_environment": false,
+    "access_attempted": false,
+    "reason_not_attempted": "Não havia ID/range autorizado nem binding de credencial; a issue e a spec não incluem valores privados."
+  },
+  "reported_sheet_mapping": {
+    "source": "docs/planning/recursos/specs/04-ingestao.md",
+    "access_status": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED",
+    "header_note": "Posições, cabeçalhos e valores descritos abaixo são apenas os reportados na spec de projeto; não foram revalidados no serviço nesta execução.",
+    "sheets": [
+      {
+        "tab_name": "CONVÊNIO ESTADO",
+        "dataset_id": "sheet_convenio_estado",
+        "header_row_reported": 1,
+        "reported_columns": [
+          "A objeto",
+          "B situação (rótulo “Coluna 2”)",
+          "C portaria",
+          "D DOE",
+          "E secretaria",
+          "F convênio",
+          "G vigência",
+          "H prioridade",
+          "I SGP-e",
+          "J memorando",
+          "K setor",
+          "L valor estado",
+          "N situação SGPE",
+          "O observações"
+        ],
+        "excluded_columns": [
+          {
+            "position": "M",
+            "category": "banking_data",
+            "handling": "EXCLUDE"
+          },
+          {
+            "position": "J/K/O",
+            "category": "administrative_free_text",
+            "handling": "CLASSIFY_AND_REDACT_BEFORE_EXPORT"
+          }
+        ],
+        "mapping_confidence": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED"
+      },
+      {
+        "tab_name": "UNIÃO",
+        "dataset_id": "sheet_uniao",
+        "header_row_reported": 1,
+        "reported_columns": [
+          "A objeto (cabeçalho irregular)",
+          "B situação",
+          "C observações",
+          "D código proposta/convênio",
+          "E ano",
+          "F portaria/operação (pode conter código emenda)",
+          "H vigência",
+          "I prioridade",
+          "J emenda/programa",
+          "K órgão",
+          "L secretaria/ministério",
+          "M memorando",
+          "N setor",
+          "O última movimentação",
+          "P valor União",
+          "Q cabeçalho repetido VALOR UNIÃO com texto de relatório"
+        ],
+        "excluded_columns": [
+          {
+            "position": "G",
+            "category": "banking_data",
+            "handling": "EXCLUDE"
+          },
+          {
+            "position": "C/M/N/O/Q",
+            "category": "administrative_or_free_text",
+            "handling": "CLASSIFY_AND_REDACT_OR_EXCLUDE"
+          }
+        ],
+        "mapping_confidence": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED"
+      },
+      {
+        "tab_name": "EMENDAS ESTADUAIS",
+        "dataset_id": "sheet_emendas_estaduais",
+        "header_row_reported": 1,
+        "reported_columns": [
+          "A LOA",
+          "B ano LOA",
+          "C portaria",
+          "D data",
+          "E emenda",
+          "F ano",
+          "G objeto",
+          "H situação",
+          "I valor",
+          "J pago (amostras reportadas como datas)",
+          "K conta função",
+          "L deputado",
+          "M memorando",
+          "N setor",
+          "O data movimentação",
+          "P observações"
+        ],
+        "excluded_columns": [
+          {
+            "position": "K",
+            "category": "account_or_function_classification_unclear",
+            "handling": "EXCLUDE_PENDING_CLASSIFICATION"
+          },
+          {
+            "position": "M/N/O/P",
+            "category": "administrative_or_free_text",
+            "handling": "CLASSIFY_AND_REDACT_OR_EXCLUDE"
+          }
+        ],
+        "mapping_confidence": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED"
+      },
+      {
+        "tab_name": "EMENDAS VEREADORES 2025-2026",
+        "dataset_id": "sheet_emendas_vereadores_2025_2026",
+        "header_row_reported": 2,
+        "row_1_handling": "SKIP_METADATA_ROW",
+        "reported_columns": [
+          "A objeto",
+          "B situação",
+          "C emenda",
+          "D vereador",
+          "E beneficiário",
+          "F secretaria",
+          "G unidade orçamentária",
+          "H prioridade",
+          "I natureza despesa",
+          "J memorando",
+          "K setor",
+          "L data",
+          "M valor",
+          "O observações"
+        ],
+        "excluded_columns": [
+          {
+            "position": "N",
+            "category": "banking_data",
+            "handling": "EXCLUDE"
+          },
+          {
+            "position": "J/K/O",
+            "category": "administrative_or_free_text",
+            "handling": "CLASSIFY_AND_REDACT_OR_EXCLUDE"
+          }
+        ],
+        "mapping_confidence": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED"
+      },
+      {
+        "tab_name": "EMENDAS VEREADORES 2024-2025",
+        "dataset_id": "sheet_emendas_vereadores_2024_2025",
+        "header_row_reported": 2,
+        "row_1_handling": "SKIP_METADATA_ROW",
+        "reported_columns": [
+          "A objeto",
+          "B situação",
+          "C emenda",
+          "D vereador",
+          "E beneficiário",
+          "F secretaria",
+          "G unidade orçamentária",
+          "H prioridade",
+          "I natureza despesa",
+          "J memorando",
+          "K setor",
+          "L data",
+          "M valor",
+          "O observações"
+        ],
+        "excluded_columns": [
+          {
+            "position": "N",
+            "category": "banking_data",
+            "handling": "EXCLUDE"
+          },
+          {
+            "position": "J/K/O",
+            "category": "administrative_or_free_text",
+            "handling": "CLASSIFY_AND_REDACT_OR_EXCLUDE"
+          }
+        ],
+        "mapping_confidence": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED"
+      },
+      {
+        "tab_name": "CONVÊNIO ESTADO-PORTARIA NÃO PUBLICADA AINDA",
+        "dataset_id": "sheet_convenio_portaria_pendente",
+        "header_row_reported": 1,
+        "reported_columns": [
+          "A objeto",
+          "B situação",
+          "C portaria",
+          "D DOE",
+          "E secretaria",
+          "F convênio",
+          "G vigência",
+          "H prioridade",
+          "I SGP-e",
+          "J memorando",
+          "K setor",
+          "L valor",
+          "N situação SGPE",
+          "O observações"
+        ],
+        "excluded_columns": [
+          {
+            "position": "M",
+            "category": "banking_data",
+            "handling": "EXCLUDE"
+          },
+          {
+            "position": "J/K/O",
+            "category": "administrative_or_free_text",
+            "handling": "CLASSIFY_AND_REDACT_OR_EXCLUDE"
+          }
+        ],
+        "mapping_confidence": "PROJECT_SPEC_REPORTED_NOT_REOBSERVED",
+        "instrument_rule": "Treat as proposal/intention until a published instrument is documented; do not invent instrument codes."
+      }
+    ],
+    "header_variation_policy": "Mapear por nome normalizado + posição e versionar; pular linha 1 das abas de vereadores; duplicidade de cabeçalho requer definição explícita.",
+    "excluded_data_policy": "Não importar colunas bancárias; classificar e redigir texto livre e colunas administrativas antes de qualquer export; manter somente leitura."
+  }
+}
