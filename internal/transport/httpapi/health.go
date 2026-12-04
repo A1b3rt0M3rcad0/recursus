@@ -14,7 +14,12 @@ type ReadinessChecker interface {
 }
 
 func NewRouter(database ReadinessChecker) *gin.Engine {
+	return newBaseRouter(database)
+}
+
+func newBaseRouter(database ReadinessChecker) *gin.Engine {
 	router := gin.New()
+	router.Use(requestIDMiddleware())
 	router.Use(gin.Recovery())
 	router.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})

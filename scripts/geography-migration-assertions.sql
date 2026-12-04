@@ -1,7 +1,7 @@
 DO $$
 BEGIN
-    IF (SELECT MAX(version) FROM schema_migrations) <> 2 THEN
-        RAISE EXCEPTION 'geography migration did not advance schema to version 2';
+    IF (SELECT MAX(version) FROM schema_migrations) <> 3 THEN
+        RAISE EXCEPTION 'schema migrations did not advance to version 3';
     END IF;
 END;
 $$;
