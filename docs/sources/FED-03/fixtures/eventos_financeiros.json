@@ -1,0 +1,47 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-03",
+  "dataset_id": "eventos_financeiros",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-03-eventos_financeiros-001",
+      "fields": {
+        "financial_event_id": "SYN-TGP-E-001",
+        "instrument_id": "SYN-TGP-I-001",
+        "event_type": "repasse_sintetico",
+        "amount_brl": 4000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-03-eventos_financeiros-002",
+      "fields": {
+        "financial_event_id": "SYN-TGP-E-002",
+        "instrument_id": "SYN-TGP-I-002",
+        "event_type": "repasse_sintetico",
+        "amount_brl": 5000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-03-eventos_financeiros-003",
+      "fields": {
+        "financial_event_id": "SYN-TGP-E-003",
+        "instrument_id": "SYN-TGP-I-003",
+        "event_type": "repasse_sintetico",
+        "amount_brl": 6000.0
+      }
+    }
+  ]
+}

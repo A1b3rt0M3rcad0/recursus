@@ -1,0 +1,133 @@
+{
+  "manifest_version": 1,
+  "source_id": "GEO-01",
+  "name": "IBGE — Localidades",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://servicodados.ibge.gov.br/api/docs/localidades",
+      "description": "documentação de localidades citada no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://servicodados.ibge.gov.br/api/v1/localidades/municipios",
+      "description": "URL candidata de municípios citada no catálogo; não verificada nesta execução",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://www.ibge.gov.br/cidades-e-estados/sc/imbituba.html",
+      "description": "página de referência de Imbituba citada no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "GEO-01",
+    "proposed_method": "api",
+    "candidate_grain": "municipio/UF",
+    "target_cadence": "mensal",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P01"
+    ],
+    "urls_tested": [
+      "https://servicodados.ibge.gov.br/api/v1/localidades/municipios/4207304"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Não observada; documentação não acessada nesta execução."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "initial_date": null,
+    "final_date": null,
+    "row_count": null,
+    "verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "mensal",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "municipios_referencia",
+      "name": "Municípios de referência",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Uma linha por município e versão de referência.",
+      "candidate_keys": [
+        "código IBGE municipal, conforme o catálogo; confirmar no modelo oficial"
+      ],
+      "candidate_filters": [
+        "Recorte pretendido: município IBGE 4207304 (Imbituba); parâmetro HTTP não confirmado."
+      ],
+      "candidate_period": "Snapshot de referência; partição temporal não confirmada.",
+      "candidate_relationships": [
+        "Referência territorial para filtros municipais nas fontes FED; vínculo exige código oficial disponível."
+      ],
+      "candidate_schema": [
+        {
+          "name": "municipality_code",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "municipality_name",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "state_code",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/municipios_referencia.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
+  }
+}

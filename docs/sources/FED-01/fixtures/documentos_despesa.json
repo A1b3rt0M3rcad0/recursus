@@ -1,0 +1,44 @@
+{
+  "fixture_version": 1,
+  "source_id": "FED-01",
+  "dataset_id": "documentos_despesa",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "municipality_name": "Imbituba (escopo do plano; sem amostra de origem)",
+    "exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "records_are_source_samples": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-FED-01-documentos_despesa-001",
+      "fields": {
+        "expense_document_id": "SYN-CGU-D-001",
+        "amendment_code": "SYN-CGU-A-001",
+        "document_amount_brl": 1000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-01-documentos_despesa-002",
+      "fields": {
+        "expense_document_id": "SYN-CGU-D-002",
+        "amendment_code": "SYN-CGU-A-002",
+        "document_amount_brl": 2000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-FED-01-documentos_despesa-003",
+      "fields": {
+        "expense_document_id": "SYN-CGU-D-003",
+        "amendment_code": "SYN-CGU-A-003",
+        "document_amount_brl": 3000.0
+      }
+    }
+  ]
+}

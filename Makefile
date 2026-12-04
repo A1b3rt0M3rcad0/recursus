@@ -17,7 +17,7 @@ COMPOSE = docker compose --env-file $(ENV_FILE)
 
 export API_PORT WEB_PORT POSTGRES_PORT
 
-.PHONY: dev down smoke go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit lint test build ci
+.PHONY: dev down smoke go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -60,10 +60,14 @@ web-build: web-deps
 web-audit: web-deps
 	npm --cache "$(NPM_CACHE)" --prefix web audit --audit-level=high
 
+docs-check:
+	python3 docs/sources/validate_discovery.py
+	python3 -m unittest discover -s docs/sources -p 'test_*.py' -v
+
 lint: go-lint web-lint
 
 test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit
+ci: lint test build web-audit docs-check

@@ -1,0 +1,260 @@
+{
+  "manifest_version": 1,
+  "source_id": "FED-04",
+  "name": "Transferegov — Discricionárias e Legais",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://api-publica.transferegov.gestao.gov.br/discricionarias/docs",
+      "description": "documentação citada no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "https://api-publica.transferegov.gestao.gov.br/downloads",
+      "description": "página de downloads citada no catálogo; artefatos não listados nesta execução",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "FED-04",
+    "proposed_method": "api/csv",
+    "candidate_grain": "proposta/instrumento/meta",
+    "target_cadence": "diária",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P06"
+    ],
+    "urls_tested": [
+      "https://api-publica.transferegov.gestao.gov.br/discricionarias/docs"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos de autenticação não observados."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "initial_date": null,
+    "final_date": null,
+    "row_count": null,
+    "verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "diária",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "programas_discricionarias",
+      "name": "Programas discricionários",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um programa por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial de programa; pendente"
+      ],
+      "candidate_filters": [
+        "Filtros territoriais dependem do modelo oficial; município 4207304 é piloto pretendido."
+      ],
+      "candidate_period": "Exercício/vigência conforme fonte, ainda desconhecidos.",
+      "candidate_relationships": [
+        "Programa vincula proposta por ID oficial se exposto."
+      ],
+      "candidate_schema": [
+        {
+          "name": "program_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "program_name",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/programas_discricionarias.json"
+    },
+    {
+      "dataset_id": "propostas_discricionarias",
+      "name": "Propostas",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Uma proposta por identificador oficial.",
+      "candidate_keys": [
+        "ID oficial da proposta; pendente"
+      ],
+      "candidate_filters": [
+        "Município IBGE 4207304 se campo e filtro forem publicados."
+      ],
+      "candidate_period": "Exercício da proposta é candidato; período real desconhecido.",
+      "candidate_relationships": [
+        "Proposta referencia programa e pode gerar instrumento por IDs oficiais; verificar órfãos."
+      ],
+      "candidate_schema": [
+        {
+          "name": "proposal_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "program_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "proposed_amount_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/propostas_discricionarias.json"
+    },
+    {
+      "dataset_id": "metas_discricionarias",
+      "name": "Metas das propostas",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Uma meta por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial da meta e ID da proposta; pendentes"
+      ],
+      "candidate_filters": [
+        "Filtros por proposta/município dependem da documentação; não observados."
+      ],
+      "candidate_period": "Período conforme programa/proposta; desconhecido.",
+      "candidate_relationships": [
+        "Meta pode ser filha da proposta por ID oficial; nomes não são chave."
+      ],
+      "candidate_schema": [
+        {
+          "name": "goal_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "proposal_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "goal_description",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "target_amount_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/metas_discricionarias.json"
+    },
+    {
+      "dataset_id": "instrumentos_discricionarias",
+      "name": "Instrumentos do ciclo discricionário",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api/csv",
+      "candidate_grain": "Um instrumento por ID de instrumento publicado.",
+      "candidate_keys": [
+        "ID oficial do instrumento e proposta relacionada; pendentes"
+      ],
+      "candidate_filters": [
+        "Recorte territorial por município IBGE 4207304 se confirmado no modelo/API/CSV."
+      ],
+      "candidate_period": "Período conforme o ciclo do instrumento; desconhecido.",
+      "candidate_relationships": [
+        "Instrumento relacionado à proposta somente por chave real; não construir join por nome de arquivo."
+      ],
+      "candidate_schema": [
+        {
+          "name": "instrument_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "proposal_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_value_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/instrumentos_discricionarias.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
+  }
+}

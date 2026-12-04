@@ -1,0 +1,211 @@
+{
+  "manifest_version": 1,
+  "source_id": "FED-03",
+  "name": "Transferegov — Gestão de Parcerias",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "https://api-publica.transferegov.gestao.gov.br/parcerias/docs",
+      "description": "documentação citada no catálogo",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "FED-03",
+    "proposed_method": "api",
+    "candidate_grain": "instrumento/programa/evento",
+    "target_cadence": "diária",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P05"
+    ],
+    "urls_tested": [
+      "https://api-publica.transferegov.gestao.gov.br/parcerias/docs"
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos de autenticação não observados."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "initial_date": null,
+    "final_date": null,
+    "row_count": null,
+    "verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "diária",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "programas_parcerias",
+      "name": "Programas de parcerias",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um programa por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial de programa; pendente"
+      ],
+      "candidate_filters": [
+        "Órgão, tipo, período e município IBGE 4207304 somente se filtros oficiais existirem."
+      ],
+      "candidate_period": "Datas de vigência/publicação a confirmar.",
+      "candidate_relationships": [
+        "Programa pode ser referenciado por instrumento quando a fonte publicar ID comum."
+      ],
+      "candidate_schema": [
+        {
+          "name": "program_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "program_name",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "agency_code",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/programas_parcerias.json"
+    },
+    {
+      "dataset_id": "instrumentos_parcerias",
+      "name": "Instrumentos de parceria",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um instrumento por identificador publicado.",
+      "candidate_keys": [
+        "ID oficial do instrumento; pendente"
+      ],
+      "candidate_filters": [
+        "Localidade, tipo, órgão e período apenas com filtros confirmados."
+      ],
+      "candidate_period": "Período conforme campos publicados; desconhecido.",
+      "candidate_relationships": [
+        "Instrumento referencia programa e eventos financeiros por IDs oficiais; não inferir vínculo de emenda."
+      ],
+      "candidate_schema": [
+        {
+          "name": "instrument_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "program_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "total_value_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/instrumentos_parcerias.json"
+    },
+    {
+      "dataset_id": "eventos_financeiros",
+      "name": "Eventos financeiros e gestão financeira",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "api",
+      "candidate_grain": "Um evento financeiro por ID publicado.",
+      "candidate_keys": [
+        "ID do evento financeiro; pendente"
+      ],
+      "candidate_filters": [
+        "Período ou instrumento conforme filtros oficiais, ainda não observados."
+      ],
+      "candidate_period": "Data do evento e janela de consulta a confirmar.",
+      "candidate_relationships": [
+        "Evento referencia instrumento por ID declarado; vínculo financeiro não equivale a emenda."
+      ],
+      "candidate_schema": [
+        {
+          "name": "financial_event_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_id",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "event_type",
+          "type": "string",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/eventos_financeiros.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "instructions": "Obter artefato apenas pelo canal oficial e autorizado; registrar checksum, licença, schema e evidência de leitura antes de promover o estado."
+  }
+}
