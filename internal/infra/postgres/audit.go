@@ -8,6 +8,7 @@ import (
 
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -37,17 +38,24 @@ func (store AuditStore) Record(ctx context.Context, event audit.Event) error {
 	if _, err := tx.Exec(ctx, "SET LOCAL ROLE recursos_app"); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx,
+	if err := recordAuditInTx(ctx, tx, event); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func recordAuditInTx(ctx context.Context, tx pgx.Tx, event audit.Event) error {
+	if !validAuditEvent(event) {
+		return audit.ErrInvalidEvent
+	}
+	_, err := tx.Exec(ctx,
 		`INSERT INTO audit_event
 		 (request_id, transport, actor_sub, actor_type, tenant_id, action, resource_type, resource_id, outcome, reason_code)
 		 VALUES ($1, $2, NULLIF($3, ''), NULLIF($4, ''), NULLIF($5, '')::uuid, $6, NULLIF($7, ''), NULLIF($8, '')::uuid, $9, $10)`,
 		event.RequestID, event.Transport, event.ActorSubject, event.ActorType, event.TenantID, event.Action,
 		event.ResourceType, event.ResourceID, string(event.Outcome), event.ReasonCode,
 	)
-	if err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return err
 }
 
 func validAuditEvent(event audit.Event) bool {

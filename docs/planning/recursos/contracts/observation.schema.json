@@ -9,12 +9,23 @@
     "external_key",
     "observed_at",
     "content_sha256",
+    "schema_version",
     "mapping_version",
     "entity_type",
     "fields",
-    "visibility"
+    "visibility",
+    "metadata",
+    "coverage"
   ],
   "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "artifact_id": {
+      "type": "string",
+      "format": "uuid"
+    },
     "source_id": {
       "type": "string"
     },
@@ -32,6 +43,10 @@
     "content_sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
     },
     "mapping_version": {
       "type": "string"
@@ -61,8 +76,28 @@
       ],
       "format": "uuid"
     },
+    "municipality_ibge": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{7}$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "locator": {
       "type": "object"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": true
     },
     "fields": {
       "type": "object",

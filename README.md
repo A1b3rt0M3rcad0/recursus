@@ -21,30 +21,50 @@ make dev
 A web fica em http://localhost:5173 e a API em http://localhost:8084. O PostgreSQL é publicado em localhost:5433. `POSTGRES_PASSWORD` e `DATABASE_PASSWORD` no arquivo local são placeholders públicos para desenvolvimento; substitua-os em ambientes privados. O usuário administrativo do banco inicializa o schema; a API conecta como `recursos_api`, membro de `recursos_app` (`NOLOGIN`). Não use superusuário para a API em ambiente privado.
 
 - GET /healthz confirma que o processo da API está ativo.
-- GET /readyz confirma conexão com o PostgreSQL e compatibilidade com a versão 3 do schema.
+- GET /readyz confirma conexão com o PostgreSQL e compatibilidade com a versão 4 do schema.
 - GET /v1/tenants/{tenant_id} é privado e exige JWT OIDC válido com `tenant:read`, papel permitido e tenant atribuído. Configure `OIDC_ISSUER`, `OIDC_AUDIENCE` e `OIDC_JWKS_URL` a partir do provedor escolhido. Se estiverem ausentes, a rota retorna 503; se só parte estiver configurada, a API não inicia. `.env.example` não inclui tokens nem chaves privadas.
-- O volume raw-storage, montado em /data/raw, reserva storage de filesystem local para o ticket de ingestão; este bootstrap ainda não grava arquivos nele.
+- `POST /v1/sources` e `POST /v1/sources/{source_id}/datasets` registram fontes e datasets e exigem `platform_admin` + `source:sync`. O dataset exige manifesto com versões de adapter/schema, `auth_ref` (somente `none` ou referência `ref:...`), cobertura, paginação, cadência, chaves, fuso, licença e visibilidade. `GET` nos mesmos caminhos exige `tenant:read` e `X-Tenant-ID` autorizado. O catálogo não armazena credenciais.
+- `POST /v1/sources/{source_id}/datasets/{dataset_id}/artifacts` recebe multipart com `metadata` JSON e `file`, exige `source:sync` e `X-Tenant-ID`; o dataset define visibilidade. Dataset privado só grava no tenant autorizado; publicação exige `platform_admin`. SHA-256 é calculado no servidor, nomes de arquivo do cliente não viram caminhos e upload é limitado por `RAW_ARTIFACT_MAX_BYTES` (10 MiB por padrão). Ingestão e reprocessamento compartilham quatro slots na rota e no serviço; cada espera termina após 10 segundos, quando a API responde 503 e audita `artifact_capacity`. A leitura total de uma requisição termina após 15 minutos. A ingestão valida por streaming em staging privado e só promove o blob após a classificação. Os parsers CSV limitam cada registro a 1 MiB e 4096 colunas.
+- `GET /v1/artifacts/{artifact_id}` retorna observação, proveniência, versão, metadados, cobertura e hash; `/content` recupera o raw após checagem de tenant, município, verificação integral do checksum e auditoria. Em CSVs, a ingestão deriva o município de todas as linhas e rejeita código declarado divergente, linhas sem código e mistura de municípios; campos de metadata não definem o limite de acesso. Outros formatos não podem declarar município e permanecem sem associação municipal, invisíveis a principals com claim municipal. `POST /v1/artifacts/{artifact_id}/observations` recebe `mapping_version` e `column_map` (cabeçalho CSV → campo normalizado), lê o raw armazenado e cria uma nova observação sem aceitar campos transformados do cliente. Nesta etapa, reprocessamento suporta CSV com cabeçalho e exatamente uma linha; outros formatos e CSVs com várias linhas retornam 422 para implementação posterior. Reenvio da mesma versão de mapping é idempotente. Raw artifacts e observations são append-only no Postgres; blobs ficam em `/data/raw` com diretórios `0700`, arquivos `0600`, chave por SHA-256, auditoria transacional e RLS por tenant e município.
 - O serviço web encaminha /api/* para a API.
 
 ## Geografia, identidade e tenancy
 
 Municípios usam o código IBGE de sete dígitos como identidade; nomes e aliases podem se repetir. Entidades públicas e autores usam `(identity_namespace, external_key)`, e o mesmo código em namespaces distintos representa registros distintos. Beneficiário e território de execução são referências diferentes. Dados públicos de município/entidade são compartilhados; evidências e decisões privadas permanecem associadas ao tenant.
 
-O acesso privado valida principal OIDC, exige papel e scope, confere UUID do tenant na aplicação e aplica RLS no Postgres. A regra de município pode restringir mais o escopo. REST e MCP deverão reutilizar os serviços/policies de aplicação; o servidor MCP será implementado em R-023.
+O acesso privado valida principal OIDC, exige papel e scope, confere UUID do tenant na aplicação e aplica RLS no Postgres. Quando o principal contém `municipality_ibge`, RLS e autorização de escrita limitam raw artifacts e observations àquele município; a classificação CSV é calculada em todas as linhas antes da persistência, e registros sem município associado não são visíveis nesse escopo. Contas de serviço não podem usar `platform_admin` para contornar a policy de leitura. REST e MCP deverão reutilizar os serviços/policies de aplicação; o servidor MCP será implementado em R-023.
 
 O contrato versionado de claims, papéis, scopes, RLS e auditoria está em [security.md](docs/planning/recursos/contracts/security.md). O servidor REST não valida um provedor OIDC específico até que issuer, audience e JWKS sejam configurados no ambiente.
 
 O adapter IBGE consome um JSON no formato candidato do catálogo; o schema e os valores da origem não foram reobservados porque a saída do workspace foi bloqueada antes de TLS. A fixture do adapter é sintética e não comprova o código 4207304 na origem.
 
-Volumes novos inicializam as migrações 000001, 000002 e 000003, além do papel de conexão da API. Volumes criados pelo R-005 mantêm o administrador `recursos`, mesmo que o Compose novo defina `POSTGRES_USER=recursos_admin`; essa variável não altera roles de um volume existente. Para atualizar um volume da versão 2 criado pelo R-005, aplique 000003 como o administrador original e execute o script idempotente de role da API:
+Volumes novos inicializam as migrações 000001 a 000004, além do papel de conexão da API. Volumes criados pelo R-005 mantêm o administrador `recursos`, mesmo que o Compose novo defina `POSTGRES_USER=recursos_admin`; essa variável não altera roles de um volume existente. Para atualizar um volume da versão 3 criado pelo R-006, aplique `000004_sources_artifacts.sql` como o administrador original:
+
+```sh
+docker compose --env-file .env up -d --build postgres
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000004_sources_artifacts.sql
+```
+
+Para atualizar um volume da versão 2 criado pelo R-005, aplique 000003 e depois 000004; execute o script de role da API após 000003:
 
 ```sh
 docker compose --env-file .env up -d --build postgres
 docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000003_auth_audit.sql
-docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres sh /docker-entrypoint-initdb.d/000004_create-api-role.sh
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres sh /docker-entrypoint-initdb.d/000005_create-api-role.sh
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000004_sources_artifacts.sql
 ```
 
-Para um volume ainda na versão 1, aplique primeiro `migrations/000002_geography_tenancy.sql` com o mesmo comando `psql`, seguido de `000003_auth_audit.sql`. Confirme a versão em `schema_migrations` antes e depois; não reaplique migrations já registradas. O script de role lê `DATABASE_PASSWORD` do ambiente do serviço Postgres, não imprime seu valor e pode ser repetido. Migrations futuras em volumes existentes continuam exigindo procedimento explícito até que um runner geral seja implementado.
+Para um volume ainda na versão 1, aplique `000002_geography_tenancy.sql`, depois `000003_auth_audit.sql`, execute o script do role da API e por fim aplique `000004_sources_artifacts.sql`:
+
+```sh
+docker compose --env-file .env up -d --build postgres
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000002_geography_tenancy.sql
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000003_auth_audit.sql
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres sh /docker-entrypoint-initdb.d/000005_create-api-role.sh
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000004_sources_artifacts.sql
+```
+
+Confirme a versão em `schema_migrations` antes e depois; não reaplique migrations já registradas. O script de role lê `DATABASE_PASSWORD` do ambiente do serviço Postgres, não imprime seu valor e pode ser repetido. Migrations futuras em volumes existentes continuam exigindo procedimento explícito até que um runner geral seja implementado.
 
 Comandos de qualidade e build:
 
@@ -58,7 +78,7 @@ make smoke
 make down
 ```
 
-`make smoke` sobe um projeto Compose isolado chamado `recursos-smoke`, consulta health/ready, valida o proxy da web e confirma que a rota privada fecha com 503 quando OIDC não está configurado. Remove apenas os containers e volumes desse projeto. Para usar portas diferentes, passe `SMOKE_API_PORT`, `SMOKE_WEB_PORT` e `SMOKE_POSTGRES_PORT`; para desenvolvimento paralelo, use `make dev PROJECT_NAME=recursos-outro`.
+`make smoke` sobe projetos Compose isolados: `recursos-smoke` valida health/ready e a superfície sem OIDC; `recursos-source-smoke` usa issuer e dados sintéticos para exercitar catálogo, ingestão, checksum, reprocessamento, limites, RLS e auditoria. Remove apenas os containers e volumes desses projetos. Para usar portas diferentes, passe `SMOKE_API_PORT`, `SMOKE_WEB_PORT` e `SMOKE_POSTGRES_PORT`; o smoke de fontes aceita `SOURCE_SMOKE_API_PORT`, `SOURCE_SMOKE_WEB_PORT`, `SOURCE_SMOKE_POSTGRES_PORT` e `SOURCE_SMOKE_OIDC_PORT`.
 
 ## Proteção de branch recomendada
 

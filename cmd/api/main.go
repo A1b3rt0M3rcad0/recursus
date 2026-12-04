@@ -8,10 +8,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
+	applicationSources "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/application/tenants"
+	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/filesystem"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/oidc"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/transport/httpapi"
@@ -47,12 +50,25 @@ func run() error {
 	readiness := postgres.NewReadiness(pool)
 	tenantStore := postgres.NewTenantStore(pool)
 	auditStore := postgres.NewAuditStore(pool)
-	server := &http.Server{
-		Addr:              ":8080",
-		Handler:           httpapi.NewSecureRouter(readiness, verifier, tenants.NewService(tenantStore), auditStore),
-		ReadHeaderTimeout: 5 * time.Second,
-		IdleTimeout:       60 * time.Second,
+	sourceStore := postgres.NewSourceStore(pool)
+	storagePath := os.Getenv("RAW_STORAGE_PATH")
+	if storagePath == "" {
+		storagePath = "/data/raw"
 	}
+	maxArtifactBytes := int64(10 << 20)
+	if configuredLimit := os.Getenv("RAW_ARTIFACT_MAX_BYTES"); configuredLimit != "" {
+		parsedLimit, parseErr := strconv.ParseInt(configuredLimit, 10, 64)
+		if parseErr != nil || parsedLimit < 1 || parsedLimit > 1<<30 {
+			return errors.New("RAW_ARTIFACT_MAX_BYTES must be between 1 and 1073741824")
+		}
+		maxArtifactBytes = parsedLimit
+	}
+	artifactStore, err := filesystem.NewArtifactStore(storagePath, maxArtifactBytes)
+	if err != nil {
+		return errors.New("configure raw artifact storage")
+	}
+	sourceService := applicationSources.NewService(sourceStore, artifactStore)
+	server := newAPIServer(httpapi.NewSecureRouter(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService))
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.ListenAndServe() }()
@@ -72,6 +88,16 @@ func run() error {
 			return fmt.Errorf("shut down api: %w", err)
 		}
 		return nil
+	}
+}
+
+func newAPIServer(handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              ":8080",
+		Handler:           handler,
+		ReadTimeout:       15 * time.Minute,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 }
 

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:recursos:dataset-manifest:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_id",
+    "dataset_id",
+    "name",
+    "adapter_version",
+    "schema_version",
+    "auth_ref",
+    "coverage",
+    "pagination_type",
+    "cadence",
+    "keys",
+    "source_timezone",
+    "license",
+    "visibility"
+  ],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+    },
+    "dataset_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "adapter_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "schema_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "auth_ref": {
+      "type": "string",
+      "pattern": "^(none|ref:[A-Za-z0-9][A-Za-z0-9._/-]{0,200})$"
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "pagination_type": {
+      "enum": ["none", "offset", "page", "cursor", "link", "manual", "unknown"]
+    },
+    "cadence": {
+      "enum": ["manual", "daily", "weekly", "monthly", "on_publication", "unknown"]
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "source_timezone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "visibility": {
+      "enum": ["public", "private"]
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

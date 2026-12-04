@@ -8,8 +8,8 @@ services:
     environment:
       POSTGRES_DB: recursos
       POSTGRES_USER: recursos_admin
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_only_replace_me}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-local_api_replace_me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dev}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-dev}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
@@ -26,8 +26,9 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-local_api_replace_me}@postgres:5432/recursos?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
       RAW_STORAGE_PATH: /data/raw
+      RAW_ARTIFACT_MAX_BYTES: ${RAW_ARTIFACT_MAX_BYTES:-10485760}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
       OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}

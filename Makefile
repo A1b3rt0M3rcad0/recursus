@@ -7,17 +7,25 @@ POSTGRES_PORT ?= 5433
 SMOKE_API_PORT ?= 18084
 SMOKE_WEB_PORT ?= 15173
 SMOKE_POSTGRES_PORT ?= 15433
+SOURCE_SMOKE_PROJECT_NAME ?= recursos-source-smoke
+SOURCE_SMOKE_API_PORT ?= 18085
+SOURCE_SMOKE_WEB_PORT ?= 15185
+SOURCE_SMOKE_POSTGRES_PORT ?= 15435
+SOURCE_SMOKE_OIDC_PORT ?= 19085
+SOURCE_SMOKE_MAX_BYTES ?= 256
 ENV_FILE ?= $(if $(wildcard .env),.env,.env.example)
 GO_MOD_CACHE ?= $(CURDIR)/.cache/go-mod
 GO_BUILD_CACHE ?= $(CURDIR)/.cache/go-build
 GO_DOCKER_ARGS ?=
 NPM_CACHE := $(CURDIR)/.cache/npm
 GO_RUN = docker run --rm $(GO_DOCKER_ARGS) --user "$$(id -u):$$(id -g)" -e GOPATH=/tmp/go -e GOMODCACHE=/go/pkg/mod -e GOCACHE=/go/cache -v "$(CURDIR):/workspace" -v "$(GO_MOD_CACHE):/go/pkg/mod" -v "$(GO_BUILD_CACHE):/go/cache" -w /workspace $(GO_IMAGE)
-COMPOSE = docker compose --env-file $(ENV_FILE)
+COMPOSE = docker compose --env-file $(ENV_FILE) -f compose.yaml
+SOURCE_SMOKE_COMPOSE = $(COMPOSE) -f compose.source-smoke.yaml
 
 export API_PORT WEB_PORT POSTGRES_PORT
+export SOURCE_SMOKE_PROJECT_NAME SOURCE_SMOKE_OIDC_PORT SOURCE_SMOKE_MAX_BYTES
 
-.PHONY: dev down smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke health-smoke source-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -25,11 +33,20 @@ dev:
 down:
 	$(COMPOSE) --project-name $(PROJECT_NAME) down
 
-smoke:
+health-smoke:
 	@set -eu; \
 	trap 'API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(SMOKE_PROJECT_NAME) down --volumes --remove-orphans' EXIT; \
 	API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) POSTGRES_PORT=$(SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(SMOKE_PROJECT_NAME) up --detach --build; \
 	API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) sh ./scripts/app-smoke.sh
+
+source-smoke:
+	@set -eu; \
+	trap 'API_PORT=$(SOURCE_SMOKE_API_PORT) WEB_PORT=$(SOURCE_SMOKE_WEB_PORT) POSTGRES_PORT=$(SOURCE_SMOKE_POSTGRES_PORT) SOURCE_SMOKE_OIDC_PORT=$(SOURCE_SMOKE_OIDC_PORT) SOURCE_SMOKE_MAX_BYTES=$(SOURCE_SMOKE_MAX_BYTES) $(SOURCE_SMOKE_COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME) down --volumes --remove-orphans' EXIT; \
+	API_PORT=$(SOURCE_SMOKE_API_PORT) WEB_PORT=$(SOURCE_SMOKE_WEB_PORT) POSTGRES_PORT=$(SOURCE_SMOKE_POSTGRES_PORT) SOURCE_SMOKE_OIDC_PORT=$(SOURCE_SMOKE_OIDC_PORT) SOURCE_SMOKE_MAX_BYTES=$(SOURCE_SMOKE_MAX_BYTES) $(SOURCE_SMOKE_COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME) up --detach --build --wait --wait-timeout 120; \
+	$(SOURCE_SMOKE_COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/source-smoke-seed.sql; \
+	API_PORT=$(SOURCE_SMOKE_API_PORT) SOURCE_SMOKE_OIDC_PORT=$(SOURCE_SMOKE_OIDC_PORT) SOURCE_SMOKE_MAX_BYTES=$(SOURCE_SMOKE_MAX_BYTES) SOURCE_SMOKE_PROJECT_NAME=$(SOURCE_SMOKE_PROJECT_NAME) sh ./scripts/source-artifact-smoke.sh
+
+smoke: health-smoke source-smoke
 
 geography-migration-test:
 	sh ./scripts/geography-migration-test.sh

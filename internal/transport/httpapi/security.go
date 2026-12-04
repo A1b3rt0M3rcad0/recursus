@@ -29,7 +29,7 @@ type TenantQuery interface {
 	Get(context.Context, authorization.Principal, string) (domaintenant.Tenant, error)
 }
 
-func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink) *gin.Engine {
+func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink, sourceServices ...SourceArtifactService) *gin.Engine {
 	router := newBaseRouter(database)
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
@@ -85,13 +85,20 @@ func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 			MunicipalityIBGE *string `json:"municipality_ibge"`
 		}{ID: record.ID, Name: record.Name, MunicipalityIBGE: record.MunicipalityIBGE})
 	})
+	if len(sourceServices) > 0 && sourceServices[0] != nil {
+		registerSourceRoutes(router, verifier, sourceServices[0], auditSink)
+	}
 	return router
 }
 
 func tenantAuthentication(verifier TokenVerifier, auditSink audit.Sink) gin.HandlerFunc {
+	return authenticatedRequest(verifier, auditSink, auditAction, "tenant")
+}
+
+func authenticatedRequest(verifier TokenVerifier, auditSink audit.Sink, action, resourceType string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if verifier == nil {
-			if !recordTenantEvent(c, auditSink, audit.OutcomeError, "auth_not_configured", "") {
+			if !recordResourceEvent(c, auditSink, action, resourceType, "", "", audit.OutcomeError, "auth_not_configured") {
 				writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 				c.Abort()
 				return
@@ -102,18 +109,18 @@ func tenantAuthentication(verifier TokenVerifier, auditSink audit.Sink) gin.Hand
 		}
 		values := c.Request.Header.Values("Authorization")
 		if len(values) != 1 {
-			denyAuthentication(c, auditSink, "missing_token")
+			denyAuthenticationFor(c, auditSink, action, resourceType, "missing_token")
 			return
 		}
 		parts := strings.Fields(values[0])
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || parts[1] == "" {
-			denyAuthentication(c, auditSink, "invalid_authorization_header")
+			denyAuthenticationFor(c, auditSink, action, resourceType, "invalid_authorization_header")
 			return
 		}
 		principal, err := verifier.Verify(c.Request.Context(), parts[1])
 		if err != nil {
 			if errors.Is(err, authorization.ErrIdentityProviderUnavailable) {
-				if !recordTenantEvent(c, auditSink, audit.OutcomeError, "identity_provider_unavailable", "") {
+				if !recordResourceEvent(c, auditSink, action, resourceType, "", "", audit.OutcomeError, "identity_provider_unavailable") {
 					writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 					c.Abort()
 					return
@@ -122,7 +129,7 @@ func tenantAuthentication(verifier TokenVerifier, auditSink audit.Sink) gin.Hand
 				c.Abort()
 				return
 			}
-			denyAuthentication(c, auditSink, "invalid_token")
+			denyAuthenticationFor(c, auditSink, action, resourceType, "invalid_token")
 			return
 		}
 		c.Set(principalKey, principal)
@@ -131,7 +138,11 @@ func tenantAuthentication(verifier TokenVerifier, auditSink audit.Sink) gin.Hand
 }
 
 func denyAuthentication(c *gin.Context, sink audit.Sink, reason string) {
-	if !recordTenantEvent(c, sink, audit.OutcomeDenied, reason, "") {
+	denyAuthenticationFor(c, sink, auditAction, "tenant", reason)
+}
+
+func denyAuthenticationFor(c *gin.Context, sink audit.Sink, action, resourceType, reason string) {
+	if !recordResourceEvent(c, sink, action, resourceType, "", "", audit.OutcomeDenied, reason) {
 		writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 		c.Abort()
 		return
@@ -141,16 +152,22 @@ func denyAuthentication(c *gin.Context, sink audit.Sink, reason string) {
 }
 
 func recordTenantEvent(c *gin.Context, sink audit.Sink, outcome audit.Outcome, reason, tenantID string) bool {
+	return recordResourceEvent(c, sink, auditAction, "tenant", tenantID, tenantID, outcome, reason)
+}
+
+func recordResourceEvent(c *gin.Context, sink audit.Sink, action, resourceType, tenantID, resourceID string, outcome audit.Outcome, reason string) bool {
 	principal := principalFromContext(c)
-	event := audit.Event{
+	if !authorization.ValidTenantID(tenantID) {
+		tenantID = ""
+	}
+	if !authorization.ValidTenantID(resourceID) {
+		resourceID = ""
+	}
+	return recordAudit(c, sink, audit.Event{
 		RequestID: requestID(c), Transport: "rest", ActorSubject: principal.Subject,
-		ActorType: string(principal.ActorType), TenantID: tenantID, Action: auditAction,
-		ResourceType: "tenant", ResourceID: tenantID, Outcome: outcome, ReasonCode: reason,
-	}
-	if tenantID == "" {
-		event.ResourceID = ""
-	}
-	return recordAudit(c, sink, event)
+		ActorType: string(principal.ActorType), TenantID: tenantID, Action: action,
+		ResourceType: resourceType, ResourceID: resourceID, Outcome: outcome, ReasonCode: reason,
+	})
 }
 
 func recordAudit(c *gin.Context, sink audit.Sink, event audit.Event) bool {
