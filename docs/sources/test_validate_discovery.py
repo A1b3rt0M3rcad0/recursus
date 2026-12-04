@@ -193,6 +193,30 @@ class DiscoveryFixtureRoundTripTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "private spreadsheet URLs or identifiers"):
                     validate_discovery.check_private_sheet_manifest(manifest, manifest_path)
 
+    def test_validator_rejects_private_sheet_identifiers_in_any_manifest_field(self):
+        manifest_path = self.sources_root / "MUN-03/manifest.json"
+        sensitive_keys = ("spreadsheet_id", "spreadsheetId", "sheet_id", "gid", "range")
+        for key in sensitive_keys:
+            with self.subTest(key=key):
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["unrelated_metadata"] = {key: "SYNTHETIC_PRIVATE_RESOURCE_ID"}
+                with self.assertRaisesRegex(ValueError, "sensitive field"):
+                    validate_discovery.check_private_sheet_manifest(manifest, manifest_path)
+
+    def test_validator_rejects_opaque_private_sheet_id_in_plain_text(self):
+        manifest_path = self.sources_root / "MUN-03/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["unrelated_note"] = "SYNTHETIC_PRIVATE_RESOURCE_ID_12345678901234567890"
+        with self.assertRaisesRegex(ValueError, "opaque private resource identifiers"):
+            validate_discovery.check_private_sheet_manifest(manifest, manifest_path)
+
+    def test_validator_rejects_manifest_claiming_a_private_resource_id_exists(self):
+        manifest_path = self.sources_root / "MUN-03/manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["spreadsheet_access"]["resource_id_present_in_repository"] = True
+        with self.assertRaisesRegex(ValueError, "private sheet ID/range/credential"):
+            validate_discovery.check_private_sheet_manifest(manifest, manifest_path)
+
     def test_private_and_unpublished_sheet_columns_are_not_promoted_as_data(self):
         manifest_path = self.sources_root / "MUN-03/manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

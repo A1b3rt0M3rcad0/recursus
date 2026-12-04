@@ -67,8 +67,22 @@ FORBIDDEN_KEYS = {
     "secret",
     "sheet_id",
     "spreadsheet_id",
+    "sheetid",
+    "spreadsheetid",
+    "gid",
+    "sheet_gid",
+    "spreadsheet_gid",
+    "resource_id",
+    "sheet_identifier",
+    "spreadsheet_identifier",
     "range",
 }
+NORMALIZED_FORBIDDEN_KEYS = {re.sub(r"[^a-z0-9]", "", key.lower()) for key in FORBIDDEN_KEYS}
+# Google Sheets IDs are opaque mixed-case URL-safe tokens with a minimum length of 40.
+PRIVATE_SHEET_ID_RE = re.compile(
+    r"(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-]))"
+    r"(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{40,}(?![A-Za-z0-9_-])"
+)
 JSON_TYPES = {
     "string": str,
     "integer": int,
@@ -94,7 +108,7 @@ def require_fields(value, required, path):
 def check_no_sensitive_keys(value, path):
     if isinstance(value, dict):
         for key, child in value.items():
-            if key.lower() in FORBIDDEN_KEYS:
+            if re.sub(r"[^a-z0-9]", "", key.lower()) in NORMALIZED_FORBIDDEN_KEYS:
                 raise ValueError(f"sensitive field {key!r} in {path}")
             check_no_sensitive_keys(child, path)
     elif isinstance(value, list):
@@ -207,6 +221,7 @@ def check_network_probe_catalog():
 def check_private_sheet_manifest(manifest, manifest_path):
     if manifest["source_id"] != "MUN-03":
         return
+    check_no_sensitive_keys(manifest, manifest_path)
 
     def check_no_private_sheet_urls(value):
         if isinstance(value, dict):
@@ -229,6 +244,8 @@ def check_private_sheet_manifest(manifest, manifest_path):
                     "docs.google.com/spreadsheets/",
                 }:
                     raise ValueError(f"{manifest_path}: private spreadsheet URLs or identifiers must not be embedded")
+            if PRIVATE_SHEET_ID_RE.search(value):
+                raise ValueError(f"{manifest_path}: opaque private resource identifiers must not be embedded")
 
     check_no_private_sheet_urls(manifest)
     access = manifest.get("spreadsheet_access", {})
@@ -241,7 +258,12 @@ def check_private_sheet_manifest(manifest, manifest_path):
     }, manifest_path)
     if access["access_mode_from_plan"] != "READ_ONLY":
         raise ValueError(f"{manifest_path}: private sheet must use read-only access")
-    if access["range_present_in_repository"] or access["credential_binding_observed_in_cloud_environment"] or access["access_attempted"]:
+    if (
+        access["resource_id_present_in_repository"]
+        or access["range_present_in_repository"]
+        or access["credential_binding_observed_in_cloud_environment"]
+        or access["access_attempted"]
+    ):
         raise ValueError(f"{manifest_path}: private sheet ID/range/credential or access attempt is not allowed in this discovery fixture")
     mapping = manifest.get("reported_sheet_mapping", {})
     require_fields(mapping, {"access_status", "sheets"}, manifest_path)
