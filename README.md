@@ -29,6 +29,8 @@ A web fica em http://localhost:5173 e a API em http://localhost:8084. O PostgreS
 
 Municípios usam o código IBGE de sete dígitos como identidade; nomes e aliases podem se repetir. Entidades públicas e autores usam `(identity_namespace, external_key)`, e o mesmo código em namespaces distintos representa registros distintos. Beneficiário e território de execução são referências diferentes. Dados públicos de município/entidade são compartilhados; evidências e decisões privadas permanecem associadas ao tenant.
 
+O predicado de tenant e município de R-005 estabelece a regra de escopo; a validação do principal OIDC, a autorização de endpoints REST/MCP e o isolamento da persistência serão conectados em R-006. Este predicado, sozinho, não protege endpoints.
+
 O adapter IBGE consome um JSON no formato candidato do catálogo; o schema e os valores da origem não foram reobservados porque a saída do workspace foi bloqueada antes de TLS. A fixture do adapter é sintética e não comprova o código 4207304 na origem.
 
 Volumes novos inicializam as migrações 000001 e 000002. Para atualizar um volume existente ainda na versão 1, aplique a migração 000002 uma vez com PostgreSQL em execução:

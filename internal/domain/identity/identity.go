@@ -26,8 +26,7 @@ type ExternalIdentity struct {
 
 func NewExternalIdentity(namespace, externalKey string) (ExternalIdentity, error) {
 	namespace = strings.TrimSpace(namespace)
-	externalKey = strings.TrimSpace(externalKey)
-	if namespace == "" || externalKey == "" {
+	if namespace == "" || strings.TrimSpace(externalKey) == "" {
 		return ExternalIdentity{}, ErrInvalidIdentity
 	}
 	return ExternalIdentity{Namespace: namespace, ExternalKey: externalKey}, nil

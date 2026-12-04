@@ -48,7 +48,17 @@ INSERT INTO tenant (name, municipality_ibge) VALUES
 INSERT INTO public_entity (identity_namespace, external_key, name, municipality_ibge) VALUES
     ('sc:public-entity', 'prefeitura', 'Prefeitura', '4207304'),
     ('federal:public-entity', 'prefeitura', 'Prefeitura', '4207304'),
-    ('sc:public-entity', 'camara', 'Câmara', '4207304');
+    ('sc:public-entity', 'camara', 'Câmara', '4207304'),
+    ('source:entity', '42', 'Plain key', '4207304'),
+    ('source:entity', ' 42 ', 'Spaced key', '4207304');
+
+DO $$
+BEGIN
+    IF (SELECT COUNT(*) FROM public_entity WHERE identity_namespace = 'source:entity' AND external_key IN ('42', ' 42 ')) <> 2 THEN
+        RAISE EXCEPTION 'external keys were not preserved exactly';
+    END IF;
+END;
+$$;
 
 INSERT INTO public_entity_alias (identity_namespace, entity_id, alias)
 SELECT identity_namespace, id, 'Prefeitura de Santa Clara'

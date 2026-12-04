@@ -44,6 +44,23 @@ func TestNewExternalIdentityRejectsBlankComponents(t *testing.T) {
 	}
 }
 
+func TestExternalIdentityPreservesOriginalExternalKeyCharacters(t *testing.T) {
+	spaced, err := NewExternalIdentity("sc:public-entity", " 42 ")
+	if err != nil {
+		t.Fatalf("NewExternalIdentity returned error: %v", err)
+	}
+	if spaced.ExternalKey != " 42 " {
+		t.Fatalf("ExternalKey = %q, want exact source value %q", spaced.ExternalKey, " 42 ")
+	}
+	plain, err := NewExternalIdentity("sc:public-entity", "42")
+	if err != nil {
+		t.Fatalf("NewExternalIdentity returned error: %v", err)
+	}
+	if spaced == plain {
+		t.Fatal("distinct source key strings were collapsed")
+	}
+}
+
 func TestNewPublicEntityValidatesStableReferencesAndAliases(t *testing.T) {
 	entity, err := NewPublicEntity(
 		"sc:public-entity", "prefeitura-1", "12345678000195", "Prefeitura de Imbituba", "4207304",

@@ -23,7 +23,7 @@ CREATE TABLE tenant (
 CREATE TABLE public_entity (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     identity_namespace text NOT NULL CHECK (identity_namespace = btrim(identity_namespace) AND identity_namespace <> ''),
-    external_key text NOT NULL CHECK (external_key = btrim(external_key) AND external_key <> ''),
+    external_key text NOT NULL CHECK (external_key ~ '[^[:space:]]'),
     cnpj text CHECK (cnpj IS NULL OR cnpj ~ '^[0-9]{14}$'),
     name text NOT NULL CHECK (name = btrim(name) AND name <> ''),
     municipality_ibge text REFERENCES municipality(ibge),
@@ -44,7 +44,7 @@ CREATE UNIQUE INDEX uq_public_entity_alias_normalized
 CREATE TABLE author (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     identity_namespace text NOT NULL CHECK (identity_namespace = btrim(identity_namespace) AND identity_namespace <> ''),
-    external_key text NOT NULL CHECK (external_key = btrim(external_key) AND external_key <> ''),
+    external_key text NOT NULL CHECK (external_key ~ '[^[:space:]]'),
     kind text NOT NULL CHECK (kind = btrim(kind) AND kind <> ''),
     name text NOT NULL CHECK (name = btrim(name) AND name <> ''),
     UNIQUE (identity_namespace, external_key),
