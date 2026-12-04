@@ -1,0 +1,55 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-02",
+  "dataset_id": "execucao_orcamentaria",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-02-execucao_orcamentaria-001",
+      "fields": {
+        "exercise": 2024,
+        "execution_document_id": "SYN-EXEC-001",
+        "amendment_code": "SYN-SC02-2024-001",
+        "execution_stage": "empenho",
+        "event_date": "2024-06-05",
+        "beneficiary_label": "Beneficiário Sintético A",
+        "amount_brl": 80000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-02-execucao_orcamentaria-002",
+      "fields": {
+        "exercise": 2025,
+        "execution_document_id": "SYN-EXEC-002",
+        "amendment_code": "SYN-SC02-2025-002",
+        "execution_stage": "liquidação",
+        "event_date": "2025-08-22",
+        "beneficiary_label": "Beneficiário Sintético B",
+        "amount_brl": 70000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-02-execucao_orcamentaria-003",
+      "fields": {
+        "exercise": 2026,
+        "execution_document_id": "SYN-EXEC-003",
+        "amendment_code": "SYN-SC02-2026-003",
+        "execution_stage": "pagamento",
+        "event_date": "2026-10-14",
+        "beneficiary_label": "Beneficiário Sintético C",
+        "amount_brl": 20000.0
+      }
+    }
+  ]
+}

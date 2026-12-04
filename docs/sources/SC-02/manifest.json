@@ -1,0 +1,224 @@
+{
+  "manifest_version": 1,
+  "source_id": "SC-02",
+  "name": "Transparência estadual / SEF-SIGEF",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "P",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "Portal da Transparência estadual indicado pelo catálogo.",
+      "description": "https://www.transparencia.sc.gov.br/",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Secretaria de Estado da Fazenda indicada pelo catálogo.",
+      "description": "https://www.sef.sc.gov.br/",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "SC-02",
+    "proposed_method": "discovery/manual",
+    "candidate_grain": "emenda/documento de execução estadual",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P10",
+      "P11"
+    ],
+    "urls_tested": [
+      "Portal da Transparência estadual indicado pelo catálogo.",
+      "Secretaria de Estado da Fazenda indicada pelo catálogo."
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos efetivos não observados. Não presumir credencial ou acesso anônimo sem confirmação oficial."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos de uso/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "requested_pilot": "Imbituba, exercícios 2024–2026",
+    "coverage_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "emendas_estaduais",
+      "name": "Emendas impositivas estaduais",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Consulta/export oficial a confirmar; importação manual",
+      "candidate_grain": "Uma emenda estadual por exercício e identificador oficial.",
+      "candidate_keys": [
+        "Exercício + código publicado da emenda; nomes dos campos e unicidade não verificados."
+      ],
+      "candidate_filters": [
+        "Exercício, autor/bancada, favorecido, fonte e município somente nos filtros publicados."
+      ],
+      "candidate_period": "Cobertura por exercício desconhecida.",
+      "candidate_relationships": [
+        "Emenda pode relacionar-se a execução e instrumento estadual; vínculo com SC-01 não deve ser presumido."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Identificação pública candidata; disponibilidade desconhecida."
+        },
+        {
+          "name": "amendment_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_municipality_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "funding_source",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/emendas_estaduais.json"
+    },
+    {
+      "dataset_id": "execucao_orcamentaria",
+      "name": "Eventos de execução orçamentária estadual",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação oficial a confirmar; importação manual",
+      "candidate_grain": "Um documento/evento de empenho, liquidação ou pagamento por chave publicada.",
+      "candidate_keys": [
+        "Número de documento + exercício, se publicado. Relação com emenda depende de chave explícita."
+      ],
+      "candidate_filters": [
+        "Exercício; fase (empenho, liquidação, pagamento); favorecido e fonte se exportados."
+      ],
+      "candidate_period": "Datas, períodos e política de retificação desconhecidos.",
+      "candidate_relationships": [
+        "Pode referenciar emenda/instrumento apenas por relação explícita na fonte; fases são eventos, não fatos somáveis entre si."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "execution_document_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Campo de vínculo candidato, não se presume disponível."
+        },
+        {
+          "name": "execution_stage",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "event_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/execucao_orcamentaria.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Exportação pública/API somente se documentada e autorizada; fallback de consulta/exportação manual oficial.",
+    "instructions": "Usar apenas exportação pública ou autorização institucional. Não inferir API nem integração pública com SIGEF/ALESC; registrar arquivo e filtros da consulta."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

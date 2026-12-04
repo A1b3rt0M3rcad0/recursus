@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-05",
+  "dataset_id": "pagamentos_rastreaveis",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-05-pagamentos_rastreaveis-001",
+      "fields": {
+        "payment_id": "SYN-PAG-001",
+        "exercise": 2024,
+        "origin_source_label": "Origem Sintética A",
+        "amendment_code": "SYN-FAROL-002",
+        "payment_date": "2024-08-11",
+        "municipality_code": "4207304",
+        "supplier_label": "Fornecedor Sintético A",
+        "amount_brl": 12000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-05-pagamentos_rastreaveis-002",
+      "fields": {
+        "payment_id": "SYN-PAG-002",
+        "exercise": 2025,
+        "origin_source_label": "Origem Sintética B",
+        "amendment_code": "SYN-FAROL-003",
+        "payment_date": "2025-09-24",
+        "municipality_code": "4207304",
+        "supplier_label": "Fornecedor Sintético B",
+        "amount_brl": 18000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-05-pagamentos_rastreaveis-003",
+      "fields": {
+        "payment_id": "SYN-PAG-003",
+        "exercise": 2026,
+        "origin_source_label": "Origem Sintética C",
+        "amendment_code": "SYN-FAROL-004",
+        "payment_date": "2026-10-30",
+        "municipality_code": "4207304",
+        "supplier_label": "Fornecedor Sintético C",
+        "amount_brl": 22000.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-01",
+  "dataset_id": "transferencias_instrumentos",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-01-transferencias_instrumentos-001",
+      "fields": {
+        "exercise": 2024,
+        "instrument_code": "SYN-SC01-2024-001",
+        "instrument_type": "convênio",
+        "beneficiary_label": "Entidade Pública Sintética A",
+        "beneficiary_municipality_code": "4207304",
+        "object_description": "Objeto sintético de teste A",
+        "ordinance_number": "SYN-PORT-001",
+        "planned_amount_brl": 120000.0,
+        "transferred_amount_brl": 40000.0,
+        "status": "em_execucao"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-01-transferencias_instrumentos-002",
+      "fields": {
+        "exercise": 2025,
+        "instrument_code": "SYN-SC01-2025-002",
+        "instrument_type": "termo",
+        "beneficiary_label": "Entidade Pública Sintética B",
+        "beneficiary_municipality_code": "4207304",
+        "object_description": "Objeto sintético de teste B",
+        "ordinance_number": "SYN-PORT-002",
+        "planned_amount_brl": 250000.0,
+        "transferred_amount_brl": 125000.0,
+        "status": "em_execucao"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-01-transferencias_instrumentos-003",
+      "fields": {
+        "exercise": 2026,
+        "instrument_code": "SYN-SC01-2026-003",
+        "instrument_type": "convênio",
+        "beneficiary_label": "Entidade Pública Sintética C",
+        "beneficiary_municipality_code": "4207304",
+        "object_description": "Objeto sintético de teste C",
+        "ordinance_number": "SYN-PORT-003",
+        "planned_amount_brl": 90000.0,
+        "transferred_amount_brl": 0.0,
+        "status": "planejado"
+      }
+    }
+  ]
+}

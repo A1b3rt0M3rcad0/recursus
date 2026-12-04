@@ -1,0 +1,52 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-03",
+  "dataset_id": "planos_trabalho",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-03-planos_trabalho-001",
+      "fields": {
+        "plan_code": "SYN-PLAN-001",
+        "amendment_code": "SYN-ALESC-2024-001",
+        "recipient_label": "Destinatário Sintético A",
+        "object_description": "Plano de trabalho sintético A",
+        "plan_status": "em_analise",
+        "approved_amount_brl": 60000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-03-planos_trabalho-002",
+      "fields": {
+        "plan_code": "SYN-PLAN-002",
+        "amendment_code": "SYN-ALESC-2025-002",
+        "recipient_label": "Destinatário Sintético B",
+        "object_description": "Plano de trabalho sintético B",
+        "plan_status": "aprovado",
+        "approved_amount_brl": 150000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-03-planos_trabalho-003",
+      "fields": {
+        "plan_code": "SYN-PLAN-003",
+        "amendment_code": "SYN-ALESC-2026-003",
+        "recipient_label": "Destinatário Sintético C",
+        "object_description": "Plano de trabalho sintético C",
+        "plan_status": "pendente_documentos",
+        "approved_amount_brl": 30000.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,224 @@
+{
+  "manifest_version": 1,
+  "source_id": "SC-03",
+  "name": "ALESC — Portal de Emendas",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "P/I",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "Portal de Emendas citado no catálogo.",
+      "description": "https://emendas.alesc.sc.gov.br/inicio",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Notícia institucional citada no plano.",
+      "description": "https://alesc.sc.gov.br/agencia/noticia/alesc-desenvolve-plataforma-digital-para-ampliar-transparencia-no-repasse-d/",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Referência normativa anual citada no plano; não implica API pública.",
+      "description": "https://leis.alesc.sc.gov.br/ato-normativo/53110",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "SC-03",
+    "proposed_method": "discovery/authorized",
+    "candidate_grain": "emenda/plano de trabalho/destinatário",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P12",
+      "P13",
+      "P14"
+    ],
+    "urls_tested": [
+      "Portal de Emendas citado no catálogo.",
+      "Notícia institucional citada no plano.",
+      "Referência normativa anual citada no plano; não implica API pública."
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos efetivos não observados. O plano informa que a área municipal pode requerer conta; usar somente acesso institucional autorizado."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos de uso/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "access_condition_from_plan": "Área municipal pode requerer conta; requisito efetivo não observado nesta execução.",
+    "coverage_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "emendas_alesc",
+      "name": "Emendas e destinações ALESC",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação pública se disponível; importação manual autorizada",
+      "candidate_grain": "Uma emenda por exercício e identificador oficial.",
+      "candidate_keys": [
+        "Exercício + código oficial da emenda; verificar estabilidade e unicidade."
+      ],
+      "candidate_filters": [
+        "Exercício, parlamentar/bancada, destinatário, município e status se filtros forem publicados."
+      ],
+      "candidate_period": "Exercícios disponíveis e cobertura após 2023 não verificados.",
+      "candidate_relationships": [
+        "Pode relacionar-se ao plano de trabalho; não equivale a empenho, repasse ou pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "author_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "group_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Bancada ou grupo, se publicado."
+        },
+        {
+          "name": "recipient_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "recipient_municipality_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/emendas_alesc.json"
+    },
+    {
+      "dataset_id": "planos_trabalho",
+      "name": "Planos de trabalho ALESC",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Exportação pública se disponível; fallback manual permitido",
+      "candidate_grain": "Um plano por identificador oficial e relação declarada à emenda.",
+      "candidate_keys": [
+        "ID oficial do plano e código da emenda, se ambos publicados."
+      ],
+      "candidate_filters": [
+        "Exercício, destinatário e status quando expostos."
+      ],
+      "candidate_period": "Período de publicação e status correntes não verificados.",
+      "candidate_relationships": [
+        "Relaciona-se à emenda somente por chave explícita; o plano descreve objeto e fase, não prova pagamento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "plan_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amendment_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "recipient_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "plan_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "approved_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/planos_trabalho.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Exportação pública do portal se houver; área condicionada somente com autorização institucional; fallback manual autorizado.",
+    "instructions": "Não reutilizar credenciais de terceiros nem contornar controles de acesso. Se a área exigir conta, solicitar acesso institucional autorizado; até lá, usar apenas documentos e exportações realmente públicas."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

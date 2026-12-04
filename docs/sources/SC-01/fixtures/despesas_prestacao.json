@@ -1,0 +1,49 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-01",
+  "dataset_id": "despesas_prestacao",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-01-despesas_prestacao-001",
+      "fields": {
+        "instrument_code": "SYN-SC01-2024-001",
+        "expense_document_id": "SYN-DESP-001",
+        "expense_date": "2024-06-02",
+        "amount_brl": 5000.0,
+        "accountability_status": "em_analise"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-01-despesas_prestacao-002",
+      "fields": {
+        "instrument_code": "SYN-SC01-2025-002",
+        "expense_document_id": "SYN-DESP-002",
+        "expense_date": "2025-08-19",
+        "amount_brl": 17000.0,
+        "accountability_status": "pendente"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-01-despesas_prestacao-003",
+      "fields": {
+        "instrument_code": "SYN-SC01-2026-003",
+        "expense_document_id": "SYN-DESP-003",
+        "expense_date": "2026-11-01",
+        "amount_brl": 0.0,
+        "accountability_status": "sem_registro_sintetico"
+      }
+    }
+  ]
+}

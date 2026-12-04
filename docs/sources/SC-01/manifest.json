@@ -1,0 +1,292 @@
+{
+  "manifest_version": 1,
+  "source_id": "SC-01",
+  "name": "SC Transferências — CGE",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "D",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "Página institucional do SC Transferências citada no plano.",
+      "description": "https://www.cge.sc.gov.br/sctransferencias/",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Publicação de dados abertos, apontada no plano como anúncio dos CSVs 2012–2023.",
+      "description": "https://www.cge.sc.gov.br/cge-publica-dados-abertos-das-transferencias-voluntarias/",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    },
+    {
+      "url": "Página de dados abertos citada como navegação oficial; acesso direto não verificado.",
+      "description": "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "SC-01",
+    "proposed_method": "csv/manual",
+    "candidate_grain": "proposta/instrumento/repasse/evento/despesa",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P07",
+      "P08",
+      "P09"
+    ],
+    "urls_tested": [
+      "Página institucional do SC Transferências citada no plano.",
+      "Publicação de dados abertos, apontada no plano como anúncio dos CSVs 2012–2023.",
+      "Página de dados abertos citada como navegação oficial; acesso direto não verificado."
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos efetivos não observados. Não presumir credencial ou acesso anônimo sem confirmação oficial."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos de uso/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "reported_period_in_plan": "2012–2023",
+    "reported_period_origin": "spec/catalog summary of publication dated 2023-09-22",
+    "current_coverage_after_2023": "NOT_VERIFIED",
+    "coverage_verified": false
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "transferencias_instrumentos",
+      "name": "Transferências voluntárias — instrumentos",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "CSV oficial se publicado; exportação manual autorizada como fallback",
+      "candidate_grain": "Uma proposta ou instrumento por chave oficial publicada.",
+      "candidate_keys": [
+        "Código do instrumento preservado como texto; proposta e instrumento podem ter IDs distintos."
+      ],
+      "candidate_filters": [
+        "Exercício; município beneficiário 4207304 somente se filtro/export oficial suportar."
+      ],
+      "candidate_period": "A publicação citada no plano descreve arquivos 2012–2023; atualidade após 2023 não verificada.",
+      "candidate_relationships": [
+        "Instrumento pode relacionar-se a proposta, portaria, beneficiário, repasses e despesas; cardinalidades aguardam schema oficial."
+      ],
+      "candidate_schema": [
+        {
+          "name": "exercise",
+          "type": "integer",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Preservar zeros e formato, inclusive padrões como 2023TE..., conforme plano."
+        },
+        {
+          "name": "instrument_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "beneficiary_label",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Rótulo sintético de organização pública; não é dado real."
+        },
+        {
+          "name": "beneficiary_municipality_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "object_description",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "ordinance_number",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "planned_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "transferred_amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/transferencias_instrumentos.json",
+      "documentation_note": "O plano cita CSVs 2012–2023, mas nem os arquivos nem o acesso atual foram vistos neste run."
+    },
+    {
+      "dataset_id": "repasses_eventos",
+      "name": "Repasses e eventos de execução",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "CSV oficial relacionado ao instrumento; importação manual autorizada",
+      "candidate_grain": "Um repasse ou evento por identificador publicado.",
+      "candidate_keys": [
+        "Código do instrumento + ID oficial do evento/parcela, quando ambos existirem."
+      ],
+      "candidate_filters": [
+        "Exercício e período; filtro municipal apenas se declarado pelo export oficial."
+      ],
+      "candidate_period": "Datas e cobertura dos eventos permanecem desconhecidas.",
+      "candidate_relationships": [
+        "Relaciona-se a instrumento pela chave oficial; não somar novamente com o valor total do instrumento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "instrument_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "event_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "event_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Classificação como repasse/devolução depende do dicionário oficial."
+        },
+        {
+          "name": "event_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Data ISO candidata; formato oficial desconhecido."
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "event_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/repasses_eventos.json"
+    },
+    {
+      "dataset_id": "despesas_prestacao",
+      "name": "Despesas e prestação de contas",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "CSV oficial quando disponível; importação manual controlada",
+      "candidate_grain": "Uma linha de despesa ou declaração de prestação por chave oficial.",
+      "candidate_keys": [
+        "Código do instrumento + documento/identificador publicado."
+      ],
+      "candidate_filters": [
+        "Exercício e instrumento; cobertura municipal não verificada."
+      ],
+      "candidate_period": "Período de despesa e retificações desconhecidos.",
+      "candidate_relationships": [
+        "Relaciona-se ao instrumento; documentos de despesa não devem multiplicar valores do repasse ou do instrumento."
+      ],
+      "candidate_schema": [
+        {
+          "name": "instrument_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "expense_document_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "expense_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "amount_brl",
+          "type": "number",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "accountability_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        }
+      ],
+      "synthetic_fixture": "fixtures/despesas_prestacao.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "CSV oficial via download autorizado; fallback de exportação/importação manual com metadados.",
+    "instructions": "Solicitar/exportar somente pelo caminho oficial indicado; guardar arquivo original, URL/origem, data de exportação, hash, licença, dicionário e filtros. Não assumir que a lacuna pós-2023 significa ausência de transferências."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}

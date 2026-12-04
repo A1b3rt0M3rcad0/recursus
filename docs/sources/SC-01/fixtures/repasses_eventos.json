@@ -1,0 +1,52 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-01",
+  "dataset_id": "repasses_eventos",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-01-repasses_eventos-001",
+      "fields": {
+        "instrument_code": "SYN-SC01-2024-001",
+        "event_id": "SYN-EVT-001",
+        "event_type": "repasse",
+        "event_date": "2024-05-10",
+        "amount_brl": 20000.0,
+        "event_status": "registrado"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-01-repasses_eventos-002",
+      "fields": {
+        "instrument_code": "SYN-SC01-2025-002",
+        "event_id": "SYN-EVT-002",
+        "event_type": "repasse",
+        "event_date": "2025-07-18",
+        "amount_brl": 50000.0,
+        "event_status": "registrado"
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-01-repasses_eventos-003",
+      "fields": {
+        "instrument_code": "SYN-SC01-2026-003",
+        "event_id": "SYN-EVT-003",
+        "event_type": "programado",
+        "event_date": "2026-09-01",
+        "amount_brl": 0.0,
+        "event_status": "não confirmado"
+      }
+    }
+  ]
+}

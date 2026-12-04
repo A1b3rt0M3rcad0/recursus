@@ -1,0 +1,58 @@
+{
+  "fixture_version": 1,
+  "source_id": "SC-02",
+  "dataset_id": "emendas_estaduais",
+  "sample_kind": "synthetic",
+  "source_payload_present": false,
+  "source_schema_verified": false,
+  "pilot_scope": {
+    "municipality_ibge_code": "4207304",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "period_available_from_source": false
+  },
+  "records": [
+    {
+      "synthetic_id": "SYN-SC-02-emendas_estaduais-001",
+      "fields": {
+        "exercise": 2024,
+        "amendment_code": "SYN-SC02-2024-001",
+        "author_label": "Autor Sintético A",
+        "amendment_type": "impositiva",
+        "beneficiary_label": "Beneficiário Sintético A",
+        "beneficiary_municipality_code": "4207304",
+        "funding_source": "SYN-FONTE-A",
+        "amount_brl": 80000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-02-emendas_estaduais-002",
+      "fields": {
+        "exercise": 2025,
+        "amendment_code": "SYN-SC02-2025-002",
+        "author_label": "Bancada Sintética B",
+        "amendment_type": "bancada",
+        "beneficiary_label": "Beneficiário Sintético B",
+        "beneficiary_municipality_code": "4207304",
+        "funding_source": "SYN-FONTE-B",
+        "amount_brl": 110000.0
+      }
+    },
+    {
+      "synthetic_id": "SYN-SC-02-emendas_estaduais-003",
+      "fields": {
+        "exercise": 2026,
+        "amendment_code": "SYN-SC02-2026-003",
+        "author_label": "Autor Sintético C",
+        "amendment_type": "impositiva",
+        "beneficiary_label": "Beneficiário Sintético C",
+        "beneficiary_municipality_code": "4207304",
+        "funding_source": "SYN-FONTE-C",
+        "amount_brl": 45000.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+{
+  "manifest_version": 1,
+  "source_id": "SC-04",
+  "name": "Diário Oficial do Estado de Santa Catarina",
+  "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
+  "project_catalog_status": "P",
+  "source_server_status": "NOT_OBSERVED",
+  "evidence_as_of": "2026-12-04",
+  "documentation_accessed_in_this_run": false,
+  "official_documentation": [
+    {
+      "url": "Portal oficial citado para pesquisa de atos e publicações.",
+      "description": "https://portal.doe.sea.sc.gov.br/",
+      "origin": "docs/planning/recursos/specs/03-fontes.md"
+    }
+  ],
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "SC-04",
+    "proposed_method": "document/manual",
+    "candidate_grain": "ato/edição/página/documento",
+    "target_cadence": "conforme catálogo; frequência real desconhecida",
+    "source_research_date": "2026-12-03"
+  },
+  "network_evidence": {
+    "probe_ids": [
+      "P15"
+    ],
+    "urls_tested": [
+      "Portal oficial citado para pesquisa de atos e publicações."
+    ],
+    "curl_exit_code": 56,
+    "http_status": 0,
+    "proxy_error": "CONNECT tunnel failed, response 403",
+    "tls_established": false,
+    "observation_scope": "egress do ambiente Cloud; nenhuma resposta do servidor de origem foi recebida"
+  },
+  "verified_endpoints": [],
+  "authentication": {
+    "status": "UNKNOWN",
+    "note": "Requisitos efetivos não observados. Não presumir credencial ou acesso anônimo sem confirmação oficial."
+  },
+  "pagination": {
+    "status": "UNKNOWN",
+    "type": null,
+    "parameters": null,
+    "maximum_page_size": null
+  },
+  "quota": {
+    "status": "UNKNOWN",
+    "requests_per_window": null,
+    "window": null,
+    "retry_after_behavior": null
+  },
+  "license": {
+    "status": "UNKNOWN",
+    "terms_url": null,
+    "note": "Termos de uso/licença não puderam ser consultados nesta execução."
+  },
+  "coverage": {
+    "pilot_municipality_ibge_code": "4207304",
+    "pilot_name_from_plan": "Imbituba",
+    "requested_exercises": [
+      2024,
+      2025,
+      2026
+    ],
+    "coverage_verified": false,
+    "date_range_observed": null
+  },
+  "refresh_frequency": {
+    "catalog_target": "conforme catálogo; frequência real não verificada",
+    "observed_frequency": null,
+    "verified": false
+  },
+  "datasets": [
+    {
+      "dataset_id": "atos_portarias",
+      "name": "Portarias, extratos, retificações e aditivos",
+      "availability_status": "DOCUMENTED_CANDIDATE_NOT_DOWNLOADED",
+      "proposed_method": "Documento oficial; coleta manual com metadados e hash",
+      "candidate_grain": "Um ato/documento publicado em edição e página identificáveis.",
+      "candidate_keys": [
+        "ID persistente do documento se publicado; caso contrário URL + edição + página + hash do arquivo."
+      ],
+      "candidate_filters": [
+        "Data, termo e número de instrumento somente na pesquisa pública suportada."
+      ],
+      "candidate_period": "Datas cobertas não observadas; frequência prevista no plano varia conforme publicação.",
+      "candidate_relationships": [
+        "Pode evidenciar ato relativo a instrumento/emenda; valor não deve ser atribuído automaticamente sem contexto confirmado."
+      ],
+      "candidate_schema": [
+        {
+          "name": "act_id",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "act_type",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "instrument_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Vínculo candidato, confirmar no texto do ato."
+        },
+        {
+          "name": "publication_date",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "edition",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "page_number",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "document_url",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE"
+        },
+        {
+          "name": "text_hash",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Hash do documento baixado; sem conteúdo real neste fixture."
+        },
+        {
+          "name": "value_attribution_status",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Usar UNATTRIBUTED até haver evidência contextual suficiente."
+        }
+      ],
+      "synthetic_fixture": "fixtures/atos_portarias.json"
+    }
+  ],
+  "fallback": {
+    "mode": "MANUAL_ONLY_PENDING_VERIFICATION",
+    "automatic_ingestion_enabled": false,
+    "method": "Pesquisa pública e arquivamento manual de documento/edição; OCR apenas se o documento não tiver texto, com conferência humana.",
+    "instructions": "Registrar URL oficial, edição, data, página, hash e texto localizado. Não atribuir valores com base em menção ambígua; confirmar retificações/aditivos e guardar trilha documental."
+  },
+  "candidate_schema_semantics": "candidate_schema valida somente o formato das fixtures locais; required_in_fixture não declara obrigatoriedade no schema da fonte."
+}
