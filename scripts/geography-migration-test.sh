@@ -36,5 +36,7 @@ while :; do
 done
 
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000002_geography_tenancy.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000003_auth_audit.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/geography-migration-assertions.sql"
-echo "PASS: v1 database upgraded to v2; IBGE, homonym, namespace, alias, FK and tenant cases passed"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/auth-migration-assertions.sql"
+echo "PASS: v1 database upgraded to v3; geography, tenant RLS, audit grants and audit persistence passed"

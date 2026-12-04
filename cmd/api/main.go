@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/A1b3rt0M3rcad0/recursus/internal/application/tenants"
+	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/oidc"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/transport/httpapi"
 	"github.com/gin-gonic/gin"
@@ -19,7 +21,8 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("api stopped", "error", err)
+		// Startup errors can contain connection strings; do not log their raw values.
+		slog.Error("api stopped", "reason", "startup_or_shutdown_failure")
 		os.Exit(1)
 	}
 }
@@ -37,10 +40,16 @@ func run() error {
 	defer pool.Close()
 
 	gin.SetMode(gin.ReleaseMode)
+	verifier, err := configuredOIDCVerifier()
+	if err != nil {
+		return err
+	}
 	readiness := postgres.NewReadiness(pool)
+	tenantStore := postgres.NewTenantStore(pool)
+	auditStore := postgres.NewAuditStore(pool)
 	server := &http.Server{
 		Addr:              ":8080",
-		Handler:           httpapi.NewRouter(readiness),
+		Handler:           httpapi.NewSecureRouter(readiness, verifier, tenants.NewService(tenantStore), auditStore),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
@@ -64,4 +73,19 @@ func run() error {
 		}
 		return nil
 	}
+}
+
+func configuredOIDCVerifier() (httpapi.TokenVerifier, error) {
+	issuer, audience, jwksURL := os.Getenv("OIDC_ISSUER"), os.Getenv("OIDC_AUDIENCE"), os.Getenv("OIDC_JWKS_URL")
+	if issuer == "" && audience == "" && jwksURL == "" {
+		return nil, nil
+	}
+	if issuer == "" || audience == "" || jwksURL == "" {
+		return nil, errors.New("OIDC_ISSUER, OIDC_AUDIENCE and OIDC_JWKS_URL must be configured together")
+	}
+	verifier, err := oidc.NewVerifier(oidc.Config{Issuer: issuer, Audience: audience, JWKSURL: jwksURL})
+	if err != nil {
+		return nil, fmt.Errorf("configure OIDC verifier: %w", err)
+	}
+	return verifier, nil
 }

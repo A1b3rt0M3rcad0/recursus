@@ -17,7 +17,7 @@ COMPOSE = docker compose --env-file $(ENV_FILE)
 
 export API_PORT WEB_PORT POSTGRES_PORT
 
-.PHONY: dev down smoke geography-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -32,6 +32,9 @@ smoke:
 	API_PORT=$(SMOKE_API_PORT) WEB_PORT=$(SMOKE_WEB_PORT) sh ./scripts/app-smoke.sh
 
 geography-migration-test:
+	sh ./scripts/geography-migration-test.sh
+
+schema-migration-test:
 	sh ./scripts/geography-migration-test.sh
 
 go-deps:
@@ -73,4 +76,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check geography-migration-test
+ci: lint test build web-audit docs-check schema-migration-test

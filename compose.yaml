@@ -7,14 +7,15 @@ services:
       dockerfile: Dockerfile.postgres
     environment:
       POSTGRES_DB: recursos
-      POSTGRES_USER: recursos
+      POSTGRES_USER: recursos_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_only_replace_me}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-local_api_replace_me}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U recursos -d recursos"]
+      test: ["CMD-SHELL", "pg_isready -U recursos_admin -d recursos"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -25,8 +26,11 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://recursos:${POSTGRES_PASSWORD:-local_only_replace_me}@postgres:5432/recursos?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-local_api_replace_me}@postgres:5432/recursos?sslmode=disable}
       RAW_STORAGE_PATH: /data/raw
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
     depends_on:
       postgres:
         condition: service_healthy
