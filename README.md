@@ -36,16 +36,15 @@ O contrato versionado de claims, papéis, scopes, RLS e auditoria está em [secu
 
 O adapter IBGE consome um JSON no formato candidato do catálogo; o schema e os valores da origem não foram reobservados porque a saída do workspace foi bloqueada antes de TLS. A fixture do adapter é sintética e não comprova o código 4207304 na origem.
 
-Volumes novos inicializam as migrações 000001, 000002 e 000003, além do papel de conexão da API. Para atualizar um volume existente da versão 1, aplique as migrações 000002 e 000003 em sequência com PostgreSQL em execução; para a versão 2, aplique somente 000003:
+Volumes novos inicializam as migrações 000001, 000002 e 000003, além do papel de conexão da API. Volumes criados pelo R-005 mantêm o administrador `recursos`, mesmo que o Compose novo defina `POSTGRES_USER=recursos_admin`; essa variável não altera roles de um volume existente. Para atualizar um volume da versão 2 criado pelo R-005, aplique 000003 como o administrador original e execute o script idempotente de role da API:
 
 ```sh
-docker compose --env-file .env.example up -d postgres
-docker compose --env-file .env.example exec -T postgres psql -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < migrations/000002_geography_tenancy.sql
-docker compose --env-file .env.example exec -T postgres psql -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < migrations/000003_auth_audit.sql
-docker compose --env-file .env.example exec -T postgres sh /docker-entrypoint-initdb.d/000004_create-api-role.sh
+docker compose --env-file .env up -d --build postgres
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres psql -v ON_ERROR_STOP=1 -U recursos -d recursos < migrations/000003_auth_audit.sql
+docker compose --env-file .env exec -T -e POSTGRES_USER=recursos postgres sh /docker-entrypoint-initdb.d/000004_create-api-role.sh
 ```
 
-Confirme a versão atual em `schema_migrations` antes de aplicar cada migration, e confirme a versão 3 depois. Migrations novas em volumes existentes ainda exigem aplicação manual até que um runner geral seja implementado.
+Para um volume ainda na versão 1, aplique primeiro `migrations/000002_geography_tenancy.sql` com o mesmo comando `psql`, seguido de `000003_auth_audit.sql`. Confirme a versão em `schema_migrations` antes e depois; não reaplique migrations já registradas. O script de role lê `DATABASE_PASSWORD` do ambiente do serviço Postgres, não imprime seu valor e pode ser repetido. Migrations futuras em volumes existentes continuam exigindo procedimento explícito até que um runner geral seja implementado.
 
 Comandos de qualidade e build:
 

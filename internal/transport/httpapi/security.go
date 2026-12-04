@@ -34,9 +34,7 @@ func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
 		if !authorization.ValidTenantID(tenantID) {
-			if !recordAudit(c, auditSink, audit.Event{
-				Transport: "rest", Action: auditAction, Outcome: audit.OutcomeDenied, ReasonCode: "invalid_tenant_id",
-			}) {
+			if !recordTenantEvent(c, auditSink, audit.OutcomeDenied, "invalid_tenant_id", "") {
 				writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 				return
 			}

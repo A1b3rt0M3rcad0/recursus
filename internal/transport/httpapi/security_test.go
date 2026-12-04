@@ -111,6 +111,33 @@ func TestAuthenticatedTenantReadAndCrossTenantDenialAreAudited(t *testing.T) {
 	}
 }
 
+func TestInvalidTenantIdentifierAuditIncludesAuthenticatedActor(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "user-123", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"tenant_reader"}, "scope": "tenant:read",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	reader := &fakeTenantReader{rows: map[string]domaintenant.Tenant{}}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouter(fakeReadinessChecker{}, verifier, tenants.NewService(reader), auditLog)
+	response := performTenantRequest(router, "not-a-tenant-id", token)
+	if response.Code != http.StatusBadRequest || reader.calls != 0 {
+		t.Fatalf("invalid tenant response = %d, storage calls = %d", response.Code, reader.calls)
+	}
+	if len(auditLog.events) != 1 {
+		t.Fatalf("got %d audit events, want one", len(auditLog.events))
+	}
+	event := auditLog.events[0]
+	if event.ActorSubject != "user-123" || event.ActorType != "user" || event.ReasonCode != "invalid_tenant_id" ||
+		event.TenantID != "" || event.ResourceID != "" {
+		t.Fatalf("invalid-tenant audit event lacks authenticated actor or contains malformed ID: %#v", event)
+	}
+}
+
 func TestExpiredTokenIsRejectedAndAuditFailureFailsClosed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	key, server, verifier := httpTestVerifier(t)
