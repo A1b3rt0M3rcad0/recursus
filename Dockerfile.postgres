@@ -5,4 +5,5 @@ COPY --chmod=0444 migrations/000001_bootstrap.sql /docker-entrypoint-initdb.d/00
 COPY --chmod=0444 migrations/000002_geography_tenancy.sql /docker-entrypoint-initdb.d/000002_geography_tenancy.sql
 COPY --chmod=0444 migrations/000003_auth_audit.sql /docker-entrypoint-initdb.d/000003_auth_audit.sql
 COPY --chmod=0444 migrations/000004_sources_artifacts.sql /docker-entrypoint-initdb.d/000004_sources_artifacts.sql
-COPY --chmod=0555 scripts/create-api-role.sh /docker-entrypoint-initdb.d/000005_create-api-role.sh
+COPY --chmod=0444 migrations/000005_sync_jobs.sql /docker-entrypoint-initdb.d/000005_sync_jobs.sql
+COPY --chmod=0555 scripts/create-api-role.sh /docker-entrypoint-initdb.d/000006_create-api-role.sh

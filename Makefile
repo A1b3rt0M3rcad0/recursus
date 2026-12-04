@@ -25,7 +25,7 @@ SOURCE_SMOKE_COMPOSE = $(COMPOSE) -f compose.source-smoke.yaml
 export API_PORT WEB_PORT POSTGRES_PORT
 export SOURCE_SMOKE_PROJECT_NAME SOURCE_SMOKE_OIDC_PORT SOURCE_SMOKE_MAX_BYTES
 
-.PHONY: dev down smoke health-smoke source-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -45,6 +45,13 @@ source-smoke:
 	API_PORT=$(SOURCE_SMOKE_API_PORT) WEB_PORT=$(SOURCE_SMOKE_WEB_PORT) POSTGRES_PORT=$(SOURCE_SMOKE_POSTGRES_PORT) SOURCE_SMOKE_OIDC_PORT=$(SOURCE_SMOKE_OIDC_PORT) SOURCE_SMOKE_MAX_BYTES=$(SOURCE_SMOKE_MAX_BYTES) $(SOURCE_SMOKE_COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME) up --detach --build --wait --wait-timeout 120; \
 	$(SOURCE_SMOKE_COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/source-smoke-seed.sql; \
 	API_PORT=$(SOURCE_SMOKE_API_PORT) SOURCE_SMOKE_OIDC_PORT=$(SOURCE_SMOKE_OIDC_PORT) SOURCE_SMOKE_MAX_BYTES=$(SOURCE_SMOKE_MAX_BYTES) SOURCE_SMOKE_PROJECT_NAME=$(SOURCE_SMOKE_PROJECT_NAME) sh ./scripts/source-artifact-smoke.sh
+
+scheduler-smoke:
+	@set -eu; \
+	trap '$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler down --volumes --remove-orphans' EXIT; \
+	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler up --detach --build --wait --wait-timeout 120 postgres; \
+	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/sync-smoke-seed.sql; \
+	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler run --build --rm --no-deps scheduler-smoke
 
 smoke: health-smoke source-smoke
 
@@ -66,6 +73,8 @@ go-test: go-deps
 
 go-build: go-deps
 	$(GO_RUN) go build -o /tmp/recursus-api ./cmd/api
+	$(GO_RUN) go build -o /tmp/recursus-worker ./cmd/worker
+	$(GO_RUN) go build -o /tmp/recursus-sync-smoke ./cmd/sync-smoke
 
 web-deps:
 	@mkdir -p .cache/npm
@@ -93,4 +102,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check schema-migration-test
+ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke

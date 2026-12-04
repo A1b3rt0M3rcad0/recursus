@@ -3915,6 +3915,46 @@
         }
       }
     },
+    "/v1/sync/runs/{runID}": {
+      "get": {
+        "operationId": "get_sync_run",
+        "security": [
+          {
+            "oauth2": [
+              "source:sync"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sync run and execution counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncRun"
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid run identifier"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Source sync scope required"},
+          "404": {"description": "Run not found or outside tenant scope"},
+          "503": {"description": "Audit or service unavailable"}
+        }
+      }
+    },
     "/v1/reconciliation-evidence": {
       "post": {
         "operationId": "add_reconciliation_evidence",
@@ -4810,6 +4850,56 @@
             "type": "string",
             "format": "date-time"
           }
+        }
+      },
+      "SyncRun": {
+        "type": "object",
+        "required": ["id", "source_id", "dataset_id", "run_key", "status", "priority", "max_attempts", "partition_count", "partitions", "counts", "coverage", "created_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "source_id": {"type": "string"},
+          "dataset_id": {"type": "string"},
+          "tenant_id": {"type": "string", "format": "uuid"},
+          "run_key": {"type": "string"},
+          "status": {"type": "string", "enum": ["queued", "running", "retry_wait", "succeeded", "failed", "dead_letter"]},
+          "priority": {"type": "integer", "minimum": 0, "maximum": 9},
+          "max_attempts": {"type": "integer", "minimum": 1, "maximum": 10},
+          "partition_count": {"type": "integer", "minimum": 1},
+          "partitions": {"type": "array", "items": {"$ref": "#/components/schemas/SyncPartitionProgress"}},
+          "counts": {"$ref": "#/components/schemas/SyncCounts"},
+          "coverage": {"type": "object"},
+          "last_error_code": {"type": "string"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "started_at": {"type": "string", "format": "date-time"},
+          "finished_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "SyncPartitionProgress": {
+        "type": "object",
+        "required": ["id", "key", "status", "attempts", "max_attempts", "available_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "key": {"type": "string"},
+          "status": {"type": "string", "enum": ["queued", "running", "retry_wait", "succeeded", "failed", "dead_letter"]},
+          "attempts": {"type": "integer", "minimum": 0},
+          "max_attempts": {"type": "integer", "minimum": 1, "maximum": 10},
+          "last_http_status": {"type": "integer", "minimum": 100, "maximum": 599},
+          "last_error_code": {"type": "string"},
+          "available_at": {"type": "string", "format": "date-time"},
+          "started_at": {"type": "string", "format": "date-time"},
+          "finished_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "SyncCounts": {
+        "type": "object",
+        "required": ["input", "accepted", "rejected", "ignored", "duplicate", "published"],
+        "properties": {
+          "input": {"type": "integer", "minimum": 0},
+          "accepted": {"type": "integer", "minimum": 0},
+          "rejected": {"type": "integer", "minimum": 0},
+          "ignored": {"type": "integer", "minimum": 0},
+          "duplicate": {"type": "integer", "minimum": 0},
+          "published": {"type": "integer", "minimum": 0}
         }
       },
       "CommandEnvelope": {

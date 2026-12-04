@@ -25,6 +25,7 @@ flowchart TD
 - Processos `api` (REST + MCP), `worker` (scheduler/ingestão), `web` (React/TS + Vite, componentes acessíveis e ECharts). Mesmo repositório, deploys independentes; sem microserviços por módulo.
 - Object storage S3 compatível para arquivos originais, compactados e documentos; metadata/checksum no PostgreSQL; local MinIO ou filesystem adapter em desenvolvimento. Nunca publicar dados reais internos no Git.
 - Job queue SQL com lease, heartbeat, `FOR UPDATE SKIP LOCKED`, retry e dead letter; trava por fonte/partição. Outbox transacional para eventos; entrega pelo menos uma vez e consumidor idempotente.
+- Sync runs usam `run_key` idempotente por fonte/dataset/tenant, partições duráveis e checkpoints por partição. O lease expira após crash; o worker só avança cursor no commit da partição. Snapshots anteriores permanecem atuais até todas as partições do run concluírem, quando o ponteiro é promovido em transação. Retry 429 respeita `Retry-After`; 401/403 encerra o run sem avanço de cursor. Prioridade respeita limites concorrentes configuráveis por fonte e tenant.
 - Auth OIDC (provedor a selecionar), RBAC + isolamento de tenant, service accounts com escopos. REST/MCP compartilham serviços e checagens, não duplicam lógica. Dashboard sem chamadas diretas a portais.
 
 ## Limites de módulos

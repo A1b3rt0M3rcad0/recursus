@@ -30,6 +30,20 @@ type TenantQuery interface {
 }
 
 func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink, sourceServices ...SourceArtifactService) *gin.Engine {
+	var sourceService SourceArtifactService
+	if len(sourceServices) > 0 {
+		sourceService = sourceServices[0]
+	}
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, nil)
+}
+
+func NewSecureRouterWithSyncRuns(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
+	sourceService SourceArtifactService, syncRunReader SyncRunReader) *gin.Engine {
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader)
+}
+
+func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
+	sourceService SourceArtifactService, syncRunReader SyncRunReader) *gin.Engine {
 	router := newBaseRouter(database)
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
@@ -85,8 +99,11 @@ func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 			MunicipalityIBGE *string `json:"municipality_ibge"`
 		}{ID: record.ID, Name: record.Name, MunicipalityIBGE: record.MunicipalityIBGE})
 	})
-	if len(sourceServices) > 0 && sourceServices[0] != nil {
-		registerSourceRoutes(router, verifier, sourceServices[0], auditSink)
+	if sourceService != nil {
+		registerSourceRoutes(router, verifier, sourceService, auditSink)
+	}
+	if syncRunReader != nil {
+		registerSyncRunRoutes(router, verifier, syncRunReader, auditSink)
 	}
 	return router
 }

@@ -17,6 +17,8 @@ Interface conceitual Go: `Discover(ctx) -> DatasetManifest`, `Extract(ctx, parti
 - IBGE mensal; CGU diária com arquivos conforme publicação; Transferegov APIs diariamente, CSV conforme manifesto; SC Transferências e TCE diariamente se automatizáveis; Diário oficial diário; transparência municipal diária ou semanal conforme exportação; Sheets diariamente e manual; PNCP e Siconfi por publicação.
 - Expor last_attempt, last_success, published_at, freshness, rows e coverage. Jobs falhos preservam snapshot anterior marcado stale. Alertar após 2 ciclos perdidos. Reprocessamento autenticado e auditado.
 
+Runs do scheduler expõem estado, progresso de cada partição e tentativas, erro sanitizado, contagens de entrada/aceitas/rejeitadas/ignoradas/duplicadas/publicadas e cobertura em `GET /v1/sync/runs/{runID}`. O endpoint exige `source:sync`; operador só lê runs do próprio tenant, e run público exige platform admin. Toda leitura é auditada. Schedules automáticos usam apenas datasets públicos com adapter verificado; datasets privados precisam de agendamento com escopo do tenant.
+
 ## Planilha Convênios — mapeamento granular (leitura)
 Cabeçalhos constatados em amostras; discovery deve medir última linha e validar variações, colunas e abas. Mapear pelo nome normalizado + posição, versionado; duplicidade de cabeçalho exige definição explícita. Pular linhas 1 de abas de vereadores (metadado solto), cabeçalho linha 2. Demais abas cabeçalho linha 1. Proibido modificar a origem.
 

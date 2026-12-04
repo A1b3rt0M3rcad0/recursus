@@ -51,6 +51,7 @@ func run() error {
 	tenantStore := postgres.NewTenantStore(pool)
 	auditStore := postgres.NewAuditStore(pool)
 	sourceStore := postgres.NewSourceStore(pool)
+	syncStore := postgres.NewSyncStore(pool)
 	storagePath := os.Getenv("RAW_STORAGE_PATH")
 	if storagePath == "" {
 		storagePath = "/data/raw"
@@ -68,7 +69,7 @@ func run() error {
 		return errors.New("configure raw artifact storage")
 	}
 	sourceService := applicationSources.NewService(sourceStore, artifactStore)
-	server := newAPIServer(httpapi.NewSecureRouter(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService))
+	server := newAPIServer(httpapi.NewSecureRouterWithSyncRuns(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService, syncStore))
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.ListenAndServe() }()

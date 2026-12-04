@@ -1,6 +1,8 @@
 # RECURSOS — Plano de implementação v2.0 — execução agentic por issues
 **Data de referência:** 03/12/2026 | **Repositório:** https://github.com/A1b3rt0M3rcad0/recursos.git
 
+Use `make scheduler-smoke` para validar localmente filas, leases, checkpoints, retry e snapshots com dados sintéticos.
+
 ## Missão
 Criar uma plataforma de dados sobre emendas, convênios, transferências e sua execução, com granularidade territorial, temporal, institucional e financeira. Servir dashboard, API REST e MCP a partir do mesmo núcleo. Um agente externo, equipado com RECURSOS MCP e CONGRES MCP, realiza a interpretação e a reconciliação sem tornar os produtos dependentes entre si.
 

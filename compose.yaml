@@ -46,6 +46,32 @@ services:
       retries: 10
       start_period: 5s
 
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    entrypoint: ["/usr/local/bin/worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+      WORKER_POLL_INTERVAL: ${WORKER_POLL_INTERVAL:-1s}
+      WORKER_LEASE_DURATION: ${WORKER_LEASE_DURATION:-30s}
+      WORKER_MAX_PER_SOURCE: ${WORKER_MAX_PER_SOURCE:-4}
+      WORKER_MAX_PER_TENANT: ${WORKER_MAX_PER_TENANT:-2}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scheduler-smoke:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler-smoke
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     build:
       context: ./web
