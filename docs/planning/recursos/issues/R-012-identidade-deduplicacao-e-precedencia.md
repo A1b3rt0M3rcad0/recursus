@@ -46,7 +46,7 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 - [x] Lint/build/CI aprovados; documentação e contratos atualizados.
 - [x] **Q01 —** Revisão independente Standards/código PASS após correções, no HEAD do PR; seleção e conflitos repetem o resultado original, ator diferente conflita, e replay de merge/split retorna snapshot depois da absorção. `make identity-smoke` reexecutado pelo reviewer e passou.
 - [x] **Q02 —** Revisão independente Spec/aceite PASS no HEAD do PR; escopo/critério alinhados, conflitos recapturados no split e smoke confirmando 0 conflitos atuais no grupo antigo, 1 atual/3 históricos no grupo separado e replay após absorção.
-- [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
+- [x] **Q03 —** PR #45 aberta com base/head SHA, recibo de evidências, e CI remoto `47514799195` passou no HEAD `03f7dfb099ec884a59f38affe43d503587c3fd18`; o check final será repetido para o commit documental deste recibo.
 
 ## Integração e encerramento (exclusivo do orquestrador)
 - [ ] **M01 —** Autorização humana explícita para esta PR e HEAD SHA registrada; base conferida e nenhum check/review obsoleto.
@@ -60,7 +60,7 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 
 **Revisões iniciais Q01/Q02:** identificaram escopo assimétrico de emenda, corte temporal `as_of`, checksum CNPJ, conflitos da mesma fonte, lock de assertion/merge, autorização e proveniência das assertions, congelamento de versão de precedência e retry idempotente. Todas as correções foram rechecadas: Q01 Standards PASS e Q02 Spec PASS no HEAD da PR.
 
-**Validação do HEAD corrigido:** `make ci` PASS, incluindo `go test -race ./cmd/... ./internal/...`, lint, vet, builds Go/Web, auditoria npm sem vulnerabilidades altas, 16 testes de documentação, migração de v1 a v9 com assertions de identidade/precedência e smokes de scheduler, core canônico, financeiro e identidade. `make identity-smoke` PASS em execução dedicada; cobre backfill retroativo, replay estável de seleção/conflitos, ator diferente, split com recaptura de conflitos, e replay de merge/split após absorção. `sha256sum -c MANIFEST.sha256` e `git diff --check` PASS. Q01 e Q02 independentes PASS. Base conferida em `master` `35f76124e0072ab10dc807dedf79f4d7148dcf00`; R-012 sem smoke de origem real (fixture sintética apenas).
+**Validação do HEAD de implementação `03f7dfb099ec884a59f38affe43d503587c3fd18`:** `make ci` PASS, incluindo `go test -race ./cmd/... ./internal/...`, lint, vet, builds Go/Web, auditoria npm sem vulnerabilidades altas, 16 testes de documentação, migração de v1 a v9 com assertions de identidade/precedência e smokes de scheduler, core canônico, financeiro e identidade. `make identity-smoke` PASS em execução dedicada; cobre backfill retroativo, replay estável de seleção/conflitos, ator diferente, split com recaptura de conflitos, e replay de merge/split após absorção. `sha256sum -c MANIFEST.sha256` e `git diff --check` PASS. CI remota do HEAD de implementação: run `47514799195` PASS (secrets e application). Q01 e Q02 independentes PASS. Base conferida em `master` `35f76124e0072ab10dc807dedf79f4d7148dcf00`; R-012 sem smoke de origem real (fixture sintética apenas). O usuário autorizou nesta execução integrar as PRs do lote quando CI passar; autorização registrada para PR #45 e HEAD indicado no recibo da PR.
 
 ## Fora de escopo
 Tickets posteriores, alterações em sistemas externos não autorizadas e qualquer publicação de dados internos.
