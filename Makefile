@@ -13,6 +13,8 @@ SOURCE_SMOKE_WEB_PORT ?= 15185
 SOURCE_SMOKE_POSTGRES_PORT ?= 15435
 SOURCE_SMOKE_OIDC_PORT ?= 19085
 SOURCE_SMOKE_MAX_BYTES ?= 256
+CANONICAL_SMOKE_PROJECT_NAME ?= recursos-canonical-smoke
+CANONICAL_SMOKE_POSTGRES_PORT ?= 15436
 ENV_FILE ?= $(if $(wildcard .env),.env,.env.example)
 GO_MOD_CACHE ?= $(CURDIR)/.cache/go-mod
 GO_BUILD_CACHE ?= $(CURDIR)/.cache/go-build
@@ -25,7 +27,7 @@ SOURCE_SMOKE_COMPOSE = $(COMPOSE) -f compose.source-smoke.yaml
 export API_PORT WEB_PORT POSTGRES_PORT
 export SOURCE_SMOKE_PROJECT_NAME SOURCE_SMOKE_OIDC_PORT SOURCE_SMOKE_MAX_BYTES
 
-.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -53,7 +55,14 @@ scheduler-smoke:
 	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/sync-smoke-seed.sql; \
 	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler run --build --rm --no-deps scheduler-smoke
 
-smoke: health-smoke source-smoke
+canonical-smoke:
+	@set -eu; \
+	trap 'POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans' EXIT; \
+	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
+	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/canonical-smoke-seed.sql; \
+	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test run --build --rm --no-deps canonical-smoke
+
+smoke: health-smoke source-smoke canonical-smoke
 
 geography-migration-test:
 	sh ./scripts/geography-migration-test.sh
@@ -75,6 +84,7 @@ go-build: go-deps
 	$(GO_RUN) go build -o /tmp/recursus-api ./cmd/api
 	$(GO_RUN) go build -o /tmp/recursus-worker ./cmd/worker
 	$(GO_RUN) go build -o /tmp/recursus-sync-smoke ./cmd/sync-smoke
+	$(GO_RUN) go build -o /tmp/recursus-canonical-smoke ./cmd/canonical-smoke
 
 web-deps:
 	@mkdir -p .cache/npm
@@ -102,4 +112,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke
+ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke

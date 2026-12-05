@@ -16,6 +16,9 @@ Core canônico de emendas e instrumentos. Implementar apenas a capacidade deste 
 Migrations e services de emenda, autor, alocação, instrumento, vínculo N:N, documentos e prestação de contas; versões.
 
 ## Implementação
+
+A migration de produção é `migrations/000006_canonical_amendments.sql`. Ela estende `public_entity` e `author` de R-005, e adiciona mandato histórico, emenda, autoria, alocação, instrumento, funding N:N, documento, prestação de contas, vínculos documentais e `canonical_revision`. `internal/application/amendments` oferece o serviço canônico; `internal/infra/postgres` persiste versões com controle otimista e revisões ligadas à observação de origem. O papel da aplicação pode ler e anexar revisões, mas não alterar nem excluir o histórico registrado. As consultas agregadas carregam autores, alocações e funding em consultas separadas para não multiplicar valores. Documentos privados não são aceitos neste core público; a visibilidade privada exige escopo por tenant e fica para uma etapa com autorização/RLS.
+
 - [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
 - [ ] **I02 —** Modelar emenda, autor/bancada, instrumento, documento, alocação e prestação de contas com migrations.
 - [ ] **I03 —** Implementar chaves compostas por esfera/jurisdição/exercício e relações muitos-para-muitos; impedir join multiplicador.
