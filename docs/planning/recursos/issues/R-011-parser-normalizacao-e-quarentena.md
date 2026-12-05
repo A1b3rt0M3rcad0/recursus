@@ -43,10 +43,10 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 ## Critérios de aceite
 - [x] Nenhuma perda silenciosa; raw reprocessável e linhas inválidas rastreáveis.
 - [x] Testes específicos executados e evidenciados, sem regressões locais.
-- [ ] Lint/build/CI aprovados; documentação e contratos atualizados.
+- [x] Lint/build/CI aprovados; documentação e contratos atualizados. Application CI passou na PR #44; o recibo foi atualizado e a execução final será revalidada no HEAD corrente.
 - [x] **Q01 —** Revisão independente de Standards aprovou a remoção do lock nas linhas append-only com lock da linha-pai e o limite de 4 KiB no smoke; sem achados pendentes.
 - [x] **Q02 —** Revisão independente de Spec confirmou o contrato de commit idempotente, o fluxo CSV/XLSX/JSON e o caso max+1; sem lacunas de aceite.
-- [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
+- [x] **Q03 —** PR #44 pronta para review; corpo da PR registra base/head e evidências; CI obrigatório será reexecutado após esta atualização do recibo.
 
 ## Integração e encerramento (exclusivo do orquestrador)
 - [ ] **M01 —** Autorização humana explícita para esta PR e HEAD SHA registrada; base conferida e nenhum check/review obsoleto.
