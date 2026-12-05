@@ -7,14 +7,40 @@ web_url="http://127.0.0.1:${WEB_PORT:-15173}"
 wait_for() {
 	url=$1
 	timeout_seconds=90
-	started_at=$(date +%s)
-	until curl --connect-timeout 2 --max-time 5 --fail --silent "$url" >/dev/null; do
-		elapsed=$(( $(date +%s) - started_at ))
-		if [ "$elapsed" -ge "$timeout_seconds" ]; then
+	timeout_milliseconds=$((timeout_seconds * 1000))
+	started_at=$(date +%s%3N)
+	while :; do
+		now=$(date +%s%3N)
+		elapsed=$((now - started_at))
+		remaining=$((timeout_milliseconds - elapsed))
+		if [ "$remaining" -le 0 ]; then
 			printf '::error title=app-smoke-timeout::Timed out waiting for %s after %s seconds\n' "$url" "$timeout_seconds"
 			return 1
 		fi
-		sleep 1
+
+		request_timeout=$(printf '%d.%03d' "$((remaining / 1000))" "$((remaining % 1000))")
+		if curl --connect-timeout "$request_timeout" --max-time "$request_timeout" --fail --silent "$url" >/dev/null; then
+			now=$(date +%s%3N)
+			elapsed=$((now - started_at))
+			if [ "$elapsed" -le "$timeout_milliseconds" ]; then
+				return 0
+			fi
+		fi
+
+		now=$(date +%s%3N)
+		elapsed=$((now - started_at))
+		remaining=$((timeout_milliseconds - elapsed))
+		if [ "$remaining" -le 0 ]; then
+			printf '::error title=app-smoke-timeout::Timed out waiting for %s after %s seconds\n' "$url" "$timeout_seconds"
+			return 1
+		fi
+
+		sleep_milliseconds=200
+		if [ "$remaining" -lt "$sleep_milliseconds" ]; then
+			sleep_milliseconds=$remaining
+		fi
+		sleep_duration=$(printf '%d.%03d' "$((sleep_milliseconds / 1000))" "$((sleep_milliseconds % 1000))")
+		sleep "$sleep_duration"
 	done
 }
 
