@@ -57,6 +57,8 @@ func serveToken(w http.ResponseWriter, request *http.Request) {
 		subject, tenants, roles, scopes = "r007-smoke-admin", []string{tenA}, []string{"platform_admin"}, []string{"source:sync", "tenant:read"}
 	case "source-operator":
 		subject, tenants, roles, scopes = "r007-smoke-operator", []string{tenA}, []string{"source_operator"}, []string{"source:sync", "tenant:read"}
+	case "source-operator-b":
+		subject, tenants, roles, scopes = "r011-smoke-operator-b", []string{tenB}, []string{"source_operator"}, []string{"source:sync", "tenant:read"}
 	case "reader-a":
 		subject, tenants, roles, scopes = "r007-smoke-reader-a", []string{tenA}, []string{"tenant_reader"}, []string{"tenant:read"}
 	case "reader-b":

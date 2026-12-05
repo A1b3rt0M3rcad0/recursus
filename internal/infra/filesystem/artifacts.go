@@ -217,3 +217,25 @@ func (reader contextReader) Read(buffer []byte) (int, error) {
 	}
 	return reader.reader.Read(buffer)
 }
+
+func (reader contextReader) Seek(offset int64, whence int) (int64, error) {
+	if err := reader.ctx.Err(); err != nil {
+		return 0, err
+	}
+	seeker, ok := reader.reader.(io.Seeker)
+	if !ok {
+		return 0, errors.New("underlying reader does not support seeking")
+	}
+	return seeker.Seek(offset, whence)
+}
+
+func (reader contextReader) ReadAt(buffer []byte, offset int64) (int, error) {
+	if err := reader.ctx.Err(); err != nil {
+		return 0, err
+	}
+	readerAt, ok := reader.reader.(io.ReaderAt)
+	if !ok {
+		return 0, errors.New("underlying reader does not support random access")
+	}
+	return readerAt.ReadAt(buffer, offset)
+}

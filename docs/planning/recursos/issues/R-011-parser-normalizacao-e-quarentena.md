@@ -17,9 +17,9 @@ Implementar CSV/XLSX/JSON, encoding, datas, moedas, strings ID, schema version e
 
 ## Implementação
 - [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
-- [ ] **I02 —** Implementar leitura CSV/XLSX/JSON com limites, encoding, moeda/data, IDs string e versões de layout.
-- [ ] **I03 —** Validar e colocar erros em quarentena com referência à linha/artefato; não corrigir silenciosamente.
-- [ ] **I04 —** Implementar preview/commit de import manual, proteção de arquivos e reprocessamento idempotente.
+- [x] **I02 —** Implementar leitura CSV/XLSX/JSON com limites, encoding, moeda/data, IDs string e versões de layout. `internal/ingest` implementa os três formatos, parsing limitado e layouts explícitos.
+- [x] **I03 —** Validar e colocar erros em quarentena com referência à linha/artefato; não corrigir silenciosamente. `internal/ingest` mantém erros por linha e amostra estrutural sem valores de origem.
+- [x] **I04 —** Implementar preview/commit de import manual, proteção de arquivos e reprocessamento idempotente. `internal/application/sources/manual_import.go` e migration 000008 registram preview, transição única de commit, raw protegido e reprocessamento por versão de mapping.
 
 **Fronteira indicativa de escrita:** parsers, quarantine, manual-import. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 

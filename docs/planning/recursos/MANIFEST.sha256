@@ -40,7 +40,7 @@ c232566141e9379f0c36d68eccd61869684bf3e41c0b18b17ec1a963ad98da98  issues/R-002-d
 6886bdb8e6bd627562922f3fb45afa5944095d258ec31093bb93f65374403335  issues/R-008-scheduler-fila-checkpoints-e-sincronizacao.md
 f528ece079061ea6cb9456e9fe78574884f845866b35bc4bf76081c45f228b8b  issues/R-009-core-canonico-de-emendas-e-instrumentos.md
 0ddf91c9570c0db42f372ab8c325404668486fe566cc771c7c61ac9ba1d6dfc1  issues/R-010-core-de-eventos-financeiros-e-atribuicao.md
-2b23fc95c1cac40e8fa3ce82a82b16bf5ce7d3c92fc9649bba1a38e4c830a23d  issues/R-011-parser-normalizacao-e-quarentena.md
+867544a0a97e548d6ea2b00e1e9f89453048250181f2d860e0f82c6ada0ad9ba  issues/R-011-parser-normalizacao-e-quarentena.md
 816d1a1dd46a1d9f92e41035ed7120ff16e56875b74540bfc4c03724b826880b  issues/R-012-identidade-deduplicacao-e-precedencia.md
 5a4fd4baca62d81742724e2faa264477bc8d69712ebb60cf4c24f9afdb981b82  issues/R-013-adapter-cgu-portal-da-transparencia.md
 3434e48dae660273526b6d2109ce6d3ff15ce6abd82cf5647229b8fc57406913  issues/R-014-adapter-transferegov-especiais.md
@@ -64,7 +64,7 @@ d01a4bdbb02426bda5c81479f3e144f5540ebcbeb1202266e25b202972deff0b  issues/R-028-p
 1b3247ac51e3208a96f59a4d6dabf9e810d2048c118413edff8ba80101b2b0ad  specs/01-produto.md
 7a1b2a19d2e922eab63c999c42b7fd4128e226d294d573991a5b6210ed695ab4  specs/02-arquitetura.md
 619698006c9e8dce4060a86634c0e55a389cb7ab24fa348d7bb081d9dbfe75c2  specs/03-fontes.md
-b47e9b72e88bd8aa79cc29f826701c32ff8dfc1233b7b638c894b404ccfab82b  specs/04-ingestao.md
+39cee0061e1acadbf521936bf193761743e421b3d7cecde9d97bffed129cfe60  specs/04-ingestao.md
 ded3dc059f693d0db04ff2f62290dbbe94bd2c296b9decb5860dc0d3cd9d243e  specs/05-dominio.md
 8d52ec7b1cfa4d22dfc7d6dcc7214420e0e1e1ab014d53534ca78f95e6e3d62f  specs/06-qualidade-e-metricas.md
 c34184993cdab641506194f3d1b252774732a72c7dda661bd3e06798db99ec6e  specs/07-api-mcp.md

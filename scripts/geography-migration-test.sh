@@ -54,6 +54,8 @@ docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/canonical-migration-assertions.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000007_financial_events.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/financial-migration-assertions.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000008_manual_imports.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/manual-import-migration-assertions.sql"
 docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env "DATABASE_PASSWORD=$test_password" "$container_name" /tmp/create-api-role.sh
 docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env "DATABASE_PASSWORD=$test_password" "$container_name" /tmp/create-api-role.sh
 docker exec "$container_name" psql --no-psqlrc --set=ON_ERROR_STOP=1 -U recursos -d recursos \
@@ -64,4 +66,4 @@ if [ "$api_login" != "PASS" ]; then
 	echo "The recursos_api role could not authenticate as a member of recursos_app" >&2
 	exit 1
 fi
-echo "PASS: v1 database upgraded to v7; geography, tenant RLS, audit, source artifacts, sync queue, canonical domain, and financial event assertions passed"
+echo "PASS: v1 database upgraded to v8; geography, tenant RLS, audit, source artifacts, sync queue, canonical domain, financial events, and manual import assertions passed"
