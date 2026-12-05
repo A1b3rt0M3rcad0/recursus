@@ -289,18 +289,20 @@ func runCoverageChecks(ctx context.Context, store postgres.FinancialStore, start
 	if missing.Amount != nil || missing.Completeness != financial.CoverageUnknown {
 		return fmt.Errorf("missing coverage must yield unknown rather than zero, got %+v", missing)
 	}
+	zeroStart := time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)
+	zeroEnd := time.Date(2024, time.December, 31, 0, 0, 0, 0, time.UTC)
 	for i, stage := range []financial.Stage{financial.StageReceived, financial.StagePaid} {
 		coverage := financial.Coverage{
 			ID:        fmt.Sprintf("58000000-0000-4000-8000-0000000000%02d", 72+i),
-			Namespace: "R010-smoke-zero-coverage", ExternalKey: string(stage) + "-zero-2025",
+			Namespace: "R010-smoke-zero-coverage", ExternalKey: string(stage) + "-zero-2024",
 			InstrumentID: instrumentID, AllocationID: zeroAllocation, Phase: financial.PhaseLocal,
-			Stage: stage, PeriodStart: start, PeriodEnd: end, Completeness: financial.CoverageComplete, ObservedAt: end,
+			Stage: stage, PeriodStart: zeroStart, PeriodEnd: zeroEnd, Completeness: financial.CoverageComplete, ObservedAt: zeroEnd,
 		}
 		if err := store.SaveCoverage(ctx, coverage); err != nil {
 			return fmt.Errorf("save zero-balance %s coverage: %w", stage, err)
 		}
 	}
-	zero, err := store.Balance(ctx, instrumentID, zeroAllocation, start, end)
+	zero, err := store.Balance(ctx, instrumentID, zeroAllocation, zeroStart, zeroEnd)
 	if err != nil {
 		return err
 	}
