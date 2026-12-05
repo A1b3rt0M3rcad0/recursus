@@ -25,7 +25,7 @@
         "edition": "SYN-ED-001",
         "page_number": "SYN-PG-001",
         "document_url": "https://example.invalid/synthetic/001",
-        "text_hash": "sha256-synthetic-001",
+        "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000001",
         "value_attribution_status": "UNATTRIBUTED"
       }
     },
@@ -39,7 +39,7 @@
         "edition": "SYN-ED-002",
         "page_number": "SYN-PG-002",
         "document_url": "https://example.invalid/synthetic/002",
-        "text_hash": "sha256-synthetic-002",
+        "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000002",
         "value_attribution_status": "UNATTRIBUTED"
       }
     },
@@ -53,7 +53,7 @@
         "edition": "SYN-ED-003",
         "page_number": "SYN-PG-003",
         "document_url": "https://example.invalid/synthetic/003",
-        "text_hash": "sha256-synthetic-003",
+        "pdf_sha256": "0000000000000000000000000000000000000000000000000000000000000003",
         "value_attribution_status": "UNATTRIBUTED"
       }
     }

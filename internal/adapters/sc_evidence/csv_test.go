@@ -1,0 +1,119 @@
+package sc_evidence_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/A1b3rt0M3rcad0/recursus/internal/adapters/sc_evidence"
+)
+
+func TestCandidateParserRejectsAmbiguousDatesAndInvalidUTF8(t *testing.T) {
+	contract := sc_evidence.Contract{
+		SourceID: "SC-03", DatasetID: "synthetic", CandidateType: "synthetic_candidate",
+		LayoutVersion: sc_evidence.CandidateLayoutV1,
+		Fields:        []sc_evidence.Field{{Name: "record_id", Kind: "string", Required: true}, {Name: "reference_date", Kind: "date", Required: true}},
+		KeyFields:     []string{"record_id"}, DateFields: []string{"reference_date"},
+	}
+	options := candidateOptions()
+	options.DateLayouts = []string{"02/01/2006", "01/02/2006"}
+	ambiguous := "record_id;reference_date\n001;03/04/2025\n"
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader(ambiguous), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidRecord) {
+		t.Fatalf("ambiguous date error = %v", err)
+	}
+	invalidUTF8 := string([]byte("record_id;reference_date\n001;2025-04-03\n\xff"))
+	options.DateLayouts = []string{"2006-01-02"}
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader(invalidUTF8), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+		t.Fatalf("invalid UTF-8 error = %v", err)
+	}
+}
+
+func TestCandidateParserBoundsInputAndRecords(t *testing.T) {
+	contract := sc_evidence.Contract{
+		SourceID: "SC-03", DatasetID: "synthetic", CandidateType: "synthetic_candidate",
+		LayoutVersion: sc_evidence.CandidateLayoutV1,
+		Fields:        []sc_evidence.Field{{Name: "record_id", Kind: "string", Required: true}}, KeyFields: []string{"record_id"},
+	}
+	options := candidateOptions()
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader(strings.Repeat("x", int(sc_evidence.MaxInputBytes)+1)), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrTooLarge) {
+		t.Fatalf("input byte limit error = %v", err)
+	}
+	longValue := strings.Repeat("x", sc_evidence.MaxRecordBytes+1)
+	input := "record_id\n" + longValue + "\n"
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader(input), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+		t.Fatalf("record byte limit error = %v", err)
+	}
+}
+
+func TestCandidateParserPreservesProvenanceAndExactDecimal(t *testing.T) {
+	contract := sc_evidence.Contract{
+		SourceID: "SC-03", DatasetID: "synthetic", CandidateType: "synthetic_candidate",
+		LayoutVersion: sc_evidence.CandidateLayoutV1,
+		Fields:        []sc_evidence.Field{{Name: "record_id", Kind: "string", Required: true}, {Name: "amount_brl", Kind: "decimal", Required: true}},
+		KeyFields:     []string{"record_id"}, MoneyFields: []string{"amount_brl"},
+	}
+	options := candidateOptions()
+	var record sc_evidence.Record
+	summary, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("record_id;amount_brl\n00001;1.234,50\n"), options, func(got sc_evidence.Record) error {
+		record = got
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.Fields["record_id"] != "00001" || record.NormalizedAmounts["amount_brl"] != "1234.50" ||
+		record.Provenance.Filters["exercise"] != "2025" || summary.Provenance.SourceURL != options.Provenance.SourceURL ||
+		record.SchemaFingerprint == "" || summary.SourceSchemaVerified || summary.Complete {
+		t.Fatalf("candidate provenance or exact money changed: record=%#v summary=%#v", record, summary)
+	}
+}
+
+func TestPotentialOverlapNamespacesAndAmbiguityAreDeterministic(t *testing.T) {
+	candidates := []sc_evidence.Record{{
+		SourceID: "SC-05", ExternalKey: "candidate-1",
+		Fields: map[string]string{"exercise": "2025", "amendment_code": "SHARED-001", "instrument_code": "SHARED-001"},
+	}}
+	primary := []sc_evidence.PrimaryReference{
+		{SourceID: "SC-03", Exercise: "2025", AmendmentCode: "SHARED-001"},
+		{SourceID: "SC-02", Exercise: "2025", AmendmentCode: "SHARED-001"},
+		{SourceID: "SC-01", InstrumentCode: "SHARED-001"},
+	}
+	first := sc_evidence.FindPotentialPrimaryOverlaps(candidates, primary)
+	second := sc_evidence.FindPotentialPrimaryOverlaps(candidates, []sc_evidence.PrimaryReference{primary[2], primary[1], primary[0]})
+	if !reflect.DeepEqual(first, second) || len(first) != 3 {
+		t.Fatalf("overlap results must preserve all namespace matches independent of input order: first=%#v second=%#v", first, second)
+	}
+	seen := map[string]struct{}{}
+	for _, overlap := range first {
+		if !overlap.Ambiguous || overlap.PrimaryMatchCount != 3 || overlap.Disposition != "REVIEW_AMBIGUOUS_PRIMARY_MATCH_NO_AUTOMATIC_DEDUP" {
+			t.Fatalf("ambiguous primary matches must be explicit: %#v", overlap)
+		}
+		seen[overlap.MatchType+":"+overlap.PrimarySource] = struct{}{}
+	}
+	for _, key := range []string{"amendment_code:SC-02", "amendment_code:SC-03", "instrument_code:SC-01"} {
+		if _, ok := seen[key]; !ok {
+			t.Fatalf("missing namespaced overlap %q in %#v", key, seen)
+		}
+	}
+	caseMismatch := []sc_evidence.Record{{
+		SourceID: "SC-05", ExternalKey: "candidate-case", Fields: map[string]string{"exercise": "2025", "amendment_code": "shared-001"},
+	}}
+	if overlaps := sc_evidence.FindPotentialPrimaryOverlaps(caseMismatch, primary); len(overlaps) != 0 {
+		t.Fatalf("source identifiers must not be case-folded into a false match: %#v", overlaps)
+	}
+}
+
+func candidateOptions() sc_evidence.Options {
+	return sc_evidence.Options{
+		LayoutVersion: sc_evidence.CandidateLayoutV1, Encoding: "utf-8", Delimiter: ';', HeaderRow: 1,
+		DecimalSeparator: ',', ThousandsSeparator: '.', DateLayouts: []string{"2006-01-02"},
+		ObservedAt: time.Date(2026, 12, 5, 16, 0, 0, 0, time.UTC),
+		Provenance: sc_evidence.Provenance{
+			SourceURL: "https://source.example.invalid/export", ExportedAt: time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC),
+			Filters: map[string]string{"exercise": "2025", "municipality": "4207304"},
+		},
+	}
+}
