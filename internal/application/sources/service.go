@@ -26,6 +26,12 @@ type Repository interface {
 	GetArtifact(context.Context, string, authorization.TenantAccess) (domainsources.IngestResult, error)
 }
 
+type ManualImportRepository interface {
+	StoreManualImport(context.Context, domainsources.RawArtifact, domainsources.ManualImport, []domainsources.ManualImportRow, authorization.TenantAccess, audit.Event) (domainsources.ManualImport, bool, error)
+	GetManualImport(context.Context, string, authorization.TenantAccess) (domainsources.ManualImport, error)
+	CommitManualImport(context.Context, string, authorization.TenantAccess, audit.Event) (domainsources.ManualImport, error)
+}
+
 type BlobStore interface {
 	Put(context.Context, io.Reader) (domainsources.StoredBlob, error)
 	PutValidated(context.Context, io.Reader, func(io.Reader) error) (domainsources.StoredBlob, error)

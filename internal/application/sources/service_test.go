@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"strings"
@@ -20,12 +21,16 @@ const tenantA = "11111111-1111-4111-8111-111111111111"
 const tenantB = "22222222-2222-4222-8222-222222222222"
 
 type fakeRepository struct {
-	sources    map[string]domainsources.DataSource
-	datasets   map[string]domainsources.Dataset
-	artifacts  map[string]domainsources.IngestResult
-	access     authorization.TenantAccess
-	storeCalls int
-	getCalls   int
+	sources           map[string]domainsources.DataSource
+	datasets          map[string]domainsources.Dataset
+	artifacts         map[string]domainsources.IngestResult
+	manualImports     map[string]domainsources.ManualImport
+	manualImportRows  map[string][]domainsources.ManualImportRow
+	manualImportByID  map[string]string
+	manualImportCalls int
+	access            authorization.TenantAccess
+	storeCalls        int
+	getCalls          int
 }
 
 func newFakeRepository() *fakeRepository {
@@ -35,7 +40,10 @@ func newFakeRepository() *fakeRepository {
 			"SYNTHETIC:private": {DatasetManifest: syntheticManifest("SYNTHETIC", "private", domainsources.VisibilityPrivate), Name: "Private data"},
 			"SYNTHETIC:public":  {DatasetManifest: syntheticManifest("SYNTHETIC", "public", domainsources.VisibilityPublic), Name: "Public data"},
 		},
-		artifacts: make(map[string]domainsources.IngestResult),
+		artifacts:        make(map[string]domainsources.IngestResult),
+		manualImports:    make(map[string]domainsources.ManualImport),
+		manualImportRows: make(map[string][]domainsources.ManualImportRow),
+		manualImportByID: make(map[string]string),
 	}
 }
 
@@ -125,6 +133,78 @@ func (repository *fakeRepository) GetArtifact(_ context.Context, id string, acce
 	if !exists || (!access.PlatformAdmin && !contains(access.TenantIDs, result.Artifact.TenantID) && result.Artifact.Visibility != domainsources.VisibilityPublic) {
 		return domainsources.IngestResult{}, domainsources.ErrNotFound
 	}
+	return result, nil
+}
+
+func (repository *fakeRepository) StoreManualImport(
+	_ context.Context,
+	artifact domainsources.RawArtifact,
+	manualImport domainsources.ManualImport,
+	rows []domainsources.ManualImportRow,
+	access authorization.TenantAccess,
+	_ audit.Event,
+) (domainsources.ManualImport, bool, error) {
+	repository.manualImportCalls++
+	repository.access = access
+	key := strings.Join([]string{artifact.SourceID, artifact.DatasetID, artifact.TenantID, artifact.ContentSHA256, manualImport.MappingVersion}, ":")
+	if existing, exists := repository.manualImports[key]; exists {
+		if existing.ConfigSHA256 != manualImport.ConfigSHA256 {
+			return domainsources.ManualImport{}, false, domainsources.ErrConflict
+		}
+		return existing, true, nil
+	}
+	manualImport.Artifact = artifact
+	manualImport.ArtifactID = artifact.ID
+	manualImport.CreatedAt = time.Now().UTC()
+	repository.manualImports[key] = manualImport
+	repository.manualImportRows[manualImport.ID] = rows
+	repository.manualImportByID[manualImport.ID] = key
+	return manualImport, false, nil
+}
+
+func (repository *fakeRepository) GetManualImport(_ context.Context, id string, access authorization.TenantAccess) (domainsources.ManualImport, error) {
+	key, exists := repository.manualImportByID[id]
+	if !exists {
+		return domainsources.ManualImport{}, domainsources.ErrNotFound
+	}
+	result := repository.manualImports[key]
+	repository.access = access
+	if !access.PlatformAdmin && result.Visibility == domainsources.VisibilityPrivate &&
+		!contains(access.TenantIDs, result.TenantID) {
+		return domainsources.ManualImport{}, domainsources.ErrNotFound
+	}
+	return result, nil
+}
+
+func (repository *fakeRepository) CommitManualImport(_ context.Context, id string, access authorization.TenantAccess, _ audit.Event) (domainsources.ManualImport, error) {
+	key, exists := repository.manualImportByID[id]
+	if !exists {
+		return domainsources.ManualImport{}, domainsources.ErrNotFound
+	}
+	result := repository.manualImports[key]
+	repository.access = access
+	if !access.PlatformAdmin && result.Visibility == domainsources.VisibilityPrivate &&
+		!contains(access.TenantIDs, result.TenantID) {
+		return domainsources.ManualImport{}, domainsources.ErrNotFound
+	}
+	if result.Status == "committed" {
+		result.Duplicate = true
+		return result, nil
+	}
+	if result.AcceptedCount == 0 {
+		return domainsources.ManualImport{}, domainsources.ErrManualImportNotReady
+	}
+	result.Status = "committed"
+	result.PublishedCount = result.AcceptedCount
+	committedAt := time.Now().UTC()
+	result.CommittedAt = &committedAt
+	report := map[string]any{}
+	if json.Unmarshal(result.Report, &report) != nil {
+		return domainsources.ManualImport{}, domainsources.ErrInvalid
+	}
+	report["published_count"] = result.PublishedCount
+	result.Report, _ = json.Marshal(report)
+	repository.manualImports[key] = result
 	return result, nil
 }
 

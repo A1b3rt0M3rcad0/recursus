@@ -231,6 +231,9 @@ func registerSourceRoutes(router *gin.Engine, verifier TokenVerifier, sourceServ
 			c.Abort()
 		}
 	})
+	if manualImports, ok := sourceService.(manualImportHTTPService); ok {
+		registerManualImportRoutes(router, verifier, sourceService, manualImports, auditSink)
+	}
 }
 
 func acquireBoundedWorkSlot(ctx context.Context, slots chan struct{}, wait time.Duration) (func(), error) {
@@ -302,6 +305,8 @@ func writeSourceError(c *gin.Context, sink audit.Sink, action, resourceType, ten
 		status, outcome, code, reason = http.StatusNotFound, audit.OutcomeDenied, "not_found", "not_found"
 	case errors.Is(err, domainsources.ErrConflict):
 		status, outcome, code, reason = http.StatusConflict, audit.OutcomeDenied, "conflict", "conflict"
+	case errors.Is(err, domainsources.ErrManualImportNotReady):
+		status, outcome, code, reason = http.StatusConflict, audit.OutcomeDenied, "manual_import_not_ready", "manual_import_not_ready"
 	case errors.Is(err, domainsources.ErrTooLarge):
 		status, outcome, code, reason = http.StatusRequestEntityTooLarge, audit.OutcomeDenied, "payload_too_large", "payload_too_large"
 	case errors.Is(err, domainsources.ErrReprocessUnsupported):
@@ -320,6 +325,8 @@ func writeSourceError(c *gin.Context, sink audit.Sink, action, resourceType, ten
 		message = "Access denied"
 	} else if status == http.StatusNotFound {
 		message = "Source artifact not found"
+	} else if errors.Is(err, domainsources.ErrManualImportNotReady) {
+		message = "Manual import has no accepted rows"
 	} else if status == http.StatusConflict {
 		message = "Source catalog conflict"
 	} else if status == http.StatusRequestEntityTooLarge {

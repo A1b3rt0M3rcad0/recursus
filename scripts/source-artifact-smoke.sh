@@ -6,11 +6,13 @@ oidc_port=${SOURCE_SMOKE_OIDC_PORT:-19085}
 project=${SOURCE_SMOKE_PROJECT_NAME:-recursos-source-smoke}
 api_port="$api_port" oidc_port="$oidc_port" python3 - <<'PY'
 import hashlib
+import io
 import json
 import os
 import time
 import urllib.error
 import urllib.request
+import zipfile
 
 tenant_a = "11111111-1111-4111-8111-111111111111"
 tenant_b = "22222222-2222-4222-8222-222222222222"
@@ -60,19 +62,20 @@ def json_request(method, path, bearer, tenant_id, value=None, expected=200):
     response_headers, payload = request(method, path, bearer, body, headers, expected)
     return response_headers, json.loads(payload) if payload else None
 
-def multipart(metadata, filename, content):
+def multipart(metadata, filename, content, part_type="text/csv"):
     boundary = "r007-smoke-boundary"
     payload = (
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\n"
         "Content-Type: application/json\r\n\r\n"
         + json.dumps(metadata, separators=(",", ":"))
         + f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
-        "Content-Type: text/csv\r\n\r\n"
+        f"Content-Type: {part_type}\r\n\r\n"
     ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
     return payload, f"multipart/form-data; boundary={boundary}"
 
 admin = token("platform-admin")
 operator = token("source-operator")
+operator_b = token("source-operator-b")
 reader_a = token("reader-a")
 reader_b = token("reader-b")
 
@@ -178,7 +181,128 @@ response_headers, denied = request("GET", "/v1/artifacts/" + artifact["id"] + "/
 if csv in denied:
     raise SystemExit("cross-tenant raw content was exposed")
 
-too_large, too_large_type = multipart(metadata, "too-large.csv", b"x" * (int(os.environ.get("SOURCE_SMOKE_MAX_BYTES", "256")) + 1))
+manual_import_input = {
+    "mapping_version": "manual-mapping-v1",
+    "entity_type": "financial_event",
+    "parser": {
+        "encoding": "auto",
+        "delimiter": ",",
+        "header_row": 1,
+        "external_key_column": "id",
+        "observed_at_column": "date",
+        "observed_at_layouts": ["2006-01-02"],
+        "columns": {
+            "id": {"target": "official_id", "type": "identifier", "required": True},
+            "amount": {"target": "amount", "type": "money"},
+        },
+    },
+}
+manual_csv = b"id,date,amount\n00123,2025-01-01,0\n00124,2025-01-02,1\n00125,not-a-date,3\n"
+manual_body, manual_type = multipart(manual_import_input, "manual.csv", manual_csv)
+_, manual_payload = request("POST", "/v1/sources/SMOKE-SOURCE/datasets/municipalities/imports", operator, manual_body,
+                            {"X-Tenant-ID": tenant_a, "Content-Type": manual_type}, 201)
+manual_import = json.loads(manual_payload)
+manual_id = manual_import["id"]
+manual_hash = hashlib.sha256(manual_csv).hexdigest()
+if manual_import["status"] != "previewed" or manual_import["artifact"]["content_sha256"] != manual_hash or \
+        manual_import["report"]["content_sha256"] != manual_hash or \
+        manual_import["report"]["input_count"] != 3 or manual_import["report"]["accepted_count"] != 2 or \
+        manual_import["report"]["rejected_count"] != 1 or len(manual_import["report"]["sample"]) != 3 or \
+        manual_import["report"]["sample"][2]["status"] != "rejected" or \
+        manual_import["report"]["sample"][2]["error_codes"] != ["date_invalid"]:
+    raise SystemExit("manual import preview did not report accepted rows and row-level quarantine")
+if "00123" in json.dumps(manual_import["report"]) or "2025-01-01" in json.dumps(manual_import["report"]):
+    raise SystemExit("manual import report exposed source values instead of structural sample metadata")
+_, manual_repeat_payload = request("POST", "/v1/sources/SMOKE-SOURCE/datasets/municipalities/imports", operator, manual_body,
+                                   {"X-Tenant-ID": tenant_a, "Content-Type": manual_type}, 200)
+manual_repeat = json.loads(manual_repeat_payload)
+if not manual_repeat["duplicate"] or manual_repeat["id"] != manual_id:
+    raise SystemExit("same-file manual preview did not return the existing import idempotently")
+raw_headers, raw_content = request("GET", "/v1/manual-imports/" + manual_id + "/content", operator,
+                                   headers={"X-Tenant-ID": tenant_a})
+if raw_content != manual_csv or raw_headers.get("X-Content-SHA256") != manual_hash:
+    raise SystemExit("manual import raw download did not preserve bytes and checksum")
+_, manual_foreign_metadata = request("GET", "/v1/manual-imports/" + manual_id, operator_b,
+                                      headers={"X-Tenant-ID": tenant_b}, expected=404)
+_, manual_foreign_raw = request("GET", "/v1/manual-imports/" + manual_id + "/content", operator_b,
+                                headers={"X-Tenant-ID": tenant_b}, expected=404)
+if manual_csv in manual_foreign_metadata or manual_csv in manual_foreign_raw:
+    raise SystemExit("cross-tenant manual import lookup exposed source bytes")
+manual_v2_input = dict(manual_import_input)
+manual_v2_input["mapping_version"] = "manual-mapping-v2"
+_, manual_v2 = json_request("POST", "/v1/manual-imports/" + manual_id + "/reprocess", operator, tenant_a,
+                            manual_v2_input, expected=201)
+if manual_v2["id"] == manual_id or manual_v2["mapping_version"] != "manual-mapping-v2" or \
+        manual_v2["artifact"]["content_sha256"] != manual_hash:
+    raise SystemExit("manual import reprocessing did not create a new mapping over the stored raw file")
+_, manual_commit = json_request("POST", "/v1/manual-imports/" + manual_id + "/commit", operator, tenant_a, None)
+if manual_commit["status"] != "committed" or manual_commit["published_count"] != 2:
+    raise SystemExit("manual import commit did not publish the accepted rows")
+_, manual_commit_repeat = json_request("POST", "/v1/manual-imports/" + manual_id + "/commit", operator, tenant_a, None)
+if not manual_commit_repeat["duplicate"]:
+    raise SystemExit("repeated manual import commit was not idempotent")
+
+json_import_input = {
+    "mapping_version": "manual-json-v1", "entity_type": "financial_event",
+    "parser": {
+        "encoding": "auto", "external_key_column": "id", "observed_at_column": "date",
+        "observed_at_layouts": ["2006-01-02"],
+        "columns": {
+            "id": {"target": "official_id", "type": "identifier", "required": True},
+            "amount": {"target": "amount", "type": "money"},
+        },
+    },
+}
+manual_json = b'[{"id":"00031","date":"2025-02-01","amount":"12.34"}]'
+json_body, json_type = multipart(json_import_input, "manual.json", manual_json, "application/json")
+_, json_payload = request("POST", "/v1/sources/SMOKE-SOURCE/datasets/municipalities/imports", operator, json_body,
+                          {"X-Tenant-ID": tenant_a, "Content-Type": json_type}, 201)
+json_import = json.loads(json_payload)
+if json_import["artifact"]["content_type"] != "application/json" or json_import["report"]["accepted_count"] != 1 or \
+        json_import["report"]["sample"][0]["fields"][0]["target"] != "amount":
+    raise SystemExit("manual import JSON path did not return a normalized structural preview")
+
+def make_xlsx():
+    workbook = io.BytesIO()
+    files = {
+        "xl/workbook.xml": '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+        "xl/worksheets/sheet1.xml": '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>id</t></is></c><c r="B1" t="inlineStr"><is><t>date</t></is></c><c r="C1" t="inlineStr"><is><t>amount</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>00041</t></is></c><c r="B2" t="inlineStr"><is><t>2025-02-02</t></is></c><c r="C2" t="inlineStr"><is><t>R$ 1.234,56</t></is></c></row></sheetData></worksheet>',
+    }
+    with zipfile.ZipFile(workbook, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return workbook.getvalue()
+
+xlsx_import_input = dict(json_import_input)
+xlsx_import_input["mapping_version"] = "manual-xlsx-v1"
+xlsx_bytes = make_xlsx()
+xlsx_body, xlsx_type = multipart(
+    xlsx_import_input, "manual.xlsx", xlsx_bytes,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+)
+_, xlsx_payload = request("POST", "/v1/sources/SMOKE-SOURCE/datasets/municipalities/imports", operator, xlsx_body,
+                          {"X-Tenant-ID": tenant_a, "Content-Type": xlsx_type}, 201)
+xlsx_import = json.loads(xlsx_payload)
+if xlsx_import["artifact"]["content_type"] != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or \
+        xlsx_import["report"]["accepted_count"] != 1 or \
+        xlsx_import["artifact"]["content_sha256"] != hashlib.sha256(xlsx_bytes).hexdigest():
+    raise SystemExit("manual import XLSX path did not parse or preserve the original artifact")
+
+_, _ = json_request("POST", "/v1/sources/SMOKE-SOURCE/datasets", admin, tenant_a, {
+    "dataset_id": "public-manual", "name": "Synthetic public import dataset",
+    "adapter_version": "manual-v1", "schema_version": "v1", "auth_ref": "none",
+    "coverage": {"status": "synthetic_fixture"}, "pagination_type": "manual", "cadence": "manual",
+    "keys": ["external_key"], "source_timezone": "UTC", "visibility": "public",
+    "license": "synthetic-only", "metadata": {"fixture": True},
+}, expected=201)
+public_body, public_type = multipart(
+    manual_import_input, "public.csv", b"id,date,amount\n00051,2025-02-03,1.00\n"
+)
+request("POST", "/v1/sources/SMOKE-SOURCE/datasets/public-manual/imports", operator, public_body,
+        {"X-Tenant-ID": tenant_a, "Content-Type": public_type}, 403)
+
+too_large, too_large_type = multipart(metadata, "too-large.csv", b"x" * (int(os.environ.get("SOURCE_SMOKE_MAX_BYTES", "4096")) + 1))
 request("POST", "/v1/sources/SMOKE-SOURCE/datasets/municipalities/artifacts", operator, too_large,
         {"X-Tenant-ID": tenant_a, "Content-Type": too_large_type}, 413)
 
@@ -189,6 +313,8 @@ print("Metadata/reprocess: observation metadata and coverage persisted; mapping 
 print("Municipality isolation: all CSV rows verified; mismatched metadata and mixed-city raw rejected HTTP 400")
 print("Idempotency/limits: duplicate HTTP 200; oversized upload HTTP 413")
 print("Tenant isolation: tenant A HTTP 200; tenant B HTTP 404 with no raw content")
+print("Manual import: CSV quarantine/commit and JSON/XLSX previews passed with structural samples")
+print("Manual import authorization: non-admin public preview denied HTTP 403")
 PY
 
 audit_counts=$(docker exec "${project}-postgres-1" psql --no-psqlrc --tuples-only --no-align --field-separator='|' \
@@ -197,9 +323,15 @@ SELECT
  (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-operator' AND action='artifact.write' AND outcome='allowed' AND reason_code='success') || '|' ||
  (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-operator' AND action='observation.reprocess' AND outcome='allowed' AND reason_code='success') || '|' ||
  (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-reader-a' AND action='artifact.read' AND outcome='allowed' AND reason_code='success') || '|' ||
- (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-reader-b' AND action='artifact.read' AND outcome='denied' AND reason_code='not_found');")
-if [ "$audit_counts" != "3|1|2|2" ]; then
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-reader-b' AND action='artifact.read' AND outcome='denied' AND reason_code='not_found') || '|' ||
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-operator' AND action='manual_import.preview' AND outcome='allowed' AND reason_code='success') || '|' ||
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-operator' AND action='manual_import.reprocess' AND outcome='allowed' AND reason_code='success') || '|' ||
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-operator' AND action='manual_import.commit' AND outcome='allowed' AND reason_code='success') || '|' ||
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r007-smoke-operator' AND action='manual_import.raw.read' AND outcome='allowed' AND reason_code='success') || '|' ||
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r011-smoke-operator-b' AND action='manual_import.read' AND outcome='denied' AND reason_code='not_found') || '|' ||
+ (SELECT count(*) FROM audit_event WHERE actor_sub='r011-smoke-operator-b' AND action='manual_import.raw.read' AND outcome='denied' AND reason_code='not_found');")
+if [ "$audit_counts" != "3|1|2|2|4|1|2|1|1|1" ]; then
 	echo "Unexpected R-007 audit results: $audit_counts" >&2
 	exit 1
 fi
-echo "Audit events: write/reprocess/read/denial attribution verified (3|1|2|2)"
+echo "Audit events: artifact and manual import actions verified (3|1|2|2|4|1|2|1|1|1)"
