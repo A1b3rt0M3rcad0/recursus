@@ -34,12 +34,20 @@ func TestSearchNormalizesAccentsAndReturnsStableFilterBoundCursor(t *testing.T) 
 		},
 	}}
 	service := NewService(repository)
-	request := Request{Filters: Filters{OriginSphere: " STATE ", UF: "sc", Query: "  SÃO   JoSé  "}, Limit: 1}
+	updatedSince := time.Date(2026, time.December, 5, 20, 0, 0, 0, time.FixedZone("BRT", -3*60*60))
+	request := Request{Filters: Filters{
+		OriginSphere: " STATE ", UF: "sc", Query: "  SÃO   JoSé  ", AmendmentType: " TRANSFERÊNCIA ",
+		Status: " AUTHORIZED ", Beneficiary: " Prefeitura São José ", Object: " Obra Pública ",
+		SourceID: " SOURCE-A ", UpdatedSince: &updatedSince,
+	}, Limit: 1}
 	first, err := service.Search(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if repository.filters.Query != "sao jose" || repository.filters.OriginSphere != "state" || repository.filters.UF != "SC" ||
+		repository.filters.AmendmentType != "transferencia" || repository.filters.Status != "authorized" ||
+		repository.filters.Beneficiary != "prefeitura sao jose" || repository.filters.Object != "obra publica" ||
+		repository.filters.SourceID != "SOURCE-A" || repository.filters.UpdatedSince == nil || repository.filters.UpdatedSince.Location() != time.UTC ||
 		repository.limit != 1 || first.NextCursor == "" || first.Metrics.EstimatedBalance.Value == nil || *first.Metrics.EstimatedBalance.Value != "-30.00" {
 		t.Fatalf("unexpected normalized query or result: filters=%#v result=%#v", repository.filters, first)
 	}
@@ -78,6 +86,9 @@ func TestSearchRejectsInvalidFiltersLimitsAndMalformedCursorsBeforeReading(t *te
 		{Filters: Filters{PeriodFrom: datePointer(2025, time.January, 1)}},
 		{Filters: Filters{PeriodFrom: datePointer(2025, time.January, 2), PeriodTo: datePointer(2025, time.January, 1)}},
 		{Filters: Filters{AuthorID: "not-a-uuid"}},
+		{Filters: Filters{AmendmentID: "not-a-uuid"}},
+		{Filters: Filters{Status: "in-progress"}},
+		{Filters: Filters{SourceID: "source-lowercase"}},
 		{Filters: Filters{Query: strings.Repeat("x", MaxQueryRunes+1)}},
 		{Limit: MaxPageSize + 1},
 		{Cursor: "not-base64"},

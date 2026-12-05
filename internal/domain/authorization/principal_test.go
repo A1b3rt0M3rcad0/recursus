@@ -70,3 +70,17 @@ func TestServiceAccountCannotUseHumanOnlyRole(t *testing.T) {
 		t.Fatalf("service account obtained human approval permission: %v", err)
 	}
 }
+
+func TestPublicReaderCanReadFundingWithoutTenantAssignment(t *testing.T) {
+	principal := Principal{
+		Subject: "public-user", ActorType: ActorUser,
+		Roles: []Role{RolePublicReader}, Scopes: []string{ScopeFundingRead},
+	}
+	if err := (Policy{}).Authorize(principal, Permission{Scope: ScopeFundingRead}); err != nil {
+		t.Fatalf("global public funding read returned error: %v", err)
+	}
+	principal.Scopes = []string{ScopeTenantRead}
+	if err := (Policy{}).Authorize(principal, Permission{Scope: ScopeFundingRead}); !errors.Is(err, ErrDenied) {
+		t.Fatalf("tenant-only scope obtained public funding access: %v", err)
+	}
+}

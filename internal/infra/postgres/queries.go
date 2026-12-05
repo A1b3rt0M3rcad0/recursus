@@ -36,7 +36,9 @@ func (store CanonicalQueryStore) Search(ctx context.Context, filters queries.Fil
 	if position != nil {
 		afterYear, afterID = position.BudgetYear, position.ID
 	}
-	pageArgs = append(pageArgs, afterYear, afterID, limit+1)
+	pageArgs = append(pageArgs, afterYear, afterID)
+	pageArgs = append(pageArgs, args[10:]...)
+	pageArgs = append(pageArgs, limit+1)
 	items, hasMore, err := readQueryPage(ctx, tx, pageArgs, limit)
 	if err != nil {
 		return queries.Snapshot{}, err
@@ -63,9 +65,18 @@ func queryFilterArgs(filters queries.Filters) []any {
 	if filters.PeriodTo != nil {
 		periodTo = filters.PeriodTo.Format("2006-01-02")
 	}
+	var amendmentID any
+	if filters.AmendmentID != "" {
+		amendmentID = filters.AmendmentID
+	}
+	var updatedSince any
+	if filters.UpdatedSince != nil {
+		updatedSince = filters.UpdatedSince
+	}
 	return []any{
 		filters.OriginSphere, filters.UF, filters.Municipality, filters.ExerciseFrom,
-		filters.ExerciseTo, filters.Organization, authorID, filters.Query, periodFrom, periodTo,
+		filters.ExerciseTo, filters.Organization, authorID, filters.Query, periodFrom, periodTo, amendmentID,
+		filters.AmendmentType, filters.Status, filters.Beneficiary, filters.Object, filters.SourceID, updatedSince,
 	}
 }
 
@@ -198,7 +209,7 @@ WITH scoped_allocations AS MATERIALIZED (
     SELECT al.id, al.amendment_id, al.municipality_ibge,
            COALESCE(al.municipality_ibge, beneficiary.municipality_ibge) AS scope_municipality,
            municipality.name AS municipality_name, municipality.uf,
-           al.territory_role, al.object_original, al.allocated_amount, al.status
+           al.territory_role, al.object_original, al.allocated_amount, al.status, al.updated_at
     FROM allocation al
     LEFT JOIN public_entity beneficiary ON beneficiary.id=al.beneficiary_entity_id
     LEFT JOIN municipality ON municipality.ibge=COALESCE(al.municipality_ibge,beneficiary.municipality_ibge)
@@ -207,7 +218,8 @@ WITH scoped_allocations AS MATERIALIZED (
 ), matched AS MATERIALIZED (
     SELECT amendment.*
     FROM amendment
-    WHERE ($1='' OR amendment.origin_sphere=$1)
+    WHERE ($11::uuid IS NULL OR amendment.id=$11::uuid)
+      AND ($1='' OR amendment.origin_sphere=$1)
       AND ($4=0 OR amendment.budget_year >= $4)
       AND ($5=0 OR amendment.budget_year <= $5)
       AND ($2='' OR amendment.origin_jurisdiction=$2 OR EXISTS (
@@ -233,6 +245,32 @@ WITH scoped_allocations AS MATERIALIZED (
           LEFT JOIN public_entity beneficiary ON beneficiary.id=organization_source.beneficiary_entity_id
           WHERE organization_allocation.amendment_id=amendment.id
             AND (strpos(translate(lower(COALESCE(grantor.name,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$6)>0 OR strpos(translate(lower(COALESCE(grantee.name,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$6)>0 OR strpos(translate(lower(COALESCE(beneficiary.name,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$6)>0)
+      ))
+      AND ($12='' OR translate(lower(COALESCE(amendment.amendment_type,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')=$12)
+      AND ($13='' OR amendment.status=$13)
+      AND ($14='' OR EXISTS (
+          SELECT 1 FROM scoped_allocations beneficiary_allocation
+          JOIN allocation beneficiary_source ON beneficiary_source.id=beneficiary_allocation.id
+          JOIN public_entity filtered_beneficiary ON filtered_beneficiary.id=beneficiary_source.beneficiary_entity_id
+          WHERE beneficiary_allocation.amendment_id=amendment.id
+            AND strpos(translate(lower(COALESCE(filtered_beneficiary.name,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$14)>0
+      ))
+      AND ($15='' OR strpos(translate(lower(COALESCE(amendment.object_original,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$15)>0 OR EXISTS (
+          SELECT 1 FROM scoped_allocations object_allocation
+          WHERE object_allocation.amendment_id=amendment.id
+            AND strpos(translate(lower(COALESCE(object_allocation.object_original,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$15)>0
+      ))
+      AND ($16='' OR EXISTS (
+          SELECT 1
+          FROM canonical_revision source_revision
+          JOIN observation source_observation ON source_observation.id=source_revision.source_observation_id
+          WHERE source_revision.entity_type='amendment'
+            AND source_revision.entity_id=amendment.id
+            AND source_observation.source_id=$16
+      ))
+      AND ($17::timestamptz IS NULL OR amendment.updated_at >= $17::timestamptz OR EXISTS (
+          SELECT 1 FROM scoped_allocations updated_allocation
+          WHERE updated_allocation.amendment_id=amendment.id AND updated_allocation.updated_at >= $17::timestamptz
       ))
       AND ($8='' OR
           strpos(translate(lower(COALESCE(amendment.official_code,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$8)>0 OR
@@ -282,7 +320,7 @@ eligible_allocations AS MATERIALIZED (
     WHERE $9::integer IS NULL OR matched.budget_year < $9::integer OR
           (matched.budget_year=$9::integer AND matched.id < $10::uuid)
     ORDER BY matched.budget_year DESC, matched.id DESC
-    LIMIT $11
+    LIMIT $18
 )
 SELECT page.id::text, page.origin_sphere, page.origin_jurisdiction, page.budget_year,
        COALESCE(page.official_code,''), COALESCE(page.provisional_key,''), COALESCE(page.amendment_type,''),
