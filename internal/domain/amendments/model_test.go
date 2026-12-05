@@ -98,10 +98,17 @@ func TestAllocationClassificationMustBeJSONObject(t *testing.T) {
 
 func TestDocumentRequiresOneStableOriginIdentifier(t *testing.T) {
 	officialID := "D-77"
-	document := Document{ID: testUUID, OriginNamespace: "diario-oficial", OfficialID: &officialID, Title: "Portaria", Type: "official-act", Visibility: "public"}
+	publicURL := "https://diario.example.gov/portaria/D-77"
+	document := Document{ID: testUUID, OriginNamespace: "diario-oficial", OfficialID: &officialID, Title: "Portaria", Type: "official-act", URL: &publicURL, Visibility: "public"}
 	if err := document.Validate(); err != nil {
 		t.Fatalf("document with official identity should validate: %v", err)
 	}
+	credentialURL := "https://service-account:secret@diario.example.gov/portaria/D-77"
+	document.URL = &credentialURL
+	if !errors.Is(document.Validate(), ErrInvalid) {
+		t.Fatal("public documents must not expose credential-bearing URLs")
+	}
+	document.URL = &publicURL
 	digest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	document.OfficialID, document.ContentSHA256 = nil, &digest
 	if err := document.Validate(); err != nil {

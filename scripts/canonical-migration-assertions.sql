@@ -12,11 +12,14 @@ BEGIN
             RAISE EXCEPTION 'missing canonical table %', table_name;
         END IF;
         IF NOT has_table_privilege('recursos_app', table_name, 'SELECT') OR
-           NOT has_table_privilege('recursos_app', table_name, 'INSERT') OR
-           NOT has_table_privilege('recursos_app', table_name, 'UPDATE') THEN
+           NOT has_table_privilege('recursos_app', table_name, 'INSERT') THEN
             RAISE EXCEPTION 'application role lacks canonical privileges on %', table_name;
         END IF;
     END LOOP;
+    IF has_table_privilege('recursos_app', 'canonical_revision', 'UPDATE') OR
+       has_table_privilege('recursos_app', 'canonical_revision', 'DELETE') THEN
+        RAISE EXCEPTION 'application role must not alter canonical history';
+    END IF;
 END
 $assert$;
 
@@ -64,6 +67,16 @@ VALUES
  ('44000000-0000-4000-8000-000000000041','transferegov','instrument-no-amendment','transfer','unknown');
 INSERT INTO document (id,origin_namespace,official_id,title,document_type)
 VALUES ('44000000-0000-4000-8000-000000000050','diario-sc','doc-1','R-009 synthetic act','official-act');
+DO $assert$
+BEGIN
+    BEGIN
+        INSERT INTO document (origin_namespace,official_id,title,document_type,url)
+        VALUES ('diario-sc','doc-private-credentials','R-009 rejected URL','official-act','https://service:secret@diario.example.gov/doc');
+        RAISE EXCEPTION 'credential-bearing public document URL was accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+END
+$assert$;
 INSERT INTO instrument_funding (id,instrument_id,allocation_id,attributed_amount,evidence_document_id,status)
 VALUES
  ('44000000-0000-4000-8000-000000000060','44000000-0000-4000-8000-000000000040','44000000-0000-4000-8000-000000000030',250000,'44000000-0000-4000-8000-000000000050','confirmed'),

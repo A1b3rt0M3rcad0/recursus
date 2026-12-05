@@ -390,5 +390,5 @@ func validOptionalURL(value *string) bool {
 		return true
 	}
 	parsed, err := url.ParseRequestURI(*value)
-	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != ""
+	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" && parsed.User == nil
 }

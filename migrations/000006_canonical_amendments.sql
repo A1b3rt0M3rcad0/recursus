@@ -125,7 +125,7 @@ CREATE TABLE document (
     content_sha256 text CHECK (content_sha256 IS NULL OR content_sha256 ~ '^[a-f0-9]{64}$'),
     title text NOT NULL CHECK (title = btrim(title) AND title <> '' AND length(title) <= 512),
     document_type text NOT NULL CHECK (document_type = btrim(document_type) AND document_type <> '' AND length(document_type) <= 128),
-    url text,
+    url text CHECK (url IS NULL OR url !~* '^https?://[^/?#]*@'),
     edition text CHECK (edition IS NULL OR length(edition) <= 128),
     page text CHECK (page IS NULL OR length(page) <= 128),
     visibility text NOT NULL DEFAULT 'public' CHECK (visibility = 'public'),
@@ -188,7 +188,8 @@ CREATE TABLE canonical_revision (
 CREATE INDEX idx_canonical_revision_entity ON canonical_revision(entity_type, entity_id, version DESC);
 
 GRANT SELECT, INSERT, UPDATE ON public_entity, author, author_mandate, amendment, amendment_author,
-    allocation, instrument, instrument_funding, accountability, document, document_link, canonical_revision TO recursos_app;
+    allocation, instrument, instrument_funding, accountability, document, document_link TO recursos_app;
+GRANT SELECT, INSERT ON canonical_revision TO recursos_app;
 
 INSERT INTO schema_migrations (version) VALUES (6);
 COMMIT;
