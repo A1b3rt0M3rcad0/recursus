@@ -20,8 +20,24 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24.22.3
-      - name: Lint, test and build
-        run: make ci
+      - name: Lint
+        run: make lint
+      - name: Test
+        run: make test
+      - name: Build
+        run: make build
+      - name: Web dependency audit
+        run: make web-audit
+      - name: Documentation tests
+        run: make docs-check
+      - name: Database migration assertions
+        run: make schema-migration-test
+      - name: Scheduler smoke
+        run: make scheduler-smoke
+      - name: Canonical data smoke
+        run: make canonical-smoke
+      - name: Financial events smoke
+        run: make financial-smoke
       - name: Scan Go dependencies
         uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f
         with:
