@@ -1,6 +1,7 @@
 1619e3311052e605ad3d376e2b7c91b03b20ca38d50b5703808f1d35d70072a2  ./README.md
 7ce7c0b0c96a1cc16abcbca0b50218854fc7430215415cf1763ee3e99c28e53e  ./ROADMAP.md
 c8baa4f4d217fefc783abe5689a0a2b0f7ccb66d6bb74f039606ed6ef1e91c2e  ./VALIDACAO.md
+fb0e88ae2c9f0302f7d6af6eb00e543f2547c64801e75d1ee361c06e95d568e6  ./contracts/canonical-queries.md
 50b8dee3f7609cbadef3c8e0b6e137a6021623537c626da1549bc5c351b91872  ./contracts/dataset-manifest.schema.json
 581708ef3507ebaf0b17598a91305e295ccf7b93d588d39d229572b0a52c9304  ./contracts/financial-events.md
 4271b4448a32004f8e125570aa6fecfe0d88324e7f3ae648e3fbdccc66262a5c  ./contracts/fontes.json
@@ -50,7 +51,7 @@ e8a8f4cdfa319faf8d28e48e2bc304bfd351475a36218562162c4478589d8e14  ./issues/R-015
 9bca68e3453fd1728281d737fa1e335e1ec9c56b25f8ec588fbe168a43b953dd  ./issues/R-017-adapter-tce-sc-e-emendas-alesc-doe.md
 0c2d0a8c1b80710d65d543d0adea109175113b52848763d92f294e5ce0d8bff8  ./issues/R-018-adapter-transparencia-municipal-e-loa.md
 e14e99077408ec0c03d872f41a5324e0cc5a204cf6bb9a8e5911fb1bb9134868  ./issues/R-019-adapter-sheets-convenios-somente-leitura.md
-15734ca210fe04d9f7410a82ff90bef94d43183f94af7cb147b596a501d3549d  ./issues/R-020-busca-filtros-e-metricas-consolidadas.md
+fcdd1feb476e21c5391573a531e61bc9d80571f8467aa9a9986d621bf33d265d  ./issues/R-020-busca-filtros-e-metricas-consolidadas.md
 163953a5a2f26f440e371bbf608b8253b2cfe1e005ef40434033dae8527da30f  ./issues/R-021-rest-api-de-consulta-e-fontes.md
 c3058b146bb7bebd02bcb89668a023a27732c2c32754265f173607385d851dd8  ./issues/R-022-dominio-de-conciliacao-e-vinculos-externos.md
 bd702c0e123832355dde9c58f210de783bc4319a3ebc613279941cc2c855e335  ./issues/R-023-mcp-streamable-http-de-leitura.md
