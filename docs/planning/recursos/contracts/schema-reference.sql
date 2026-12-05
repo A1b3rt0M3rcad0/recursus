@@ -1,5 +1,6 @@
 -- DDL de referência para o domínio ampliado; não execute como script ou migration de produção.
 -- R-009 implementa o core canônico em migrations/000006_canonical_amendments.sql, estendendo author e public_entity de R-005.
+-- R-010 implementa transferências, eventos e atribuições financeiras em migrations/000007_financial_events.sql.
 -- R-007 implementa fontes, datasets, raw_artifact e observation em 000004_sources_artifacts.sql.
 -- Cada dataset persiste o manifesto tipado definido em dataset-manifest.schema.json.
 -- Observation preserva schema_version, mapping_version, metadata, coverage e origem do raw.
@@ -29,8 +30,43 @@ CREATE TABLE accountability (id uuid PRIMARY KEY, instrument_id uuid NOT NULL RE
 CREATE TABLE document_link (id uuid PRIMARY KEY, entity_type text NOT NULL, entity_id uuid NOT NULL, document_id uuid NOT NULL REFERENCES document, role text NOT NULL, version bigint NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE canonical_revision (id uuid PRIMARY KEY, entity_type text NOT NULL, entity_id uuid NOT NULL, version bigint NOT NULL, change_kind text NOT NULL, source_observation_id uuid REFERENCES observation, snapshot jsonb NOT NULL, recorded_at timestamptz NOT NULL, UNIQUE(entity_type,entity_id,version));
 -- recursos_app may SELECT and INSERT canonical_revision only; no UPDATE/DELETE keeps history append-only.
-CREATE TABLE financial_event (id uuid PRIMARY KEY, namespace text NOT NULL, external_key text NOT NULL, stage text NOT NULL, phase text NOT NULL CHECK(phase IN ('origin','local')), entity_id uuid REFERENCES public_entity, instrument_id uuid REFERENCES instrument, event_date date, amount numeric(20,2) NOT NULL CHECK(amount>=0), reverses_id uuid REFERENCES financial_event, version bigint NOT NULL DEFAULT 1, UNIQUE(namespace,external_key,stage,phase));
-CREATE TABLE financial_attribution (event_id uuid REFERENCES financial_event, allocation_id uuid REFERENCES allocation, amount numeric(20,2) NOT NULL CHECK(amount>=0), evidence_ref uuid, PRIMARY KEY(event_id,allocation_id));
+CREATE TABLE financial_transfer (
+ id uuid PRIMARY KEY, namespace text NOT NULL, external_key text NOT NULL, instrument_id uuid REFERENCES instrument,
+ sender_entity_id uuid REFERENCES public_entity, receiver_entity_id uuid REFERENCES public_entity, transfer_date date,
+ source_observation_id uuid REFERENCES observation,
+ amount numeric(20,2) NOT NULL CHECK(amount>0), currency text NOT NULL DEFAULT 'BRL' CHECK(currency='BRL'),
+ reverses_id uuid, version bigint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(namespace,id), UNIQUE(namespace,external_key),
+ FOREIGN KEY(namespace,reverses_id) REFERENCES financial_transfer(namespace,id) ON DELETE RESTRICT,
+ CHECK(reverses_id IS NULL OR reverses_id<>id)
+);
+CREATE TABLE financial_event (
+ id uuid PRIMARY KEY, namespace text NOT NULL, external_key text NOT NULL,
+ stage text NOT NULL CHECK(stage IN ('planned','committed','liquidated','paid','received','reversed','unknown')),
+ phase text NOT NULL CHECK(phase IN ('origin','local')), transfer_id uuid REFERENCES financial_transfer,
+ entity_id uuid REFERENCES public_entity, instrument_id uuid REFERENCES instrument, event_date date,
+ source_observation_id uuid REFERENCES observation,
+ amount numeric(20,2) NOT NULL CHECK(amount>=0), currency text NOT NULL DEFAULT 'BRL' CHECK(currency='BRL'),
+ reverses_id uuid, version bigint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(namespace,id), UNIQUE(namespace,external_key,stage,phase),
+ FOREIGN KEY(namespace,reverses_id) REFERENCES financial_event(namespace,id) ON DELETE RESTRICT,
+ CHECK((stage='reversed')=(reverses_id IS NOT NULL)), CHECK(stage<>'reversed' OR amount>0)
+);
+CREATE TABLE financial_attribution (
+ event_id uuid NOT NULL REFERENCES financial_event ON DELETE RESTRICT,
+ allocation_id uuid NOT NULL REFERENCES allocation ON DELETE RESTRICT,
+ amount numeric(20,2) NOT NULL CHECK(amount>0), evidence_observation_id uuid REFERENCES observation,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(event_id,allocation_id)
+);
+CREATE TABLE financial_coverage (
+ id uuid PRIMARY KEY, namespace text NOT NULL, external_key text NOT NULL, instrument_id uuid NOT NULL REFERENCES instrument,
+ allocation_id uuid NOT NULL REFERENCES allocation, phase text NOT NULL CHECK(phase IN ('origin','local')),
+ stage text NOT NULL CHECK(stage IN ('planned','committed','liquidated','paid','received','unknown')),
+ period_start date NOT NULL, period_end date NOT NULL,
+ completeness text NOT NULL CHECK(completeness IN ('complete','partial','unknown')), observed_at timestamptz NOT NULL,
+ source_observation_id uuid REFERENCES observation,
+ UNIQUE(namespace,external_key), CHECK(period_end>=period_start)
+);
 CREATE TABLE assertion (id uuid PRIMARY KEY, entity_type text NOT NULL, entity_id uuid NOT NULL, field text NOT NULL, observation_id uuid NOT NULL REFERENCES observation, value jsonb, selected boolean NOT NULL DEFAULT false, reason text, observed_at timestamptz NOT NULL);
 CREATE TABLE reconciliation (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, state text NOT NULL, proposal jsonb NOT NULL, version bigint NOT NULL DEFAULT 1, created_by text NOT NULL, approved_by text, approved_version bigint, created_at timestamptz NOT NULL);
 CREATE TABLE evidence (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, reconciliation_id uuid REFERENCES reconciliation, observation_id uuid REFERENCES observation, external_locator jsonb, rationale text NOT NULL, created_at timestamptz NOT NULL);
@@ -42,6 +78,9 @@ CREATE INDEX ix_amend_year ON amendment(origin_jurisdiction,budget_year,origin_s
 CREATE INDEX ix_event_date ON financial_event(phase,stage,event_date);
 CREATE INDEX ix_assertion_entity ON assertion(entity_type,entity_id,field);
 -- R-009 implementa author_mandate, documentos, prestação de contas, funding N:N e histórico append-only em 000006.
--- Produção ainda precisa de transferências/eventos financeiros, divergências, memberships, jobs/outbox, idempotência,
--- scopes/RLS e constraints tenant/reconciliation/evidence; validar somas em transação
--- com locks por alocação/evento. Este DDL continua sendo referência, não migration de produção.
+-- R-010 implementa rows financeiras append-only, reversões positivas referenciadas e atribuições verificadas em 000007.
+-- Triggers usam advisory locks transacionais para validar tetos por evento e por alocação/fase/estágio.
+-- Saldo reporta recebido local menos pago local na mesma alocação/período; transfers, origem e outros estágios não entram.
+-- Saldo é null se uma das coberturas recebida/paga estiver ausente ou não completa, ou houver evento local não atribuído.
+-- Completo sem linhas é 0.00; saldo negativo permanece sinalizado. Valores de transporte são strings decimais BRL.
+-- Este DDL continua sendo referência; schema de produção é definido pelas migrations numeradas.
