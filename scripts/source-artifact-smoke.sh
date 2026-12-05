@@ -302,7 +302,7 @@ public_body, public_type = multipart(
 request("POST", "/v1/sources/SMOKE-SOURCE/datasets/public-manual/imports", operator, public_body,
         {"X-Tenant-ID": tenant_a, "Content-Type": public_type}, 403)
 
-too_large, too_large_type = multipart(metadata, "too-large.csv", b"x" * (int(os.environ.get("SOURCE_SMOKE_MAX_BYTES", "256")) + 1))
+too_large, too_large_type = multipart(metadata, "too-large.csv", b"x" * (int(os.environ.get("SOURCE_SMOKE_MAX_BYTES", "4096")) + 1))
 request("POST", "/v1/sources/SMOKE-SOURCE/datasets/municipalities/artifacts", operator, too_large,
         {"X-Tenant-ID": tenant_a, "Content-Type": too_large_type}, 413)
 

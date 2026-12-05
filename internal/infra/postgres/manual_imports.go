@@ -264,9 +264,10 @@ func (store SourceStore) CommitManualImport(
 	if manualImport.AcceptedCount == 0 {
 		return domainsources.ManualImport{}, domainsources.ErrManualImportNotReady
 	}
+	// The locked parent serializes commits and row inserts; child rows stay append-only.
 	rows, err := tx.Query(ctx,
 		`SELECT row_number, external_key, observed_at, municipality_ibge, fields
-		 FROM manual_import_row WHERE import_id = $1::uuid AND status = 'accepted' ORDER BY row_number FOR SHARE`,
+		 FROM manual_import_row WHERE import_id = $1::uuid AND status = 'accepted' ORDER BY row_number`,
 		manualImport.ID,
 	)
 	if err != nil {

@@ -12,6 +12,6 @@ services:
       OIDC_ISSUER: https://synthetic.identity.example/tenant
       OIDC_AUDIENCE: recursus-api
       OIDC_JWKS_URL: http://127.0.0.1:19081/jwks
-      RAW_ARTIFACT_MAX_BYTES: ${SOURCE_SMOKE_MAX_BYTES:-256}
+      RAW_ARTIFACT_MAX_BYTES: ${SOURCE_SMOKE_MAX_BYTES:-4096}
       NO_PROXY: localhost,127.0.0.1
       no_proxy: localhost,127.0.0.1
