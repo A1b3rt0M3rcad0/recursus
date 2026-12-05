@@ -6,11 +6,12 @@ web_url="http://127.0.0.1:${WEB_PORT:-15173}"
 
 wait_for() {
 	url=$1
-	attempt=0
-	until curl --fail --silent "$url" >/dev/null; do
-		attempt=$((attempt + 1))
-		if [ "$attempt" -ge 90 ]; then
-			printf '::error title=app-smoke-timeout::Timed out waiting for %s after %s seconds\n' "$url" "$attempt" >&2
+	timeout_seconds=90
+	started_at=$(date +%s)
+	until curl --connect-timeout 2 --max-time 5 --fail --silent "$url" >/dev/null; do
+		elapsed=$(( $(date +%s) - started_at ))
+		if [ "$elapsed" -ge "$timeout_seconds" ]; then
+			printf '::error title=app-smoke-timeout::Timed out waiting for %s after %s seconds\n' "$url" "$timeout_seconds"
 			return 1
 		fi
 		sleep 1
