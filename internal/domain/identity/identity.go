@@ -10,7 +10,7 @@ import (
 
 var (
 	ErrInvalidIdentity     = errors.New("identity namespace and external key are required")
-	ErrInvalidCNPJ         = errors.New("CNPJ must contain fourteen digits")
+	ErrInvalidCNPJ         = errors.New("CNPJ must contain fourteen digits and valid check digits")
 	ErrInvalidName         = errors.New("name is required")
 	ErrInvalidKind         = errors.New("author kind is required")
 	ErrInvalidMunicipality = errors.New("municipality IBGE code must contain seven digits")
@@ -49,7 +49,7 @@ func NewPublicEntity(namespace, externalKey, cnpj, name, municipalityIBGE string
 	}
 
 	cnpj = strings.TrimSpace(cnpj)
-	if cnpj != "" && !isDigits(cnpj, 14) {
+	if cnpj != "" && !validCNPJ(cnpj) {
 		return PublicEntity{}, ErrInvalidCNPJ
 	}
 	name = strings.TrimSpace(name)

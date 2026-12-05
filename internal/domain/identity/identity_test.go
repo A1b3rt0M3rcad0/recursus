@@ -86,7 +86,8 @@ func TestNewPublicEntityRejectsInvalidCNPJAndDuplicateAliases(t *testing.T) {
 		cnpj    string
 		aliases []string
 	}{
-		{name: "invalid CNPJ", cnpj: "123", aliases: []string{"Prefeitura"}},
+		{name: "invalid CNPJ format", cnpj: "123", aliases: []string{"Prefeitura"}},
+		{name: "invalid CNPJ check digits", cnpj: "12345678901234", aliases: []string{"Prefeitura"}},
 		{name: "normalized alias duplicate", cnpj: "", aliases: []string{"Prefeitura", " PREFEITURA "}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

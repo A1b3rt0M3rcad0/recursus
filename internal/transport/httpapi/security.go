@@ -34,7 +34,7 @@ func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 	if len(sourceServices) > 0 {
 		sourceService = sourceServices[0]
 	}
-	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, nil, nil)
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, nil, nil, nil)
 }
 
 func NewSecureRouterWithSyncRuns(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
@@ -43,11 +43,18 @@ func NewSecureRouterWithSyncRuns(database ReadinessChecker, verifier TokenVerifi
 	if len(syncRunEnqueuers) > 0 {
 		syncRunEnqueuer = syncRunEnqueuers[0]
 	}
-	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer)
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer, nil)
+}
+
+func NewSecureRouterWithIdentityAndSyncRuns(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
+	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer,
+	identityService IdentityResolutionService) *gin.Engine {
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer, identityService)
 }
 
 func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
-	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer) *gin.Engine {
+	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer,
+	identityService IdentityResolutionService) *gin.Engine {
 	router := newBaseRouter(database)
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
@@ -108,6 +115,9 @@ func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 	}
 	if syncRunReader != nil {
 		registerSyncRunRoutes(router, verifier, syncRunReader, syncRunEnqueuer, auditSink)
+	}
+	if identityService != nil {
+		registerIdentityRoutes(router, verifier, identityService, auditSink)
 	}
 	return router
 }
