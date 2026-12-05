@@ -57,6 +57,8 @@ jobs:
         run: make canonical-smoke
       - name: Financial events integrated smoke
         run: make financial-smoke
+      - name: Canonical query smoke
+        run: make query-smoke
 
   secrets:
     runs-on: ubuntu-latest

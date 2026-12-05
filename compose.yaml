@@ -141,6 +141,19 @@ services:
       postgres:
         condition: service_healthy
 
+  query-smoke:
+    profiles: ["test"]
+    image: alpine:3.23.2
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - ./.cache/recursus-query-smoke:/usr/local/bin/query-smoke:ro
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["/usr/local/bin/query-smoke"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   web:
     build:
       context: ./web
