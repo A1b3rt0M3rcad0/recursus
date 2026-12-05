@@ -231,7 +231,7 @@ func (store SyncStore) claim(ctx context.Context, workerID string, leaseDuration
 		return domainsync.Claim{}, false, err
 	}
 	defer tx.Rollback(ctx)
-	if err := deadLetterExhaustedLeases(ctx, tx); err != nil {
+	if err := settleExpiredLeases(ctx, tx); err != nil {
 		return domainsync.Claim{}, false, err
 	}
 	if restrictToRegistered && len(registered) == 0 {
@@ -475,13 +475,14 @@ func (store SyncStore) CompleteWithApply(ctx context.Context, claim domainsync.C
 	return run, nil
 }
 
-func deadLetterExhaustedLeases(ctx context.Context, tx pgx.Tx) error {
+func settleExpiredLeases(ctx context.Context, tx pgx.Tx) error {
 	rows, err := tx.Query(ctx,
-		`UPDATE sync_partition p SET status = 'dead_letter',
-		        last_error_code = 'lease_expired_exhausted', finished_at = clock_timestamp()
+		`UPDATE sync_partition p SET status = CASE WHEN r.stop_requested THEN 'failed' ELSE 'dead_letter' END,
+		        last_error_code = CASE WHEN r.stop_requested THEN 'run_stopped_authentication' ELSE 'lease_expired_exhausted' END,
+		        finished_at = clock_timestamp()
 		 FROM sync_run r
 		 WHERE p.run_id = r.id AND r.status IN ('queued','running','retry_wait')
-		   AND p.status = 'running' AND p.attempts >= r.max_attempts
+		   AND p.status = 'running' AND (p.attempts >= r.max_attempts OR r.stop_requested)
 		   AND NOT EXISTS (
 		       SELECT 1 FROM sync_partition_lease l WHERE l.partition_id = p.id
 		         AND l.lease_expires_at > clock_timestamp()

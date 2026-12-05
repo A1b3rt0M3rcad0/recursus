@@ -76,7 +76,7 @@ func run() error {
 	if err := exerciseConcurrentQuotas(ctx, store); err != nil {
 		return err
 	}
-	if err := exerciseAuthenticationFailureStopsRun(ctx, store); err != nil {
+	if err := exerciseAuthenticationFailureStopsRun(ctx, store, pool); err != nil {
 		return err
 	}
 	if err := exerciseLeaseRestartAndDeadLetter(ctx, store, pool); err != nil {
@@ -463,7 +463,7 @@ func exercisePermanentFailurePreservesSnapshot(ctx context.Context, store postgr
 	return nil
 }
 
-func exerciseAuthenticationFailureStopsRun(ctx context.Context, store postgres.SyncStore) error {
+func exerciseAuthenticationFailureStopsRun(ctx context.Context, store postgres.SyncStore, pool *pgxpool.Pool) error {
 	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:auth-failure-stops-run", []string{"auth:1", "auth:2"}))
 	if err != nil {
 		return err
@@ -472,17 +472,33 @@ func exerciseAuthenticationFailureStopsRun(ctx context.Context, store postgres.S
 	if err != nil || !found || claim.RunID != run.ID {
 		return errors.New("could not claim synthetic authentication failure partition")
 	}
+	sibling, found, err := store.Claim(ctx, "auth-failure-sibling-worker", 9*time.Second, domainsync.ClaimLimits{})
+	if err != nil || !found || sibling.RunID != run.ID || sibling.PartitionID == claim.PartitionID {
+		return errors.New("could not claim a second active authentication failure sibling")
+	}
 	failure, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "authentication_rejected", HTTPStatus: 403}, time.Now().UTC())
-	if err != nil || failure.Status != domainsync.PartitionFailed || failure.RunStatus != domainsync.RunFailed {
-		return errors.New("authentication rejection did not stop the complete run")
+	if err != nil || failure.Status != domainsync.PartitionFailed || failure.RunStatus != domainsync.RunRunning {
+		return errors.New("authentication rejection did not stop new work while active sibling settles")
+	}
+	if _, found, err := store.Claim(ctx, "auth-failure-no-retry-worker", 9*time.Second, domainsync.ClaimLimits{}); err != nil || found {
+		return errors.New("authentication rejection allowed another partition claim")
+	}
+	if err := expireLease(ctx, pool, sibling.PartitionID); err != nil {
+		return err
+	}
+	if _, found, err := store.Claim(ctx, "auth-failure-recovery-worker", 9*time.Second, domainsync.ClaimLimits{}); err != nil || found {
+		return errors.New("expired authentication sibling was re-claimed")
 	}
 	observed, err := store.GetRun(ctx, run.ID, "")
 	if err != nil || observed.Status != domainsync.RunFailed || len(observed.Partitions) != 2 {
-		return errors.New("authentication rejection did not leave a terminal run record")
+		return errors.New("expired authentication sibling left the run non-terminal")
 	}
 	for _, partition := range observed.Partitions {
 		if partition.Status != domainsync.PartitionFailed {
-			return errors.New("authentication rejection left a sibling eligible for another attempt")
+			return errors.New("authentication rejection left an eligible or active sibling")
+		}
+		if partition.Key == sibling.PartitionKey && partition.LastErrorCode != "run_stopped_authentication" {
+			return errors.New("expired authentication sibling did not record its stop reason")
 		}
 	}
 	return nil
