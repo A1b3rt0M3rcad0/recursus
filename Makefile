@@ -15,6 +15,8 @@ SOURCE_SMOKE_OIDC_PORT ?= 19085
 SOURCE_SMOKE_MAX_BYTES ?= 256
 CANONICAL_SMOKE_PROJECT_NAME ?= recursos-canonical-smoke
 CANONICAL_SMOKE_POSTGRES_PORT ?= 15436
+FINANCIAL_SMOKE_PROJECT_NAME ?= recursos-financial-smoke
+FINANCIAL_SMOKE_POSTGRES_PORT ?= 15437
 ENV_FILE ?= $(if $(wildcard .env),.env,.env.example)
 GO_MOD_CACHE ?= $(CURDIR)/.cache/go-mod
 GO_BUILD_CACHE ?= $(CURDIR)/.cache/go-build
@@ -27,7 +29,7 @@ SOURCE_SMOKE_COMPOSE = $(COMPOSE) -f compose.source-smoke.yaml
 export API_PORT WEB_PORT POSTGRES_PORT
 export SOURCE_SMOKE_PROJECT_NAME SOURCE_SMOKE_OIDC_PORT SOURCE_SMOKE_MAX_BYTES
 
-.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke financial-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -62,7 +64,14 @@ canonical-smoke:
 	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/canonical-smoke-seed.sql; \
 	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test run --build --rm --no-deps canonical-smoke
 
-smoke: health-smoke source-smoke canonical-smoke
+financial-smoke:
+	@set -eu; \
+	trap 'POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans' EXIT; \
+	POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
+	POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/financial-smoke-seed.sql; \
+	POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test run --build --rm --no-deps financial-smoke
+
+smoke: health-smoke source-smoke canonical-smoke financial-smoke
 
 geography-migration-test:
 	sh ./scripts/geography-migration-test.sh
@@ -85,6 +94,7 @@ go-build: go-deps
 	$(GO_RUN) go build -o /tmp/recursus-worker ./cmd/worker
 	$(GO_RUN) go build -o /tmp/recursus-sync-smoke ./cmd/sync-smoke
 	$(GO_RUN) go build -o /tmp/recursus-canonical-smoke ./cmd/canonical-smoke
+	$(GO_RUN) go build -o /tmp/recursus-financial-smoke ./cmd/financial-smoke
 
 web-deps:
 	@mkdir -p .cache/npm
@@ -112,4 +122,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke
+ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke financial-smoke
