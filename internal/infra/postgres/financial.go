@@ -108,14 +108,14 @@ func (store FinancialStore) Balance(ctx context.Context, instrumentID, allocatio
 		periodStart.IsZero() || periodEnd.IsZero() || periodStart.After(periodEnd) {
 		return domain.Balance{}, domain.ErrInvalid
 	}
-	var covered, hasUnattributed bool
+	var covered, hasUncertainEvent bool
 	var receivedText, paidText string
 	err := store.pool.QueryRow(ctx, financialBalanceQuery, instrumentID, allocationID, periodStart, periodEnd).
-		Scan(&covered, &hasUnattributed, &receivedText, &paidText)
+		Scan(&covered, &hasUncertainEvent, &receivedText, &paidText)
 	if err != nil {
 		return domain.Balance{}, err
 	}
-	if !covered || hasUnattributed {
+	if !covered || hasUncertainEvent {
 		return domain.Balance{Completeness: domain.CoverageUnknown}, nil
 	}
 	received, err := domain.ParseAmount(receivedText)
@@ -188,18 +188,28 @@ WITH coverage_rows AS (
 ), coverage AS (
     SELECT count(DISTINCT stage)=2 AND bool_and(completeness='complete') AS complete
     FROM coverage_rows
-), unassigned AS (
+), uncertain AS (
     SELECT EXISTS (
         SELECT 1
         FROM financial_event e
         LEFT JOIN financial_event original_event ON original_event.id=e.reverses_id
-        WHERE COALESCE(original_event.instrument_id,e.instrument_id)=$1
+        WHERE (
+            COALESCE(original_event.instrument_id,e.instrument_id)=$1
+            OR (
+                COALESCE(original_event.instrument_id,e.instrument_id) IS NULL
+                AND EXISTS (
+                    SELECT 1 FROM financial_attribution scoped_a
+                    WHERE scoped_a.event_id=e.id AND scoped_a.allocation_id=$2
+                )
+            )
+        )
           AND COALESCE(original_event.phase,e.phase)='local'
           AND COALESCE(original_event.stage,e.stage) IN ('received','paid','unknown')
           AND (e.event_date IS NULL OR e.event_date BETWEEN $3::date AND $4::date)
           AND (COALESCE(original_event.stage,e.stage)='unknown'
+               OR COALESCE(original_event.instrument_id,e.instrument_id) IS NULL
                OR e.amount <> COALESCE((SELECT sum(a.amount) FROM financial_attribution a WHERE a.event_id=e.id),0))
-    ) AS has_unattributed
+    ) AS has_uncertain_event
 ), received AS (
     SELECT COALESCE(sum(CASE WHEN e.reverses_id IS NULL THEN a.amount ELSE -a.amount END),0)::text AS amount
     FROM financial_attribution a
@@ -221,8 +231,8 @@ WITH coverage_rows AS (
       AND COALESCE(original_event.stage,e.stage)='paid'
       AND e.event_date BETWEEN $3::date AND $4::date
 )
-SELECT coverage.complete, unassigned.has_unattributed, received.amount, paid.amount
-FROM coverage CROSS JOIN unassigned CROSS JOIN received CROSS JOIN paid`
+SELECT coverage.complete, uncertain.has_uncertain_event, received.amount, paid.amount
+FROM coverage CROSS JOIN uncertain CROSS JOIN received CROSS JOIN paid`
 
 const financialEventInsert = `INSERT INTO financial_event
 	(id,namespace,external_key,stage,phase,transfer_id,entity_id,instrument_id,event_date,source_observation_id,amount,reverses_id)

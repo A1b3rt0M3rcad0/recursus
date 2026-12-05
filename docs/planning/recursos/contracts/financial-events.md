@@ -34,7 +34,7 @@ net local received attribution - net local paid attribution
 
 - The query includes only `phase=local` and the `received` or `paid` stage. It does not add origin payments, transfer rows, commitments, liquidations or other stages.
 - Coverage must include the full requested period and be complete for both local stages. Missing, partial or unknown coverage returns `balance: null` with `completeness: unknown`.
-- An in-scope event with an unknown stage, missing date or any unattributed value also returns an unknown balance.
+- An in-scope event with an unknown stage, missing date or any unattributed value also returns an unknown balance. If a local received/paid event has no instrument identifier but is attributed to the requested allocation, its instrument association is indeterminate, so the query returns an unknown balance instead of omitting it.
 - Complete coverage with no matching event rows returns `0.00`. Negative balances remain negative and signal a discrepancy.
 
 The synthetic database smoke has local received of `150000.00` and local paid net of `10000.00`; with both stages complete, the result is `140000.00`.

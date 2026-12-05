@@ -162,6 +162,9 @@ func run(ctx context.Context) error {
 	if err := runCoverageChecks(ctx, store, start, end); err != nil {
 		return err
 	}
+	if err := runUnidentifiedInstrumentBalanceCheck(ctx, store, amount); err != nil {
+		return err
+	}
 
 	unattributed := financial.Event{
 		ID: "58000000-0000-4000-8000-000000000080", Namespace: "R010-smoke", ExternalKey: "unattributed-local-expense",
@@ -179,7 +182,43 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("unattributed event must make allocation balance unknown, got %+v", unknown)
 	}
 
-	fmt.Println("PASS: exact money, transfer reversal, origin/local separation, event reversal, duplicate rejection, concurrent ceiling, stage isolation, coverage-gated balance 140000.00, zero versus unknown, and unattributed event")
+	fmt.Println("PASS: exact money, transfer reversal, origin/local separation, event reversal, duplicate rejection, concurrent ceiling, stage isolation, coverage-gated balance 140000.00, zero versus unknown, unattributed event, and missing instrument attribution")
+	return nil
+}
+
+func runUnidentifiedInstrumentBalanceCheck(ctx context.Context, store postgres.FinancialStore, amount func(string) financial.Amount) error {
+	start := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2026, time.January, 31, 0, 0, 0, 0, time.UTC)
+	eventDate := time.Date(2026, time.January, 15, 0, 0, 0, 0, time.UTC)
+	event := financial.Event{
+		ID: "58000000-0000-4000-8000-000000000084", Namespace: "R010-smoke", ExternalKey: "unidentified-instrument-local-payment",
+		Stage: financial.StagePaid, Phase: financial.PhaseLocal, EventDate: &eventDate, Amount: amount("25.00"),
+	}
+	if err := store.SaveEvent(ctx, event); err != nil {
+		return fmt.Errorf("save event without instrument: %w", err)
+	}
+	if err := store.SaveAttribution(ctx, financial.Attribution{EventID: event.ID, AllocationID: capAllocation, Amount: event.Amount}); err != nil {
+		return fmt.Errorf("attribute event without instrument: %w", err)
+	}
+	for i, stage := range []financial.Stage{financial.StageReceived, financial.StagePaid} {
+		coverage := financial.Coverage{
+			ID:        fmt.Sprintf("58000000-0000-4000-8000-0000000000%02d", 90+i),
+			Namespace: "R010-smoke-coverage-2026", ExternalKey: string(stage) + "-cap-allocation-2026",
+			InstrumentID: instrumentID, AllocationID: capAllocation, Phase: financial.PhaseLocal,
+			Stage: stage, PeriodStart: start, PeriodEnd: end, Completeness: financial.CoverageComplete, ObservedAt: end,
+		}
+		if err := store.SaveCoverage(ctx, coverage); err != nil {
+			return fmt.Errorf("save 2026 %s coverage for unidentified instrument check: %w", stage, err)
+		}
+	}
+
+	balance, err := store.Balance(ctx, instrumentID, capAllocation, start, end)
+	if err != nil {
+		return fmt.Errorf("query balance with event missing instrument attribution: %w", err)
+	}
+	if balance.Amount != nil || balance.Completeness != financial.CoverageUnknown {
+		return fmt.Errorf("event missing instrument attribution must make the scoped balance unknown, got %+v", balance)
+	}
 	return nil
 }
 
