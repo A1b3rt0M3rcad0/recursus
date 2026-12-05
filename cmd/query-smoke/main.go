@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 	"time"
 
@@ -165,11 +167,14 @@ func run() error {
 	if err := smokeReadAPI(ctx, pool, read, filters); err != nil {
 		return err
 	}
+	if err := smokeUpdatedSinceIncludesAllocations(ctx, pool, read, filters); err != nil {
+		return err
+	}
 
-	fmt.Println("Canonical query filters: sphere, UF, municipality, exercise, organization, type, status, beneficiary, object, update time and source PASS")
+	fmt.Println("Canonical query filters: sphere, UF, municipality, exercise, organization, type, status, beneficiary, object, amendment/allocation update time and source PASS")
 	fmt.Println("Canonical query drill-down: author filtering, multiple authors, page cursor and KPI reconciliation PASS")
 	fmt.Println("Canonical query metrics: reversal netting, partial/zero/null handling, separate origin/local phases, coverage and cutoff PASS")
-	fmt.Println("REST API smoke: list/detail/summary/source/CSV, principal territory, KPI parity and metadata redaction PASS")
+	fmt.Println("REST API smoke: list/detail/summary/source/CSV, principal territory, KPI parity, CSV metadata and source metadata redaction PASS")
 	return nil
 }
 
@@ -256,6 +261,29 @@ func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service,
 	if csvResponse.Code != http.StatusOK || !strings.HasPrefix(csvResponse.Body.String(), "\uFEFF# recursus_metadata,") || csvResponse.Header().Get("X-Next-Cursor") == "" {
 		return fmt.Errorf("REST CSV export status or pagination mismatch: status=%d", csvResponse.Code)
 	}
+	csvReader := csv.NewReader(strings.NewReader(strings.TrimPrefix(csvResponse.Body.String(), "\uFEFF")))
+	csvReader.FieldsPerRecord = -1
+	csvRows, err := csvReader.ReadAll()
+	if err != nil || len(csvRows) != 3 || len(csvRows[0]) != 2 || len(csvRows[1]) == 0 || len(csvRows[2]) == 0 ||
+		csvRows[0][0] != "# recursus_metadata" || csvRows[1][0] != "id" || csvRows[2][0] != page.Items[0].ID {
+		return fmt.Errorf("REST CSV rows did not match the requested canonical page: rows=%#v err=%v", csvRows, err)
+	}
+	var csvMetadata struct {
+		SchemaVersion string           `json:"schema_version"`
+		AsOf          time.Time        `json:"as_of"`
+		Currency      string           `json:"currency"`
+		Filters       queries.Filters  `json:"filters"`
+		Coverage      queries.Coverage `json:"coverage"`
+	}
+	if err := json.Unmarshal([]byte(csvRows[0][1]), &csvMetadata); err != nil || csvMetadata.SchemaVersion != "1" || csvMetadata.AsOf.IsZero() ||
+		csvMetadata.Currency != "BRL" || csvMetadata.Filters.Municipality != filters.Municipality ||
+		csvMetadata.Filters.UF != filters.UF || csvMetadata.Filters.Organization != "secretaria de educacao" ||
+		csvMetadata.Filters.Query != "sao jose" || csvMetadata.Filters.AmendmentType != "transfer" ||
+		csvMetadata.Filters.Status != "authorized" || csvMetadata.Filters.Beneficiary != "sao jose" ||
+		csvMetadata.Filters.Object != "escola" || csvMetadata.Filters.UpdatedSince == nil ||
+		!csvMetadata.Filters.UpdatedSince.Equal(*filters.UpdatedSince) || !reflect.DeepEqual(csvMetadata.Coverage, page.Coverage) {
+		return fmt.Errorf("REST CSV metadata omitted cutoff, BRL, effective filters, or canonical coverage: metadata=%#v err=%v", csvMetadata, err)
+	}
 
 	sourcesResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/sources?limit=10", token)
 	var sources applicationSources.SourcePage
@@ -263,6 +291,45 @@ func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service,
 		sources.Items[0].ID != "R021-SYNTHETIC" || len(sources.Items[0].Metadata) != 0 ||
 		sources.Coverage.SourceCount != 1 || strings.Contains(sourcesResponse.Body.String(), "query-smoke-private-marker") {
 		return fmt.Errorf("REST source catalog included private metadata or missed the synthetic source: status=%d items=%d", sourcesResponse.Code, len(sources.Items))
+	}
+	return nil
+}
+
+func smokeUpdatedSinceIncludesAllocations(ctx context.Context, pool *pgxpool.Pool, read queries.Service, filters queries.Filters) error {
+	page, err := read.Search(ctx, queries.Request{Filters: filters, Limit: queries.MaxPageSize})
+	if err != nil || len(page.Items) == 0 || len(page.Items[0].Allocations) == 0 {
+		return fmt.Errorf("select amendment/allocation for update watermark regression: items=%d err=%v", len(page.Items), err)
+	}
+	cutoff := time.Now().UTC().Add(-time.Second)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin update watermark regression: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SET LOCAL ROLE recursos_app"); err != nil {
+		return fmt.Errorf("set update watermark regression role: %w", err)
+	}
+	for _, item := range page.Items {
+		if _, err := tx.Exec(ctx, "UPDATE amendment SET updated_at=$2 WHERE id=$1::uuid", item.ID, cutoff.Add(-time.Minute)); err != nil {
+			return fmt.Errorf("age synthetic amendment watermark: %w", err)
+		}
+		for _, allocation := range item.Allocations {
+			if _, err := tx.Exec(ctx, "UPDATE allocation SET updated_at=$2 WHERE id=$1::uuid", allocation.ID, cutoff.Add(-time.Minute)); err != nil {
+				return fmt.Errorf("age synthetic allocation watermark: %w", err)
+			}
+		}
+	}
+	if _, err := tx.Exec(ctx, "UPDATE allocation SET updated_at=$2 WHERE id=$1::uuid", page.Items[0].Allocations[0].ID, cutoff.Add(time.Second)); err != nil {
+		return fmt.Errorf("advance synthetic allocation watermark: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit update watermark regression: %w", err)
+	}
+	updated := filters
+	updated.UpdatedSince = &cutoff
+	result, err := read.Search(ctx, queries.Request{Filters: updated})
+	if err != nil || result.Total != 1 || len(result.Items) != 1 || result.Items[0].ID != page.Items[0].ID {
+		return fmt.Errorf("updated_since missed a recently updated visible allocation: total=%d items=%d err=%v", result.Total, len(result.Items), err)
 	}
 	return nil
 }
@@ -309,7 +376,7 @@ func seedQuerySmokeProvenance(ctx context.Context, pool *pgxpool.Pool, sourceSto
 	artifact := domainsources.RawArtifact{
 		ID: uuidFor("r021-query-smoke-artifact"), SourceID: "R021-SYNTHETIC", DatasetID: "amendments",
 		Visibility: domainsources.VisibilityPublic, MunicipalityIBGE: filters.Municipality,
-		ExternalKey: "R021-SYNTHETIC-AMENDMENT", ContentSHA256: digestHex,
+		ExternalKey: "r021-row", ContentSHA256: digestHex,
 		StorageKey: domainsources.StorageKey(digestHex), ContentType: "application/json", SizeBytes: int64(len(content)),
 		SourceURL: "https://example.invalid/r021/amendments", Version: 1, FetchedAt: observedAt,
 		Metadata: json.RawMessage(`{}`),
@@ -318,7 +385,7 @@ func seedQuerySmokeProvenance(ctx context.Context, pool *pgxpool.Pool, sourceSto
 		ID: uuidFor("r021-query-smoke-observation"), ArtifactID: artifact.ID,
 		SourceID: "R021-SYNTHETIC", DatasetID: "amendments",
 		Visibility: domainsources.VisibilityPublic, MunicipalityIBGE: filters.Municipality,
-		ExternalKey: "R021-SYNTHETIC-AMENDMENT", ObservedAt: observedAt,
+		ExternalKey: "r021-row", ObservedAt: observedAt,
 		ContentSHA256: digestHex, SchemaVersion: "v1", MappingVersion: "query-smoke-v1", EntityType: "amendment",
 		Metadata: json.RawMessage(`{}`), Coverage: json.RawMessage(`{}`), Fields: fields,
 		Locator: json.RawMessage(`{}`), Version: 1,

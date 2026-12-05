@@ -18,8 +18,8 @@ Implementar OpenAPI, list/detail/summary/sources, paginação, erros e export; c
 ## Implementação
 - [x] **I01 — Preparação:** base `ff6f48d5d5a7e4bca00a63c2a17b4254d49d7618` contém os merges #8 e #22 e CI pós-merge PASS; worktree exclusiva `/workspace/recursos-wt-R-021`; branch `feat/R-021-rest-query-sources`; contrato/escopo revisados. Project v2 sem acesso para atualizar/readback do card.
 - [x] **I02 —** `GET /v1/amendments`, `GET /v1/amendments/{amendmentID}`, `GET /v1/summary`, `GET /v1/sources` e `GET /v1/amendments/export.csv`; contrato versionado em `contracts/openapi.v1.json`.
-- [x] **I03 —** `funding:read` obrigatório e auditado; filtros estritos (IBGE, esfera, exercício, autor, organização, texto, modalidade, status, beneficiário, objeto, datas, fonte e atualização), limite 1–100, cursor, território da claim, erros com `details`, catálogo com cobertura e export sem metadata/raw; CSV neutraliza fórmulas.
-- [x] **I04 —** OpenAPI 3.1 validado com kin-openapi; testes cobrem rotas/schemas, autorização/território, filtros, erros, CSV, metadata/cobertura e smoke Postgres de paridade com a query canônica; sem retorno de artefatos brutos.
+- [x] **I03 —** `funding:read` obrigatório e auditado; filtros estritos (IBGE, esfera, exercício, autor, organização, texto, modalidade, status, beneficiário, objeto, datas, fonte e atualização da emenda ou alocação visível), limite 1–100, cursor, território da claim, erros com `details`, catálogo com cobertura e export sem metadata/raw; CSV neutraliza fórmulas.
+- [x] **I04 —** OpenAPI 3.1 validado com kin-openapi; testes cobrem rotas/schemas, autorização/território, filtros, erros HTTP incluindo 500, CSV, metadata/cobertura e smoke Postgres de paridade com a query canônica; sem retorno de artefatos brutos.
 
 **Fronteira indicativa de escrita:** interfaces/rest, OpenAPI. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 
@@ -35,9 +35,9 @@ Implementar OpenAPI, list/detail/summary/sources, paginação, erros e export; c
 Schema request/response, scopes, filtros, ordenação, limites, export seguro.
 
 ## Smoke e evidência
-- [x] **S01 —** `make query-smoke` PASS em PostgreSQL; fixtures sintéticas exercitam list/detail/summary/source/CSV, filtro territorial, KPI/redaction e filtro positivo/negativo de proveniência canônica.
+- [x] **S01 —** `make query-smoke` PASS em PostgreSQL; fixtures sintéticas exercitam list/detail/summary/source/CSV, BOM e conteúdo dos metadados (corte, BRL, filtros normalizados e cobertura), filtro territorial, KPI/redaction, proveniência canônica positiva/negativa e atualização de alocação visível. Proteção contra fórmula é coberta por teste unitário HTTP, não pelo smoke.
 
-Execução de `make query-smoke` PASS com PostgreSQL isolado, exercitando os filtros individuais e combinados, rotas REST, catálogo/cobertura, BOM/metadados/segurança do CSV, território e paridade do KPI. A validação é sintética, sem alegação de integração com fontes oficiais.
+Execução de `make query-smoke` PASS com PostgreSQL isolado, exercitando filtros individuais e combinados, rotas REST, catálogo/cobertura, BOM e conteúdo dos metadados do CSV, território, atualização de alocação visível e paridade do KPI. A proteção contra fórmulas é confirmada por teste HTTP unitário. A validação é sintética, sem alegação de integração com fontes oficiais.
 
 Consultar recorte e reproduzir KPI na API.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.

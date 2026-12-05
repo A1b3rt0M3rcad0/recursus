@@ -43,6 +43,7 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
@@ -61,6 +62,7 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
@@ -94,6 +96,7 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
@@ -112,6 +115,7 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
@@ -153,6 +157,7 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
@@ -177,7 +182,7 @@
       "beneficiary": { "name": "beneficiary", "in": "query", "description": "Trecho do nome da entidade beneficiária, sem acentos.", "schema": { "type": "string", "maxLength": 128 } },
       "object": { "name": "object", "in": "query", "description": "Trecho do objeto da emenda/alocação, sem acentos.", "schema": { "type": "string", "maxLength": 250 } },
       "sourceID": { "name": "source_id", "in": "query", "description": "ID da fonte associada à observação canônica da emenda.", "schema": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$" } },
-      "updatedSince": { "name": "updated_since", "in": "query", "description": "Limita às emendas atualizadas neste instante ou depois dele.", "schema": { "type": "string", "format": "date-time" } },
+      "updatedSince": { "name": "updated_since", "in": "query", "description": "Limita a emendas ou alocações visíveis atualizadas neste instante ou depois dele.", "schema": { "type": "string", "format": "date-time" } },
       "query": { "name": "query", "in": "query", "description": "Busca textual sem distinção de acentos em códigos, objetos, autores, instrumentos e entidades.", "schema": { "type": "string", "maxLength": 250 } },
       "periodFrom": { "name": "period_from", "in": "query", "description": "Data inicial inclusiva. Informe junto com period_to.", "schema": { "type": "string", "format": "date" } },
       "periodTo": { "name": "period_to", "in": "query", "description": "Data final inclusiva. Informe junto com period_from.", "schema": { "type": "string", "format": "date" } },
@@ -193,6 +198,7 @@
       "Unauthorized": { "description": "Autenticação obrigatória.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
       "Forbidden": { "description": "Escopo funding:read ausente ou negado.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
       "NotFound": { "description": "Emenda ausente ou fora do recorte autorizado.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+      "InternalError": { "description": "Falha interna ao processar a consulta.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
       "Unavailable": { "description": "Leitura ou auditoria indisponível.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } }
     },
     "schemas": {

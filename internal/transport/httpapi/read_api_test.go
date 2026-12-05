@@ -219,7 +219,7 @@ func TestReadAPIOpenAPISchemaMatchesImplementedRoutesAndSafeSourceFields(t *test
 			t.Fatalf("OpenAPI route %s is missing GET", path)
 		}
 		responses, exists := get["responses"].(map[string]any)
-		if !exists || responses["200"] == nil || responses["400"] == nil || responses["401"] == nil || responses["403"] == nil {
+		if !exists || responses["200"] == nil || responses["400"] == nil || responses["401"] == nil || responses["403"] == nil || responses["500"] == nil {
 			t.Fatalf("OpenAPI route %s lacks response/error schema coverage", path)
 		}
 		if !strings.Contains(get["description"].(string)+get["summary"].(string), "funding:read") {
@@ -227,6 +227,14 @@ func TestReadAPIOpenAPISchemaMatchesImplementedRoutesAndSafeSourceFields(t *test
 		}
 	}
 	components := document["components"].(map[string]any)
+	contractResponses := components["responses"].(map[string]any)
+	internalError := contractResponses["InternalError"].(map[string]any)
+	internalContent := internalError["content"].(map[string]any)
+	internalJSON := internalContent["application/json"].(map[string]any)
+	internalSchema := internalJSON["schema"].(map[string]any)
+	if internalSchema["$ref"] != "#/components/schemas/APIError" {
+		t.Fatalf("OpenAPI 500 response is not linked to APIError: %#v", internalSchema)
+	}
 	parameters := components["parameters"].(map[string]any)
 	for _, name := range []string{"amendmentType", "status", "beneficiary", "object", "sourceID", "updatedSince"} {
 		if parameters[name] == nil {

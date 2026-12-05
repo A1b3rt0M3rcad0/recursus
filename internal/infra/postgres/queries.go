@@ -209,7 +209,7 @@ WITH scoped_allocations AS MATERIALIZED (
     SELECT al.id, al.amendment_id, al.municipality_ibge,
            COALESCE(al.municipality_ibge, beneficiary.municipality_ibge) AS scope_municipality,
            municipality.name AS municipality_name, municipality.uf,
-           al.territory_role, al.object_original, al.allocated_amount, al.status
+           al.territory_role, al.object_original, al.allocated_amount, al.status, al.updated_at
     FROM allocation al
     LEFT JOIN public_entity beneficiary ON beneficiary.id=al.beneficiary_entity_id
     LEFT JOIN municipality ON municipality.ibge=COALESCE(al.municipality_ibge,beneficiary.municipality_ibge)
@@ -268,7 +268,10 @@ WITH scoped_allocations AS MATERIALIZED (
             AND source_revision.entity_id=amendment.id
             AND source_observation.source_id=$16
       ))
-      AND ($17::timestamptz IS NULL OR amendment.updated_at >= $17::timestamptz)
+      AND ($17::timestamptz IS NULL OR amendment.updated_at >= $17::timestamptz OR EXISTS (
+          SELECT 1 FROM scoped_allocations updated_allocation
+          WHERE updated_allocation.amendment_id=amendment.id AND updated_allocation.updated_at >= $17::timestamptz
+      ))
       AND ($8='' OR
           strpos(translate(lower(COALESCE(amendment.official_code,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$8)>0 OR
           strpos(translate(lower(COALESCE(amendment.provisional_key,'')), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn'),$8)>0 OR
