@@ -1359,6 +1359,12 @@ func normalizeMoney(value string) (string, error) {
 	return sign + whole + "." + fraction, nil
 }
 
+// NormalizeMoney exposes the parser's exact BRL normalization for source
+// adapters that map independently downloaded official datasets.
+func NormalizeMoney(value string) (string, error) {
+	return normalizeMoney(value)
+}
+
 func normalizeGroupedInteger(value, separator string) (string, bool) {
 	parts := strings.Split(value, separator)
 	if len(parts) < 2 || len(parts[0]) < 1 || len(parts[0]) > 3 || !allDigits(parts[0]) {
