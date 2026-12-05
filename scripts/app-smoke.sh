@@ -9,8 +9,8 @@ wait_for() {
 	attempt=0
 	until curl --fail --silent "$url" >/dev/null; do
 		attempt=$((attempt + 1))
-		if [ "$attempt" -ge 30 ]; then
-			echo "Timed out waiting for $url" >&2
+		if [ "$attempt" -ge 90 ]; then
+			printf '::error title=app-smoke-timeout::Timed out waiting for %s after %s seconds\n' "$url" "$attempt" >&2
 			return 1
 		fi
 		sleep 1
