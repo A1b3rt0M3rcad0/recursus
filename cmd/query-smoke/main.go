@@ -4,16 +4,26 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	application "github.com/A1b3rt0M3rcad0/recursus/internal/application/amendments"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/application/queries"
+	applicationSources "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	amendmentDomain "github.com/A1b3rt0M3rcad0/recursus/internal/domain/amendments"
+	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
+	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
 	financialDomain "github.com/A1b3rt0M3rcad0/recursus/internal/domain/financial"
+	domainsources "github.com/A1b3rt0M3rcad0/recursus/internal/domain/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
+	"github.com/A1b3rt0M3rcad0/recursus/internal/transport/httpapi"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -123,11 +133,110 @@ func run() error {
 		zero.Metrics.EstimatedBalance.Value == nil || *zero.Metrics.EstimatedBalance.Value != "0.00" {
 		return fmt.Errorf("complete zero-valued financial totals were confused with missing values: metrics=%#v err=%v", zero.Metrics, err)
 	}
+	if err := smokeReadAPI(ctx, pool, read, filters); err != nil {
+		return err
+	}
 
 	fmt.Println("Canonical query filters: sphere, UF, municipality, exercise, organization and accent-insensitive text PASS")
 	fmt.Println("Canonical query drill-down: author filtering, multiple authors, page cursor and KPI reconciliation PASS")
 	fmt.Println("Canonical query metrics: reversal netting, partial/zero/null handling, separate origin/local phases, coverage and cutoff PASS")
+	fmt.Println("REST API smoke: list/detail/summary/source/CSV, principal territory, KPI parity and metadata redaction PASS")
 	return nil
+}
+
+func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service, filters queries.Filters) error {
+	sourceStore := postgres.NewSourceStore(pool)
+	if err := sourceStore.RegisterSource(ctx, domainsources.DataSource{
+		ID: "R021-SYNTHETIC", Name: "Synthetic query smoke source", Scope: "reference", DiscoveryStatus: "D",
+		OfficialURL: "https://example.invalid/r021", ProposedMethod: "manual",
+		Metadata: json.RawMessage(`{"internal_marker":"query-smoke-private-marker"}`),
+	}, audit.Event{
+		RequestID: "00000000000000000000000000000021", Transport: "rest", ActorSubject: "query-smoke",
+		ActorType: string(authorization.ActorUser), Action: "source.register", ResourceType: "source",
+		Outcome: audit.OutcomeAllowed, ReasonCode: "success",
+	}); err != nil {
+		return fmt.Errorf("seed synthetic source catalog entry: %w", err)
+	}
+	sourceService := applicationSources.NewService(sourceStore, nil)
+	principal := authorization.Principal{
+		Subject: "query-smoke", ActorType: authorization.ActorUser, MunicipalityIBGE: filters.Municipality,
+		Roles: []authorization.Role{authorization.RolePublicReader}, Scopes: []string{authorization.ScopeFundingRead},
+	}
+	router := httpapi.NewSecureRouterWithReadAPI(nil, querySmokeVerifier{principal: principal}, nil,
+		querySmokeAuditSink{}, sourceService, nil, nil, nil, read, sourceService)
+	token := "synthetic-query-smoke-token"
+	queryValues := url.Values{
+		"origin_sphere": {filters.OriginSphere}, "uf": {filters.UF}, "municipality_ibge": {filters.Municipality},
+		"budget_year": {fmt.Sprint(filters.ExerciseFrom)}, "organization": {filters.Organization}, "query": {filters.Query},
+		"period_from": {filters.PeriodFrom.Format("2006-01-02")}, "period_to": {filters.PeriodTo.Format("2006-01-02")},
+		"limit": {"1"},
+	}
+	listResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/amendments?"+queryValues.Encode(), token)
+	if listResponse.Code != http.StatusOK {
+		return fmt.Errorf("REST amendment list returned status %d", listResponse.Code)
+	}
+	var page queries.Result
+	if err := json.Unmarshal(listResponse.Body.Bytes(), &page); err != nil || page.Total != 2 || len(page.Items) != 1 ||
+		page.Metrics.Authorized.Value == nil || *page.Metrics.Authorized.Value != "1800.00" || page.NextCursor == "" {
+		return fmt.Errorf("REST amendment list did not preserve canonical page and KPI: total=%d items=%d metric=%v err=%v", page.Total, len(page.Items), page.Metrics.Authorized.Value, err)
+	}
+
+	detailResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/amendments/"+page.Items[0].ID, token)
+	var detail struct {
+		Item    queries.Amendment `json:"item"`
+		Metrics queries.Metrics   `json:"metrics"`
+	}
+	if detailResponse.Code != http.StatusOK || json.Unmarshal(detailResponse.Body.Bytes(), &detail) != nil || detail.Item.ID != page.Items[0].ID {
+		return fmt.Errorf("REST amendment detail did not match its canonical list item: status=%d", detailResponse.Code)
+	}
+
+	summaryValues := url.Values{}
+	for key, values := range queryValues {
+		if key != "limit" {
+			summaryValues[key] = values
+		}
+	}
+	summaryResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/summary?"+summaryValues.Encode(), token)
+	var summary struct {
+		Total   int64           `json:"total"`
+		Metrics queries.Metrics `json:"metrics"`
+	}
+	if summaryResponse.Code != http.StatusOK || json.Unmarshal(summaryResponse.Body.Bytes(), &summary) != nil ||
+		summary.Total != page.Total || summary.Metrics.Authorized.Value == nil || *summary.Metrics.Authorized.Value != *page.Metrics.Authorized.Value {
+		return fmt.Errorf("REST summary KPI did not match canonical page: status=%d total=%d metric=%v", summaryResponse.Code, summary.Total, summary.Metrics.Authorized.Value)
+	}
+
+	csvResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/amendments/export.csv?"+queryValues.Encode(), token)
+	if csvResponse.Code != http.StatusOK || !strings.HasPrefix(csvResponse.Body.String(), "id,origin_sphere,") || csvResponse.Header().Get("X-Next-Cursor") == "" {
+		return fmt.Errorf("REST CSV export status or pagination mismatch: status=%d", csvResponse.Code)
+	}
+
+	sourcesResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/sources?limit=10", token)
+	var sources applicationSources.SourcePage
+	if sourcesResponse.Code != http.StatusOK || json.Unmarshal(sourcesResponse.Body.Bytes(), &sources) != nil || len(sources.Items) != 1 ||
+		sources.Items[0].ID != "R021-SYNTHETIC" || len(sources.Items[0].Metadata) != 0 ||
+		strings.Contains(sourcesResponse.Body.String(), "query-smoke-private-marker") {
+		return fmt.Errorf("REST source catalog included private metadata or missed the synthetic source: status=%d items=%d", sourcesResponse.Code, len(sources.Items))
+	}
+	return nil
+}
+
+type querySmokeVerifier struct{ principal authorization.Principal }
+
+func (verifier querySmokeVerifier) Verify(context.Context, string) (authorization.Principal, error) {
+	return verifier.principal, nil
+}
+
+type querySmokeAuditSink struct{}
+
+func (querySmokeAuditSink) Record(context.Context, audit.Event) error { return nil }
+
+func performSmokeHTTPRequest(router http.Handler, method, path, token string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	return response
 }
 
 type seededFixture struct{ authorIDs []string }

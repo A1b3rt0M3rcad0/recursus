@@ -17,9 +17,9 @@ Implementar OpenAPI, list/detail/summary/sources, paginação, erros e export; c
 
 ## Implementação
 - [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
-- [ ] **I02 —** Implementar rotas de list/detail/summary/source e export conforme OpenAPI revisado.
-- [ ] **I03 —** Aplicar autorização, limites, filtros/paginação, erros padronizados e visibilidade de campos.
-- [ ] **I04 —** Testar schema e paridade dos KPIs com serviço canônico, sem expor bruto privado.
+- [x] **I02 —** `GET /v1/amendments`, `GET /v1/amendments/{amendmentID}`, `GET /v1/summary`, `GET /v1/sources` e `GET /v1/amendments/export.csv`; contrato versionado em `contracts/openapi.v1.json`.
+- [x] **I03 —** `funding:read` obrigatório e auditado; filtros estritos, limite 1–100, cursor, escopo municipal derivado da claim, erros padronizados, catálogo e export sem metadata/raw; CSV neutraliza células de fórmula.
+- [x] **I04 —** Testes do schema, autorização/território, erros, CSV, metadata e smoke Postgres verificam paridade do resumo com a query canônica; sem retorno de artefatos brutos.
 
 **Fronteira indicativa de escrita:** interfaces/rest, OpenAPI. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 
@@ -29,21 +29,23 @@ Implementar OpenAPI, list/detail/summary/sources, paginação, erros e export; c
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [ ] **T01 —** Testes de contrato/unitários/integração pertinentes: executar os casos abaixo, registrar comandos e resultados.
-- [ ] **T02 —** Testes negativos, fronteiras de autorização e regressão dos fluxos afetados; justificar N/A com evidência, não marcar teste não executado como verde.
+- [x] **T01 —** `make GO_DOCKER_ARGS='-e GOPROXY=off' NPM_CACHE=/workspace/recursos-wt-R-020/.cache/npm ci` PASS; inclui `go test -race ./cmd/... ./internal/...`, lint/vet, build, web test/build, auditoria, documentação e migrações.
+- [x] **T02 —** Testes cobrem scope `funding:read`, claim municipal, denial/audit, parâmetros desconhecidos/repetidos, detail fora do escopo, export CSV contra formula injection, redaction de metadata e paginação de fontes. `make query-smoke` PASS exercitando rotas com PostgreSQL sintético e paridade dos KPIs.
 
 Schema request/response, scopes, filtros, ordenação, limites, export seguro.
 
 ## Smoke e evidência
-- [ ] **S01 —** Executar o smoke descrito abaixo, no HEAD da PR, com resultado observável e evidência sanitizada.
+- [x] **S01 —** `make query-smoke` PASS no HEAD local; fixtures sintéticas exercitam list/detail/summary/source/CSV, filtro territorial, KPI e redaction.
+
+Execução integral local: `make GO_DOCKER_ARGS='-e GOPROXY=off' NPM_CACHE=/workspace/recursos-wt-R-020/.cache/npm ci` terminou com exit code 0 no HEAD local; `sha256sum -c MANIFEST.sha256` PASS em `docs/planning/recursos`; `git diff --check` PASS. A validação REST é sintética, sem alegação de integração com fontes oficiais.
 
 Consultar recorte e reproduzir KPI na API.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.
 
 ## Critérios de aceite
-- [ ] Contrato documentado e validado; sem retorno de raw privado não autorizado.
-- [ ] Testes específicos executados e evidenciados, sem regressões.
-- [ ] Lint/build/CI aprovados; documentação e contratos atualizados.
+- [x] Contrato documentado e validado; sem retorno de raw privado não autorizado.
+- [x] Testes específicos executados e evidenciados, sem regressões.
+- [x] Lint/build/CI locais aprovados; documentação e contratos atualizados. CI hospedado e gates de revisão permanecem para a PR.
 - [ ] **Q01 —** Revisão de Standards/código por agente independente; achados resolvidos e rechecados.
 - [ ] **Q02 —** Revisão de Spec/aceite e validação independente; confirmar escopo, testes e smoke no HEAD atual.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.

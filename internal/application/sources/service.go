@@ -3,11 +3,13 @@ package sources
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,6 +22,7 @@ type Repository interface {
 	RegisterSource(context.Context, domainsources.DataSource, audit.Event) error
 	RegisterDataset(context.Context, domainsources.Dataset, audit.Event) error
 	GetSource(context.Context, string) (domainsources.DataSource, error)
+	ListSources(context.Context, string, int) ([]domainsources.DataSource, time.Time, error)
 	GetDataset(context.Context, string, string) (domainsources.Dataset, error)
 	StoreArtifact(context.Context, domainsources.RawArtifact, domainsources.Observation, authorization.TenantAccess, audit.Event) (domainsources.IngestResult, error)
 	StoreObservation(context.Context, string, domainsources.Observation, authorization.TenantAccess, audit.Event) (domainsources.Observation, bool, error)
@@ -42,7 +45,26 @@ type BlobStore interface {
 const (
 	MaxConcurrentArtifactOperations = 4
 	ArtifactOperationSlotWait       = 10 * time.Second
+	DefaultSourcePageSize           = 50
+	MaxSourcePageSize               = 100
+	sourceCursorVersion             = 1
 )
+
+var (
+	ErrInvalidCursor = errors.New("invalid source catalog cursor")
+	sourceCursorID   = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
+)
+
+type SourcePage struct {
+	Items      []domainsources.DataSource `json:"items"`
+	NextCursor string                     `json:"next_cursor"`
+	AsOf       time.Time                  `json:"as_of"`
+}
+
+type sourceCursor struct {
+	Version int    `json:"v"`
+	AfterID string `json:"after_id"`
+}
 
 type Service struct {
 	repository    Repository
@@ -125,6 +147,79 @@ func (service Service) GetSource(ctx context.Context, principal authorization.Pr
 		return domainsources.DataSource{}, err
 	}
 	return service.repository.GetSource(ctx, sourceID)
+}
+
+func (service Service) ListSources(ctx context.Context, principal authorization.Principal, limit int, cursor string) (SourcePage, error) {
+	if err := service.policy.Authorize(principal, authorization.Permission{Scope: authorization.ScopeFundingRead}); err != nil {
+		return SourcePage{}, err
+	}
+	if ctx == nil || service.repository == nil {
+		return SourcePage{}, domainsources.ErrInvalid
+	}
+	if limit == 0 {
+		limit = DefaultSourcePageSize
+	}
+	if limit < 1 || limit > MaxSourcePageSize {
+		return SourcePage{}, domainsources.ErrInvalid
+	}
+	afterID, err := decodeSourceCursor(cursor)
+	if err != nil {
+		return SourcePage{}, err
+	}
+	items, asOf, err := service.repository.ListSources(ctx, afterID, limit+1)
+	if err != nil {
+		return SourcePage{}, err
+	}
+	if items == nil {
+		items = []domainsources.DataSource{}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	for index := range items {
+		items[index].Metadata = nil
+	}
+	page := SourcePage{Items: items, AsOf: asOf.UTC()}
+	if hasMore && len(items) > 0 {
+		page.NextCursor, err = encodeSourceCursor(items[len(items)-1].ID)
+		if err != nil {
+			return SourcePage{}, ErrInvalidCursor
+		}
+	}
+	return page, nil
+}
+
+func decodeSourceCursor(token string) (string, error) {
+	if token == "" {
+		return "", nil
+	}
+	if len(token) > 512 {
+		return "", ErrInvalidCursor
+	}
+	decoded, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return "", ErrInvalidCursor
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(decoded)))
+	decoder.DisallowUnknownFields()
+	var value sourceCursor
+	if decoder.Decode(&value) != nil || decoder.Decode(&struct{}{}) != io.EOF ||
+		value.Version != sourceCursorVersion || !sourceCursorID.MatchString(value.AfterID) {
+		return "", ErrInvalidCursor
+	}
+	return value.AfterID, nil
+}
+
+func encodeSourceCursor(afterID string) (string, error) {
+	if !sourceCursorID.MatchString(afterID) {
+		return "", ErrInvalidCursor
+	}
+	encoded, err := json.Marshal(sourceCursor{Version: sourceCursorVersion, AfterID: afterID})
+	if err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(encoded), nil
 }
 
 func (service Service) GetDataset(ctx context.Context, principal authorization.Principal, tenantID, sourceID, datasetID string) (domainsources.Dataset, error) {

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ type fakeRepository struct {
 	manualImportRows  map[string][]domainsources.ManualImportRow
 	manualImportByID  map[string]string
 	manualImportCalls int
+	listSourceCalls   int
 	access            authorization.TenantAccess
 	storeCalls        int
 	getCalls          int
@@ -73,6 +75,25 @@ func (repository *fakeRepository) GetSource(_ context.Context, id string) (domai
 		return domainsources.DataSource{}, domainsources.ErrNotFound
 	}
 	return source, nil
+}
+
+func (repository *fakeRepository) ListSources(_ context.Context, afterID string, limit int) ([]domainsources.DataSource, time.Time, error) {
+	repository.listSourceCalls++
+	ids := make([]string, 0, len(repository.sources))
+	for id := range repository.sources {
+		if id > afterID {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	items := make([]domainsources.DataSource, 0, limit)
+	for _, id := range ids {
+		if len(items) == limit {
+			break
+		}
+		items = append(items, repository.sources[id])
+	}
+	return items, time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC), nil
 }
 
 func (repository *fakeRepository) GetDataset(_ context.Context, sourceID, datasetID string) (domainsources.Dataset, error) {
@@ -614,6 +635,60 @@ func TestPlatformAdminServiceAccountCannotUseArtifactReadBypass(t *testing.T) {
 	}
 	if repository.getCalls != 0 {
 		t.Fatalf("denied service account caused %d artifact lookups", repository.getCalls)
+	}
+}
+
+func TestListSourcesUsesFundingReadAndStableCursorWithoutMetadata(t *testing.T) {
+	repository := newFakeRepository()
+	for _, id := range []string{"SYNTHETIC-A", "SYNTHETIC-B", "SYNTHETIC-C"} {
+		source := syntheticSource()
+		source.ID = id
+		source.Metadata = []byte(`{"private":"must not be returned"}`)
+		repository.sources[id] = source
+	}
+	service := newService(repository)
+	reader := authorization.Principal{
+		Subject: "public-reader", ActorType: authorization.ActorUser, TenantIDs: []string{tenantA},
+		Roles: []authorization.Role{authorization.RolePublicReader}, Scopes: []string{authorization.ScopeFundingRead},
+	}
+	first, err := service.ListSources(context.Background(), reader, 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Items) != 2 || first.Items[0].ID != "SYNTHETIC-A" || first.Items[1].ID != "SYNTHETIC-B" || first.NextCursor == "" || first.AsOf.IsZero() {
+		t.Fatalf("unexpected first source page: %#v", first)
+	}
+	if len(first.Items[0].Metadata) != 0 {
+		t.Fatalf("source metadata escaped the public catalog page: %s", first.Items[0].Metadata)
+	}
+	second, err := service.ListSources(context.Background(), reader, 2, first.NextCursor)
+	if err != nil || len(second.Items) != 1 || second.Items[0].ID != "SYNTHETIC-C" || second.NextCursor != "" {
+		t.Fatalf("source cursor did not continue deterministically: page=%#v err=%v", second, err)
+	}
+	if repository.listSourceCalls != 2 {
+		t.Fatalf("repository calls = %d, want 2", repository.listSourceCalls)
+	}
+}
+
+func TestListSourcesRejectsMissingScopeAndInvalidCursorBeforeStore(t *testing.T) {
+	repository := newFakeRepository()
+	service := newService(repository)
+	reader := authorization.Principal{
+		Subject: "tenant-reader", ActorType: authorization.ActorUser, TenantIDs: []string{tenantA},
+		Roles: []authorization.Role{authorization.RoleTenantReader}, Scopes: []string{authorization.ScopeTenantRead},
+	}
+	if _, err := service.ListSources(context.Background(), reader, 50, ""); !errors.Is(err, authorization.ErrDenied) {
+		t.Fatalf("missing funding:read scope error = %v, want denied", err)
+	}
+	reader.Scopes = []string{authorization.ScopeFundingRead}
+	if _, err := service.ListSources(context.Background(), reader, 50, "not-a-cursor"); !errors.Is(err, ErrInvalidCursor) {
+		t.Fatalf("malformed cursor error = %v, want invalid cursor", err)
+	}
+	if _, err := service.ListSources(context.Background(), reader, MaxSourcePageSize+1, ""); !errors.Is(err, domainsources.ErrInvalid) {
+		t.Fatalf("oversized page error = %v, want invalid request", err)
+	}
+	if repository.listSourceCalls != 0 {
+		t.Fatalf("unauthorized or invalid reads reached repository %d times", repository.listSourceCalls)
 	}
 }
 

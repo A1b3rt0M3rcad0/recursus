@@ -105,6 +105,24 @@ func TestVerifierRejectsInvalidOrExpiredTokens(t *testing.T) {
 	})
 }
 
+func TestVerifierAllowsGlobalPublicFundingReaderWithoutTenant(t *testing.T) {
+	key, server, verifier := testVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	claims := map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "public-user", "actor_type": "user",
+		"tenant_ids": []string{}, "roles": []string{"public_reader"}, "scope": "funding:read",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	}
+	principal, err := verifier.Verify(context.Background(), signedToken(t, key, claims))
+	if err != nil {
+		t.Fatalf("Verify() rejected global public funding reader: %v", err)
+	}
+	if len(principal.TenantIDs) != 0 || !principal.HasRole(authorization.RolePublicReader) || !principal.HasScope(authorization.ScopeFundingRead) {
+		t.Fatalf("unexpected global public principal: %#v", principal)
+	}
+}
+
 func TestVerifierRejectsDuplicateJSONClaims(t *testing.T) {
 	key, server, verifier := testVerifier(t)
 	defer server.Close()

@@ -36,7 +36,7 @@ func (store CanonicalQueryStore) Search(ctx context.Context, filters queries.Fil
 	if position != nil {
 		afterYear, afterID = position.BudgetYear, position.ID
 	}
-	pageArgs = append(pageArgs, afterYear, afterID, limit+1)
+	pageArgs = append(pageArgs, afterYear, afterID, args[10], limit+1)
 	items, hasMore, err := readQueryPage(ctx, tx, pageArgs, limit)
 	if err != nil {
 		return queries.Snapshot{}, err
@@ -63,9 +63,13 @@ func queryFilterArgs(filters queries.Filters) []any {
 	if filters.PeriodTo != nil {
 		periodTo = filters.PeriodTo.Format("2006-01-02")
 	}
+	var amendmentID any
+	if filters.AmendmentID != "" {
+		amendmentID = filters.AmendmentID
+	}
 	return []any{
 		filters.OriginSphere, filters.UF, filters.Municipality, filters.ExerciseFrom,
-		filters.ExerciseTo, filters.Organization, authorID, filters.Query, periodFrom, periodTo,
+		filters.ExerciseTo, filters.Organization, authorID, filters.Query, periodFrom, periodTo, amendmentID,
 	}
 }
 
@@ -207,7 +211,8 @@ WITH scoped_allocations AS MATERIALIZED (
 ), matched AS MATERIALIZED (
     SELECT amendment.*
     FROM amendment
-    WHERE ($1='' OR amendment.origin_sphere=$1)
+    WHERE ($11::uuid IS NULL OR amendment.id=$11::uuid)
+      AND ($1='' OR amendment.origin_sphere=$1)
       AND ($4=0 OR amendment.budget_year >= $4)
       AND ($5=0 OR amendment.budget_year <= $5)
       AND ($2='' OR amendment.origin_jurisdiction=$2 OR EXISTS (
@@ -282,7 +287,7 @@ eligible_allocations AS MATERIALIZED (
     WHERE $9::integer IS NULL OR matched.budget_year < $9::integer OR
           (matched.budget_year=$9::integer AND matched.id < $10::uuid)
     ORDER BY matched.budget_year DESC, matched.id DESC
-    LIMIT $11
+    LIMIT $12
 )
 SELECT page.id::text, page.origin_sphere, page.origin_jurisdiction, page.budget_year,
        COALESCE(page.official_code,''), COALESCE(page.provisional_key,''), COALESCE(page.amendment_type,''),

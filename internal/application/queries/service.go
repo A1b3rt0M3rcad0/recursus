@@ -32,6 +32,7 @@ const (
 )
 
 type Filters struct {
+	AmendmentID  string     `json:"amendment_id,omitempty"`
 	OriginSphere string     `json:"origin_sphere,omitempty"`
 	UF           string     `json:"uf,omitempty"`
 	Municipality string     `json:"municipality_ibge,omitempty"`
@@ -175,6 +176,12 @@ func (service Service) Search(ctx context.Context, request Request) (Result, err
 	if err != nil {
 		return Result{}, err
 	}
+	if snapshot.Items == nil {
+		snapshot.Items = []Amendment{}
+	}
+	if snapshot.Coverage.SourceNamespaces == nil {
+		snapshot.Coverage.SourceNamespaces = []string{}
+	}
 	snapshot.Metrics.EstimatedBalance = estimateBalance(snapshot.Metrics.LocalReceived, snapshot.Metrics.LocalPaid)
 	result := Result{
 		Items: snapshot.Items, Total: snapshot.Total, AsOf: snapshot.AsOf,
@@ -191,6 +198,10 @@ func (service Service) Search(ctx context.Context, request Request) (Result, err
 }
 
 func normalizeAndValidate(filters Filters) (Filters, error) {
+	filters.AmendmentID = strings.ToLower(strings.TrimSpace(filters.AmendmentID))
+	if filters.AmendmentID != "" && !uuidPattern.MatchString(filters.AmendmentID) {
+		return Filters{}, ErrInvalidRequest
+	}
 	filters.OriginSphere = strings.ToLower(strings.TrimSpace(filters.OriginSphere))
 	if filters.OriginSphere != "" && filters.OriginSphere != "federal" && filters.OriginSphere != "state" && filters.OriginSphere != "municipal" {
 		return Filters{}, ErrInvalidRequest

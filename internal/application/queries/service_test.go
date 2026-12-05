@@ -78,6 +78,7 @@ func TestSearchRejectsInvalidFiltersLimitsAndMalformedCursorsBeforeReading(t *te
 		{Filters: Filters{PeriodFrom: datePointer(2025, time.January, 1)}},
 		{Filters: Filters{PeriodFrom: datePointer(2025, time.January, 2), PeriodTo: datePointer(2025, time.January, 1)}},
 		{Filters: Filters{AuthorID: "not-a-uuid"}},
+		{Filters: Filters{AmendmentID: "not-a-uuid"}},
 		{Filters: Filters{Query: strings.Repeat("x", MaxQueryRunes+1)}},
 		{Limit: MaxPageSize + 1},
 		{Cursor: "not-base64"},
