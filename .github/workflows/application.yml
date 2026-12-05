@@ -44,8 +44,14 @@ jobs:
           go-version-input: 1.27.4
           go-package: ./cmd/api
           repo-checkout: false
-      - name: Compose health and readiness smoke
-        run: make smoke SMOKE_PROJECT_NAME=recursos-ci
+      - name: Health and readiness smoke
+        run: make health-smoke SMOKE_PROJECT_NAME=recursos-ci
+      - name: Source ingestion smoke
+        run: make source-smoke
+      - name: Canonical data integrated smoke
+        run: make canonical-smoke
+      - name: Financial events integrated smoke
+        run: make financial-smoke
 
   secrets:
     runs-on: ubuntu-latest
