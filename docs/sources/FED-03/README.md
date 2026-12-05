@@ -1,0 +1,11 @@
+# FED-03 — Transferegov Gestão de Parcerias
+
+Este diretório descreve candidatos de integração, não um contrato observado da API. A documentação foi citada no catálogo, mas os probes P05 e P25 falharam no túnel CONNECT do proxy em 2026-12-04 e 2026-12-05, antes de TLS. O servidor de origem não foi observado.
+
+Os cinco datasets no manifesto são candidatos sintéticos: programas, instrumentos, eventos financeiros, planos de trabalho e prestação de contas. Endpoints, filtros, autenticação, paginação, licenciamento, cobertura e nomes/tipos reais de campos permanecem desconhecidos. A ingestão automática está desabilitada.
+
+Os parsers `internal/adapters/transferegov_parcerias` e `internal/adapters/transferegov_candidates` aceitam JSON candidato ou CSV com encoding e delimitador declarados. Eles produzem `administrative_observation` com `candidate_entity_type` e os campos exatos do fixture; não publicam dados canônicos, não inferem fase/estágio financeiro e não fazem requisições de rede. O fingerprint identifica o conjunto/ordem das colunas observadas; qualquer desvio do contrato local de fixture é rejeitado.
+
+IDs de programa, instrumento, evento, plano e prestação são texto. Planos e prestação de contas guardam a referência candidata ao instrumento por ID explícito; `FindOrphans` compara apenas esses campos. A proposta permanece distinta do instrumento; `event_type` e `amount_brl` não determinam por si só fase, estágio, município ou vínculo com emenda. Nenhum join por nome, valor, arquivo ou texto livre é tratado como identidade.
+
+Antes de habilitar o adapter, obter documentação e amostra autorizada, versionar manifesto por endpoint/formato, confirmar filtros e cursores, medir páginas/contagens/cobertura, validar a licença e comparar chaves reais com FED-04. O smoke oficial e a publicação de eventos no core ainda não foram executados.
