@@ -20,6 +20,11 @@ func TestEnqueueRequestValidation(t *testing.T) {
 	if err := request.Validate(); err != nil {
 		t.Fatalf("valid request rejected: %v", err)
 	}
+	request.MaxAttempts = 4
+	if !errors.Is(request.Validate(), ErrInvalid) {
+		t.Fatal("more than three attempts accepted")
+	}
+	request = validRequest()
 	request.Partitions = []string{"same", "same"}
 	if !errors.Is(request.Validate(), ErrInvalid) {
 		t.Fatal("duplicate partitions accepted")

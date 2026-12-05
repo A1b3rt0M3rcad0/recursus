@@ -65,7 +65,7 @@ func registerSyncRunRoutes(router *gin.Engine, verifier TokenVerifier, reader Sy
 				MaxAttempts: body.MaxAttempts, Coverage: body.Coverage,
 			}
 			if request.MaxAttempts == 0 {
-				request.MaxAttempts = 3
+				request.MaxAttempts = domainsync.MaxSyncAttempts
 			}
 			if err := request.Validate(); err != nil {
 				writeSyncRunAuditError(c, auditSink, "sync.run.enqueue", tenantID, "", audit.OutcomeDenied, "invalid_request", http.StatusBadRequest, "invalid_request")

@@ -27,6 +27,7 @@ var (
 const (
 	DefaultMaxActivePartitionsPerSource = 5000
 	DefaultMaxActivePartitionsPerTenant = 1000
+	MaxSyncAttempts                     = 3
 )
 
 type RunStatus string
@@ -183,7 +184,7 @@ func (r EnqueueRequest) Validate() error {
 	if !sourceIDPattern.MatchString(r.SourceID) || !datasetIDPattern.MatchString(r.DatasetID) ||
 		(r.TenantID != "" && !tenantIDPattern.MatchString(r.TenantID)) ||
 		!validToken(r.RunKey, 200) || len(r.Partitions) == 0 || len(r.Partitions) > 1000 || r.Priority < 0 || r.Priority > 9 ||
-		r.MaxAttempts < 1 || r.MaxAttempts > 10 {
+		r.MaxAttempts < 1 || r.MaxAttempts > MaxSyncAttempts {
 		return ErrInvalid
 	}
 	seen := make(map[string]struct{}, len(r.Partitions))

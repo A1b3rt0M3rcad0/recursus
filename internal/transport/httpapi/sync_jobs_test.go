@@ -185,7 +185,8 @@ func TestSyncRunEnqueueRequiresTenantScopeAndIsAudited(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusAccepted || !strings.Contains(response.Body.String(), `"state":"queued"`) ||
-		enqueuer.calls != 1 || enqueuer.request.TenantID != httpTenantA || enqueuer.request.RunKey != "request-idempotency-1234" {
+		enqueuer.calls != 1 || enqueuer.request.TenantID != httpTenantA || enqueuer.request.RunKey != "request-idempotency-1234" ||
+		enqueuer.request.MaxAttempts != domainsync.MaxSyncAttempts {
 		t.Fatalf("tenant sync enqueue = %d %q; request=%+v calls=%d", response.Code, response.Body.String(), enqueuer.request, enqueuer.calls)
 	}
 	if enqueuer.event.Action != "sync.run.enqueue" || enqueuer.event.Outcome != audit.OutcomeAllowed ||
@@ -195,6 +196,15 @@ func TestSyncRunEnqueueRequiresTenantScopeAndIsAudited(t *testing.T) {
 	if len(auditLog.events) != 0 {
 		t.Fatalf("successful enqueue was audited outside its transaction: %#v", auditLog.events)
 	}
+	request = httptest.NewRequest(http.MethodPost, "/v1/source-syncs", strings.NewReader(`{"source_id":"SYNTHETIC","dataset_id":"private-fixture","max_attempts":4}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "request-idempotency-attempts")
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest || enqueuer.calls != 1 || len(auditLog.events) != 1 || auditLog.events[0].ReasonCode != "invalid_request" {
+		t.Fatalf("invalid max attempts were not rejected before storage and audited: status=%d calls=%d events=%#v", response.Code, enqueuer.calls, auditLog.events)
+	}
 
 	request = httptest.NewRequest(http.MethodPost, "/v1/source-syncs", strings.NewReader(`{"source_id":"SYNTHETIC","dataset_id":"private-fixture"}`))
 	request.Header.Set("Authorization", "Bearer "+token)
@@ -202,7 +212,7 @@ func TestSyncRunEnqueueRequiresTenantScopeAndIsAudited(t *testing.T) {
 	request.Header.Set("Idempotency-Key", "request-idempotency-denied")
 	response = httptest.NewRecorder()
 	router.ServeHTTP(response, request)
-	if response.Code != http.StatusForbidden || enqueuer.calls != 1 || len(auditLog.events) != 1 || auditLog.events[0].Outcome != audit.OutcomeDenied {
+	if response.Code != http.StatusForbidden || enqueuer.calls != 1 || len(auditLog.events) != 2 || auditLog.events[1].Outcome != audit.OutcomeDenied {
 		t.Fatalf("cross-tenant enqueue was not denied before storage: status=%d calls=%d events=%#v", response.Code, enqueuer.calls, auditLog.events)
 	}
 }

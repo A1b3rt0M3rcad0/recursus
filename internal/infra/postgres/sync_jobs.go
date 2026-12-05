@@ -51,7 +51,7 @@ func (store SyncStore) EnqueueManualRunAudited(ctx context.Context, request doma
 func (store SyncStore) enqueueRun(ctx context.Context, request domainsync.EnqueueRequest, requireVerifiedDataset bool,
 	auditEvent *audit.Event) (domainsync.Run, bool, error) {
 	if request.MaxAttempts == 0 {
-		request.MaxAttempts = 3
+		request.MaxAttempts = domainsync.MaxSyncAttempts
 	}
 	if request.Validate() != nil {
 		return domainsync.Run{}, false, domainsync.ErrInvalid
@@ -855,7 +855,7 @@ func (store SyncStore) ScheduleDue(ctx context.Context, now time.Time, registere
 		}
 		_, inserted, err := store.EnqueueRun(ctx, domainsync.EnqueueRequest{
 			SourceID: entry.source, DatasetID: entry.dataset, RunKey: runKey,
-			Partitions: []string{"all"}, MaxAttempts: 3,
+			Partitions: []string{"all"}, MaxAttempts: domainsync.MaxSyncAttempts,
 		})
 		if err != nil {
 			if errors.Is(err, domainsync.ErrQueueFull) {

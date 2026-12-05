@@ -744,6 +744,6 @@ func makePartitionAvailable(ctx context.Context, pool *pgxpool.Pool, partitionID
 func newRequest(runKey string, partitions []string) domainsync.EnqueueRequest {
 	return domainsync.EnqueueRequest{
 		SourceID: sourceID, DatasetID: datasetID, RunKey: runKey,
-		Partitions: partitions, MaxAttempts: 3, Coverage: []byte(`{"synthetic":true}`),
+		Partitions: partitions, MaxAttempts: domainsync.MaxSyncAttempts, Coverage: []byte(`{"synthetic":true}`),
 	}
 }
