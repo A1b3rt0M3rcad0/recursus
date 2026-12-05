@@ -1,0 +1,333 @@
+package transferegov_especiais
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (transport roundTripFunc) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request)
+}
+
+func TestStreamJSONRecordsMapsCandidateDatasetsWithoutMergingAmounts(t *testing.T) {
+	tests := []struct {
+		name       string
+		dataset    string
+		input      string
+		entityType string
+		key        string
+		amountKey  string
+		amount     string
+	}{
+		{
+			name: "special transfer amendment", dataset: DatasetAmendments,
+			input:      `[{"exercise":2025,"amendment_code":"000051","municipality_ibge_code":"4207304","planned_amount_brl":10000.50}]`,
+			entityType: "amendment", key: "2025:000051", amountKey: "planned_amount", amount: "10000.50",
+		},
+		{
+			name: "action plan", dataset: DatasetActionPlans,
+			input:      `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":"200.10"}]`,
+			entityType: "instrument", key: "000017", amountKey: "planned_amount", amount: "200.10",
+		},
+		{
+			name: "transfer installment", dataset: DatasetInstallments,
+			input:      `[{"transfer_event_id":"000001","action_plan_id":"000017","transferred_amount_brl":50.05}]`,
+			entityType: "transfer", key: "000017:000001", amountKey: "transferred_amount", amount: "50.05",
+		},
+		{
+			name: "beneficiary", dataset: DatasetBeneficiaries,
+			input:      `[{"action_plan_id":"000017","beneficiary_municipality_code":"4207304","beneficiary_label":"Imbituba","planned_amount_brl":200.10}]`,
+			entityType: "allocation", amountKey: "planned_amount", amount: "200.10",
+		},
+		{
+			name: "execution document", dataset: DatasetExecutionDocuments,
+			input:      `[{"execution_document_id":"000041","action_plan_id":"000017","record_kind":"documento","document_amount_brl":10.25}]`,
+			entityType: "document", key: "000017:000041", amountKey: "document_amount", amount: "10.25",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var records []Record
+			fingerprint := strings.Repeat("a", 64)
+			summary, err := StreamJSONRecords(context.Background(), test.dataset, strings.NewReader(test.input), JSONOptions{
+				PageNumber: 3, CursorFingerprint: fingerprint,
+			}, func(record Record) error {
+				records = append(records, record)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if summary.Rows != 1 || summary.SourceSchemaVerified || summary.Complete || len(records) != 1 {
+				t.Fatalf("candidate source coverage was overstated: summary=%#v records=%#v", summary, records)
+			}
+			got := records[0]
+			if got.SourceID != SourceID || got.DatasetID != test.dataset || got.EntityType != test.entityType ||
+				(test.key != "" && got.ExternalKey != test.key) || got.ExternalKey == "" {
+				t.Fatalf("mapped identity = %#v", got)
+			}
+			var fields map[string]any
+			if err := json.Unmarshal(got.Fields, &fields); err != nil {
+				t.Fatal(err)
+			}
+			if fields[test.amountKey] != test.amount {
+				t.Fatalf("mapped %s = %#v; want %s", test.amountKey, fields[test.amountKey], test.amount)
+			}
+			if _, exists := fields["amount"]; exists {
+				t.Fatalf("different financial stages were collapsed into a generic amount: %s", got.Fields)
+			}
+			if test.dataset == DatasetBeneficiaries {
+				if !strings.HasPrefix(got.ExternalKey, "page:3:cursor:") || !strings.Contains(got.ExternalKey, ":row:1:") ||
+					fields["candidate_identity_stability"] != "page_row_locator_unverified" || strings.Contains(got.ExternalKey, "Imbitura") {
+					t.Fatalf("beneficiary candidate must avoid a label-based identity: key=%q fields=%s", got.ExternalKey, got.Fields)
+				}
+			}
+			if test.dataset == DatasetAmendments && fields["municipality_ibge_code"] != "4207304" {
+				t.Fatalf("source municipality code was lost or assigned an unverified role: %s", got.Fields)
+			}
+			var locator struct {
+				PageNumber        int    `json:"page_number"`
+				RowNumber         int    `json:"row_number"`
+				CursorFingerprint string `json:"cursor_fingerprint"`
+				RowSHA256         string `json:"row_sha256"`
+			}
+			if err := json.Unmarshal(got.Locator, &locator); err != nil {
+				t.Fatal(err)
+			}
+			if locator.PageNumber != 3 || locator.RowNumber != 1 || locator.CursorFingerprint != fingerprint || len(locator.RowSHA256) != 64 {
+				t.Fatalf("page locator = %#v", locator)
+			}
+		})
+	}
+}
+
+func TestStreamJSONRecordsChecksMaxRecordsDuringArrayIteration(t *testing.T) {
+	var input strings.Builder
+	input.WriteByte('[')
+	for index := 0; index < 20000; index++ {
+		if index > 0 {
+			input.WriteByte(',')
+		}
+		input.WriteString(`{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":1}`)
+	}
+	input.WriteByte(']')
+	emitted := 0
+	summary, err := StreamJSONRecords(context.Background(), DatasetActionPlans, strings.NewReader(input.String()), JSONOptions{
+		MaxBytes: int64(input.Len()), MaxRecords: 1,
+	}, func(Record) error {
+		emitted++
+		return nil
+	})
+	if !errors.Is(err, ErrInvalidInput) || emitted != 1 || summary.Rows != 1 {
+		t.Fatalf("max records result summary=%#v emitted=%d err=%v", summary, emitted, err)
+	}
+}
+
+func TestBeneficiaryLocatorKeysDoNotCollapseEqualLabels(t *testing.T) {
+	input := `[{"action_plan_id":"000017","beneficiary_municipality_code":"4207304","beneficiary_label":"Same","planned_amount_brl":20},{"action_plan_id":"000017","beneficiary_municipality_code":"4207304","beneficiary_label":"Same","planned_amount_brl":20}]`
+	var keys []string
+	_, err := StreamJSONRecords(context.Background(), DatasetBeneficiaries, strings.NewReader(input), JSONOptions{PageNumber: 2}, func(record Record) error {
+		keys = append(keys, record.ExternalKey)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 2 || keys[0] == keys[1] {
+		t.Fatalf("duplicate labels collapsed to same candidate key: %v", keys)
+	}
+}
+
+func TestBeneficiaryLocatorKeysDoNotCollideAcrossCursorPages(t *testing.T) {
+	input := `[{"action_plan_id":"000017","beneficiary_municipality_code":"4207304","beneficiary_label":"Same","planned_amount_brl":20}]`
+	keyFor := func(cursor string) string {
+		var key string
+		_, err := StreamJSONRecords(context.Background(), DatasetBeneficiaries, strings.NewReader(input), JSONOptions{
+			PageNumber: 1, CursorFingerprint: cursor,
+		}, func(record Record) error {
+			key = record.ExternalKey
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	first := keyFor(strings.Repeat("a", 64))
+	second := keyFor(strings.Repeat("b", 64))
+	if first == second {
+		t.Fatalf("identical row at page 1 on distinct cursor pages collided: %q", first)
+	}
+}
+
+func TestStreamJSONRecordsRejectsOversizedRowBeforeEmit(t *testing.T) {
+	largeValue := strings.Repeat("x", (1<<20)+1)
+	input := `[{"action_plan_id":"000017","amendment_code":"` + largeValue + `","planned_amount_brl":1}]`
+	emitted := 0
+	_, err := StreamJSONRecords(context.Background(), DatasetActionPlans, strings.NewReader(input), JSONOptions{
+		MaxBytes: int64(len(input)),
+	}, func(Record) error {
+		emitted++
+		return nil
+	})
+	if !errors.Is(err, ErrInvalidInput) || emitted != 0 {
+		t.Fatalf("oversized row must be rejected before decoding/emitting: emitted=%d err=%v", emitted, err)
+	}
+}
+
+func TestStreamJSONRecordsRejectsDuplicateKeysAndInvalidRelations(t *testing.T) {
+	input := `[{"action_plan_id":"000017","action_plan_id":"000018","amendment_code":"000051","planned_amount_brl":200.10}]`
+	_, err := StreamJSONRecords(context.Background(), DatasetActionPlans, strings.NewReader(input), JSONOptions{}, func(Record) error {
+		return nil
+	})
+	if !errors.Is(err, ErrInvalidRecord) {
+		t.Fatalf("duplicate JSON key error = %v; want ErrInvalidRecord", err)
+	}
+
+	input = `[{"transfer_event_id":"000001","action_plan_id":"","transferred_amount_brl":50.05}]`
+	_, err = StreamJSONRecords(context.Background(), DatasetInstallments, strings.NewReader(input), JSONOptions{}, func(Record) error {
+		return nil
+	})
+	if !errors.Is(err, ErrInvalidRecord) {
+		t.Fatalf("missing related plan error = %v; want ErrInvalidRecord", err)
+	}
+}
+
+func TestAPIClientCarriesSameOriginLinkAsCheckpoint(t *testing.T) {
+	var requests []string
+	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requests = append(requests, request.URL.String())
+		body := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`
+		headers := make(http.Header)
+		if request.URL.Query().Get("page") == "" {
+			headers.Set("Link", `</api/v1/planos?page=2>; rel="next"`)
+		}
+		headers.Set("ETag", `"same-snapshot"`)
+		return &http.Response{StatusCode: http.StatusOK, Header: headers, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})
+	client, err := NewAPIClient(APIConfig{Transport: transport, Headers: http.Header{"X-Request-ID": {"safe-id"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := url.Values{"exercicio": {"2025"}}
+	first, err := client.FetchPage(context.Background(), "/api/v1/planos", query, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.NextCursor == "" || first.SourceURL != "https://"+OfficialAPIHost+"/api/v1/planos" || first.CursorFingerprint == "" {
+		t.Fatalf("first page metadata = %#v", first)
+	}
+	second, err := client.FetchPage(context.Background(), "/api/v1/planos", query, first.NextCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.NextCursor != "" || len(requests) != 2 || !strings.Contains(requests[0], "exercicio=2025") || !strings.Contains(requests[1], "page=2") {
+		t.Fatalf("cursor did not resume the next official-host page: requests=%v second=%#v", requests, second)
+	}
+	if first.CursorFingerprint == second.CursorFingerprint || first.ETag != second.ETag {
+		t.Fatalf("page identity must remain distinct even when validators repeat: first=%#v second=%#v", first, second)
+	}
+}
+
+func TestAPIClientRejectsCrossOriginCursorAndCredentialQuery(t *testing.T) {
+	requests := 0
+	client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`[]`)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.FetchPage(context.Background(), "/api/v1/planos", nil, "https://attacker.invalid/steal")
+	if !errors.Is(err, ErrInvalidPagination) || requests != 0 {
+		t.Fatalf("cross-origin cursor error=%v requests=%d", err, requests)
+	}
+	_, err = client.FetchPage(context.Background(), "/api/v1/planos", url.Values{"api_key": {"never-log"}}, "")
+	if !errors.Is(err, ErrInvalidAPIConfig) || requests != 0 {
+		t.Fatalf("credential query error=%v requests=%d", err, requests)
+	}
+}
+
+func TestAPIClientRejectsRedirectsBoundsResponsesAndSanitizesStatus(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		status   int
+		body     string
+		headers  http.Header
+		maxBytes int64
+		want     error
+	}{
+		{name: "redirect", status: http.StatusFound, body: "private", headers: http.Header{"Location": {"https://attacker.invalid/"}}, want: ErrUnexpectedRedirect},
+		{name: "oversized", status: http.StatusOK, body: "123456", maxBytes: 5, want: ErrResponseTooLarge},
+		{name: "compressed", status: http.StatusOK, body: "private", headers: http.Header{"Content-Encoding": {"gzip"}}, want: ErrUnsupportedEncoding},
+		{name: "upstream failure", status: http.StatusUnauthorized, body: "private-response", want: ErrUpstreamStatus},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client, err := NewAPIClient(APIConfig{MaxResponseBytes: test.maxBytes, Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: test.status, Header: test.headers, Body: io.NopCloser(strings.NewReader(test.body)), Request: request}, nil
+			})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = client.FetchPage(context.Background(), "/api/v1/planos", nil, "")
+			if !errors.Is(err, test.want) || strings.Contains(fmt.Sprint(err), test.body) {
+				t.Fatalf("error=%v; want sanitized %v", err, test.want)
+			}
+		})
+	}
+}
+
+func TestAPIClientRejectsCredentialHeadersAndCanceledContext(t *testing.T) {
+	if _, err := NewAPIClient(APIConfig{Headers: http.Header{"Cookie": {"session"}}}); !errors.Is(err, ErrInvalidAPIConfig) {
+		t.Fatalf("cookie header error = %v", err)
+	}
+	client, err := NewAPIClient(APIConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.FetchPage(ctx, "/api/v1/planos", nil, ""); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled request error = %v", err)
+	}
+}
+
+func TestImportJSONPageArchivesBeforeMappingAndPreservesParserBytes(t *testing.T) {
+	body := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`
+	client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Link": {`</api/v1/planos?page=2>; rel="next"`}}, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var archive bytes.Buffer
+	var order []string
+	var records []Record
+	result, err := client.ImportJSONPage(context.Background(), DatasetActionPlans, "/api/v1/planos", nil, "", JSONOptions{}, func(page APIPage) error {
+		archive.Write(page.Body)
+		page.Body[0] = '!'
+		order = append(order, "archive")
+		return nil
+	}, func(record Record) error {
+		records = append(records, record)
+		order = append(order, "record")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if archive.String() != body || len(records) != 1 || result.Rows != 1 || result.NextCursor == "" || strings.Join(order, ",") != "archive,record" {
+		t.Fatalf("archive/import order or result mismatch: archived=%q records=%#v summary=%#v order=%v", archive.String(), records, result, order)
+	}
+}

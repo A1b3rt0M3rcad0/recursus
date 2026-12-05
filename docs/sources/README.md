@@ -1,8 +1,10 @@
 # Discovery e evidências de fontes
 
-**Data das tentativas de rede:** 2026-12-04. **Escopo documentado:** GEO-01, FED-01–FED-04 (R-002), SC-01–SC-05 (R-003) e MUN-01–MUN-03 (R-004), conforme `docs/planning/recursos/specs/03-fontes.md`, `04-ingestao.md` e os respectivos issues.
+**Data das tentativas iniciais de rede:** 2026-12-04; **rechecagem FED-02:** 2026-12-05. **Escopo documentado:** GEO-01, FED-01–FED-04 (R-002), SC-01–SC-05 (R-003) e MUN-01–MUN-03 (R-004), conforme `docs/planning/recursos/specs/03-fontes.md`, `04-ingestao.md` e os respectivos issues.
 
 Foram tentadas 23 URLs oficiais: seis federais/IBGE, 12 estaduais/TCE e cinco municipais. Todas falharam no túnel HTTPS do proxy deste ambiente (`curl` exit 56, mensagem `CONNECT tunnel failed, response 403`, status HTTP da origem `000`, sem IP remoto e sem TLS). Isso descreve somente a saída de rede do workspace; nenhum servidor de origem respondeu. Os comandos, URLs, datas e resultados estão sanitizados em `network-probes.json`. O MUN-03 não foi sondado: sem ID/range autorizado da planilha, uma requisição ao serviço genérico não validaria acesso ao recurso privado.
+
+Em 2026-12-05, o probe P24 repetiu a leitura da documentação FED-02; o proxy voltou a responder 403 ao túnel CONNECT antes de TLS, sem observar o servidor Transferegov.
 
 Os links abaixo vieram do catálogo e das specs do projeto. Eles não foram abertos nesta execução. Por isso os manifests marcam `documentation_accessed_in_this_run: false`, `source_server_status: NOT_OBSERVED`, `verified_endpoints: []`, licença, autenticação, paginação e quotas como desconhecidas, e mantêm ingestão automática desabilitada. Os campos e chaves propostos estão marcados como candidatos não verificados. `required_in_fixture` quer dizer apenas que o campo aparece no fixture sintético local.
 
