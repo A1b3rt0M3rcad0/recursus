@@ -45,10 +45,10 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 ## Critérios de aceite
 - [x] Contrato documentado e validado com kin-openapi/OpenAPI 3.1; sem retorno de raw privado não autorizado.
 - [x] Testes específicos executados e evidenciados, sem regressões.
-- [x] Lint/build/CI locais aprovados no candidato local; documentação e contratos atualizados. CI hospedado e gates de revisão seguem para a PR.
-- [ ] **Q01 —** Revisão de Standards/código por agente independente; achados resolvidos e rechecados.
-- [ ] **Q02 —** Revisão de Spec/aceite e validação independente; confirmar escopo, testes e smoke no HEAD atual.
-- [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
+- [x] Lint/build/CI locais aprovados no candidato local; documentação e contratos atualizados. CI hospedado #47582052514 também passou integralmente no HEAD `c0eb9407513a2413364d4b8a67cf228c2546198e`; checks `application` e `secrets` PASS.
+- [x] **Q01 —** Rechecagem Standards independente PASS no HEAD `c0eb9407513a2413364d4b8a67cf228c2546198e`; dois achados P2 resolvidos, sem P1/P2 restante.
+- [x] **Q02 —** Rechecagem Spec independente PASS no HEAD `c0eb9407513a2413364d4b8a67cf228c2546198e`; recibo do smoke CSV alinhado aos campos realmente validados.
+- [x] **Q03 —** PR #54 está Ready for review, checks hospedados verdes e recibos registram base/head completos; validador independente confirmou PASS no HEAD `c0eb9407513a2413364d4b8a67cf228c2546198e`.
 
 ## Integração e encerramento (exclusivo do orquestrador)
 - [ ] **M01 —** Autorização humana explícita para esta PR e HEAD SHA registrada; base conferida e nenhum check/review obsoleto.
@@ -62,5 +62,7 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 Tickets posteriores, alterações em sistemas externos não autorizadas e qualquer publicação de dados internos.
 
 ## Rechecagem de qualidade
-- Q01 encontrou que o CSV precisava registrar corte, cobertura, filtros e moeda e incluir BOM UTF-8. O CSV agora inicia com BOM e uma linha JSON `# recursus_metadata`; testes conferem os campos. Rechecagem Standards no novo HEAD pendente.
-- Q02 encontrou lacunas de filtros, cobertura do catálogo, `details` em erros e validação real do OpenAPI. Esses itens foram implementados/testados; rechecagem Spec independente no novo HEAD pendente.
+- Q01 encontrou que o CSV precisava registrar corte, cobertura, filtros e moeda e incluir BOM UTF-8. O CSV agora inicia com BOM e uma linha JSON `# recursus_metadata`; testes conferem os campos. Standards rechecado e aprovado no HEAD `c0eb9407513a2413364d4b8a67cf228c2546198e`.
+- Q01 também encontrou que `updated_since` omitia atualização de alocações visíveis e que o contrato não documentava 500. O filtro agora inclui `allocation.updated_at`, há regressão Postgres no smoke e todas as cinco rotas declaram `500 InternalError` associado a `APIError`; Standards rechecado sem achados restantes no HEAD acima.
+- Q02 encontrou lacunas de filtros, cobertura do catálogo, `details` em erros e validação real do OpenAPI. Esses itens foram implementados/testados; Spec rechecado e aprovado no HEAD acima.
+- O smoke valida BOM, cutoff, BRL, filtros efetivos e cobertura do CSV. Neutralização de fórmula é verificada por teste HTTP unitário. Gitleaks 8.30.1 passou; `.gitleaksignore` contém somente dois fingerprints históricos específicos dos identificadores sintéticos de fixture, agora encurtados.
