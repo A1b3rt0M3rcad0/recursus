@@ -26,6 +26,12 @@
           { "$ref": "#/components/parameters/exerciseTo" },
           { "$ref": "#/components/parameters/organization" },
           { "$ref": "#/components/parameters/authorID" },
+          { "$ref": "#/components/parameters/amendmentType" },
+          { "$ref": "#/components/parameters/status" },
+          { "$ref": "#/components/parameters/beneficiary" },
+          { "$ref": "#/components/parameters/object" },
+          { "$ref": "#/components/parameters/sourceID" },
+          { "$ref": "#/components/parameters/updatedSince" },
           { "$ref": "#/components/parameters/query" },
           { "$ref": "#/components/parameters/periodFrom" },
           { "$ref": "#/components/parameters/periodTo" },
@@ -73,6 +79,12 @@
           { "$ref": "#/components/parameters/exerciseTo" },
           { "$ref": "#/components/parameters/organization" },
           { "$ref": "#/components/parameters/authorID" },
+          { "$ref": "#/components/parameters/amendmentType" },
+          { "$ref": "#/components/parameters/status" },
+          { "$ref": "#/components/parameters/beneficiary" },
+          { "$ref": "#/components/parameters/object" },
+          { "$ref": "#/components/parameters/sourceID" },
+          { "$ref": "#/components/parameters/updatedSince" },
           { "$ref": "#/components/parameters/query" },
           { "$ref": "#/components/parameters/periodFrom" },
           { "$ref": "#/components/parameters/periodTo" }
@@ -108,7 +120,7 @@
       "get": {
         "operationId": "exportAmendmentsCSV",
         "summary": "Exporta no máximo uma página CSV de emendas canônicas",
-        "description": "Requer o escopo funding:read. Limitado a uma página de até 100 linhas; células iniciadas por caracteres de fórmula são escapadas.",
+        "description": "Requer o escopo funding:read. Limitado a uma página de até 100 linhas; células iniciadas por caracteres de fórmula são escapadas. O CSV começa com BOM UTF-8 e linha # recursus_metadata com JSON contendo as_of, currency, filtros efetivos e coverage.",
         "parameters": [
           { "$ref": "#/components/parameters/originSphere" },
           { "$ref": "#/components/parameters/uf" },
@@ -118,6 +130,12 @@
           { "$ref": "#/components/parameters/exerciseTo" },
           { "$ref": "#/components/parameters/organization" },
           { "$ref": "#/components/parameters/authorID" },
+          { "$ref": "#/components/parameters/amendmentType" },
+          { "$ref": "#/components/parameters/status" },
+          { "$ref": "#/components/parameters/beneficiary" },
+          { "$ref": "#/components/parameters/object" },
+          { "$ref": "#/components/parameters/sourceID" },
+          { "$ref": "#/components/parameters/updatedSince" },
           { "$ref": "#/components/parameters/query" },
           { "$ref": "#/components/parameters/periodFrom" },
           { "$ref": "#/components/parameters/periodTo" },
@@ -126,7 +144,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Arquivo CSV UTF-8 sanitizado para planilhas; X-Next-Cursor é definido quando há próxima página.",
+            "description": "Arquivo CSV UTF-8 com BOM e linha de metadados de reprodução (data de corte, BRL, filtros efetivos e cobertura); X-Next-Cursor é definido quando há próxima página.",
             "headers": {
               "X-Next-Cursor": { "schema": { "type": "string" } }
             },
@@ -154,6 +172,12 @@
       "exerciseTo": { "name": "exercise_to", "in": "query", "schema": { "type": "integer", "minimum": 1800, "maximum": 9999 } },
       "organization": { "name": "organization", "in": "query", "schema": { "type": "string", "maxLength": 128 } },
       "authorID": { "name": "author_id", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+      "amendmentType": { "name": "amendment_type", "in": "query", "description": "Modalidade/tipo canônico da emenda, comparação sem acentos.", "schema": { "type": "string", "maxLength": 128 } },
+      "status": { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["proposed", "authorized", "blocked", "cancelled", "unknown"] } },
+      "beneficiary": { "name": "beneficiary", "in": "query", "description": "Trecho do nome da entidade beneficiária, sem acentos.", "schema": { "type": "string", "maxLength": 128 } },
+      "object": { "name": "object", "in": "query", "description": "Trecho do objeto da emenda/alocação, sem acentos.", "schema": { "type": "string", "maxLength": 250 } },
+      "sourceID": { "name": "source_id", "in": "query", "description": "ID da fonte associada à observação canônica da emenda.", "schema": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$" } },
+      "updatedSince": { "name": "updated_since", "in": "query", "description": "Limita às emendas atualizadas neste instante ou depois dele.", "schema": { "type": "string", "format": "date-time" } },
       "query": { "name": "query", "in": "query", "description": "Busca textual sem distinção de acentos em códigos, objetos, autores, instrumentos e entidades.", "schema": { "type": "string", "maxLength": 250 } },
       "periodFrom": { "name": "period_from", "in": "query", "description": "Data inicial inclusiva. Informe junto com period_to.", "schema": { "type": "string", "format": "date" } },
       "periodTo": { "name": "period_to", "in": "query", "description": "Data final inclusiva. Informe junto com period_from.", "schema": { "type": "string", "format": "date" } },
@@ -173,8 +197,8 @@
     },
     "schemas": {
       "APIError": {
-        "type": "object", "additionalProperties": false, "required": ["code", "message", "request_id"],
-        "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "request_id": { "type": "string" } }
+        "type": "object", "additionalProperties": false, "required": ["code", "message", "request_id", "details"],
+        "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "request_id": { "type": "string" }, "details": { "type": "object", "additionalProperties": true } }
       },
       "AmendmentList": {
         "type": "object", "additionalProperties": false, "required": ["items", "total", "next_cursor", "as_of", "metrics", "coverage"],
@@ -193,8 +217,12 @@
         "properties": { "total": { "type": "integer", "minimum": 0 }, "as_of": { "type": "string", "format": "date-time" }, "metrics": { "$ref": "#/components/schemas/Metrics" }, "coverage": { "$ref": "#/components/schemas/Coverage" } }
       },
       "SourceList": {
-        "type": "object", "additionalProperties": false, "required": ["items", "next_cursor", "as_of"],
-        "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Source" } }, "next_cursor": { "type": "string" }, "as_of": { "type": "string", "format": "date-time" } }
+        "type": "object", "additionalProperties": false, "required": ["items", "next_cursor", "as_of", "coverage"],
+        "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Source" } }, "next_cursor": { "type": "string" }, "as_of": { "type": "string", "format": "date-time" }, "coverage": { "$ref": "#/components/schemas/SourceCatalogCoverage" } }
+      },
+      "SourceCatalogCoverage": {
+        "type": "object", "additionalProperties": false, "required": ["source_count", "verified_adapters", "unverified_adapters"],
+        "properties": { "source_count": { "type": "integer", "minimum": 0 }, "verified_adapters": { "type": "integer", "minimum": 0 }, "unverified_adapters": { "type": "integer", "minimum": 0 } }
       },
       "Source": {
         "type": "object", "additionalProperties": false, "required": ["id", "name", "scope", "discovery_status", "official_url", "proposed_method", "adapter_verified", "created_at"],

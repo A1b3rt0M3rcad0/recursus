@@ -16,10 +16,10 @@ REST API de consulta e fontes. Implementar apenas a capacidade deste ticket, reu
 Implementar OpenAPI, list/detail/summary/sources, paginação, erros e export; contratos de domínio específicos.
 
 ## Implementação
-- [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
+- [x] **I01 — Preparação:** base `ff6f48d5d5a7e4bca00a63c2a17b4254d49d7618` contém os merges #8 e #22 e CI pós-merge PASS; worktree exclusiva `/workspace/recursos-wt-R-021`; branch `feat/R-021-rest-query-sources`; contrato/escopo revisados. Project v2 sem acesso para atualizar/readback do card.
 - [x] **I02 —** `GET /v1/amendments`, `GET /v1/amendments/{amendmentID}`, `GET /v1/summary`, `GET /v1/sources` e `GET /v1/amendments/export.csv`; contrato versionado em `contracts/openapi.v1.json`.
-- [x] **I03 —** `funding:read` obrigatório e auditado; filtros estritos, limite 1–100, cursor, escopo municipal derivado da claim, erros padronizados, catálogo e export sem metadata/raw; CSV neutraliza células de fórmula.
-- [x] **I04 —** Testes do schema, autorização/território, erros, CSV, metadata e smoke Postgres verificam paridade do resumo com a query canônica; sem retorno de artefatos brutos.
+- [x] **I03 —** `funding:read` obrigatório e auditado; filtros estritos (IBGE, esfera, exercício, autor, organização, texto, modalidade, status, beneficiário, objeto, datas, fonte e atualização), limite 1–100, cursor, território da claim, erros com `details`, catálogo com cobertura e export sem metadata/raw; CSV neutraliza fórmulas.
+- [x] **I04 —** OpenAPI 3.1 validado com kin-openapi; testes cobrem rotas/schemas, autorização/território, filtros, erros, CSV, metadata/cobertura e smoke Postgres de paridade com a query canônica; sem retorno de artefatos brutos.
 
 **Fronteira indicativa de escrita:** interfaces/rest, OpenAPI. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 
@@ -29,23 +29,23 @@ Implementar OpenAPI, list/detail/summary/sources, paginação, erros e export; c
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [x] **T01 —** `make GO_DOCKER_ARGS='-e GOPROXY=off' NPM_CACHE=/workspace/recursos-wt-R-020/.cache/npm ci` PASS; inclui `go test -race ./cmd/... ./internal/...`, lint/vet, build, web test/build, auditoria, documentação e migrações.
-- [x] **T02 —** Testes cobrem scope `funding:read`, claim municipal, denial/audit, parâmetros desconhecidos/repetidos, detail fora do escopo, export CSV contra formula injection, redaction de metadata e paginação de fontes. `make query-smoke` PASS exercitando rotas com PostgreSQL sintético e paridade dos KPIs.
+- [x] **T01 —** Em Docker `golang:1.27.4-bookworm`, `GOPROXY=off`: `go test ./internal/application/queries ./internal/application/sources ./internal/infra/postgres ./internal/transport/httpapi ./cmd/query-smoke` PASS; `make query-smoke` PASS; `DOCKER_HOST=unix:///var/run/docker.sock make GO_DOCKER_ARGS='-e GOPROXY=off' NPM_CACHE=/workspace/recursos-wt-R-020/.cache/npm ci` PASS (exit 0) no candidato local.
+- [x] **T02 —** Testes cobrem scope `funding:read`, claim municipal, denial/audit, filtros inválidos e dedicados, detalhe fora do escopo, metadata/cobertura, export com BOM/metadados, formula injection e OpenAPI 3.1.
 
 Schema request/response, scopes, filtros, ordenação, limites, export seguro.
 
 ## Smoke e evidência
-- [x] **S01 —** `make query-smoke` PASS no HEAD local; fixtures sintéticas exercitam list/detail/summary/source/CSV, filtro territorial, KPI e redaction.
+- [x] **S01 —** `make query-smoke` PASS em PostgreSQL; fixtures sintéticas exercitam list/detail/summary/source/CSV, filtro territorial, KPI/redaction e filtro positivo/negativo de proveniência canônica.
 
-Execução integral local: `make GO_DOCKER_ARGS='-e GOPROXY=off' NPM_CACHE=/workspace/recursos-wt-R-020/.cache/npm ci` terminou com exit code 0 no HEAD local; `sha256sum -c MANIFEST.sha256` PASS em `docs/planning/recursos`; `git diff --check` PASS. A validação REST é sintética, sem alegação de integração com fontes oficiais.
+Execução de `make query-smoke` PASS com PostgreSQL isolado, exercitando os filtros individuais e combinados, rotas REST, catálogo/cobertura, BOM/metadados/segurança do CSV, território e paridade do KPI. A validação é sintética, sem alegação de integração com fontes oficiais.
 
 Consultar recorte e reproduzir KPI na API.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.
 
 ## Critérios de aceite
-- [x] Contrato documentado e validado; sem retorno de raw privado não autorizado.
+- [x] Contrato documentado e validado com kin-openapi/OpenAPI 3.1; sem retorno de raw privado não autorizado.
 - [x] Testes específicos executados e evidenciados, sem regressões.
-- [x] Lint/build/CI locais aprovados; documentação e contratos atualizados. CI hospedado e gates de revisão permanecem para a PR.
+- [x] Lint/build/CI locais aprovados no candidato local; documentação e contratos atualizados. CI hospedado e gates de revisão seguem para a PR.
 - [ ] **Q01 —** Revisão de Standards/código por agente independente; achados resolvidos e rechecados.
 - [ ] **Q02 —** Revisão de Spec/aceite e validação independente; confirmar escopo, testes e smoke no HEAD atual.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
@@ -60,3 +60,7 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 
 ## Fora de escopo
 Tickets posteriores, alterações em sistemas externos não autorizadas e qualquer publicação de dados internos.
+
+## Rechecagem de qualidade
+- Q01 encontrou que o CSV precisava registrar corte, cobertura, filtros e moeda e incluir BOM UTF-8. O CSV agora inicia com BOM e uma linha JSON `# recursus_metadata`; testes conferem os campos. Rechecagem Standards no novo HEAD pendente.
+- Q02 encontrou lacunas de filtros, cobertura do catálogo, `details` em erros e validação real do OpenAPI. Esses itens foram implementados/testados; rechecagem Spec independente no novo HEAD pendente.

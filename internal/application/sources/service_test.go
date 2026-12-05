@@ -77,7 +77,7 @@ func (repository *fakeRepository) GetSource(_ context.Context, id string) (domai
 	return source, nil
 }
 
-func (repository *fakeRepository) ListSources(_ context.Context, afterID string, limit int) ([]domainsources.DataSource, time.Time, error) {
+func (repository *fakeRepository) ListSources(_ context.Context, afterID string, limit int) ([]domainsources.DataSource, time.Time, SourceCatalogCoverage, error) {
 	repository.listSourceCalls++
 	ids := make([]string, 0, len(repository.sources))
 	for id := range repository.sources {
@@ -93,7 +93,14 @@ func (repository *fakeRepository) ListSources(_ context.Context, afterID string,
 		}
 		items = append(items, repository.sources[id])
 	}
-	return items, time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC), nil
+	coverage := SourceCatalogCoverage{SourceCount: int64(len(repository.sources))}
+	for _, source := range repository.sources {
+		if source.AdapterVerified {
+			coverage.VerifiedAdapters++
+		}
+	}
+	coverage.Unverified = coverage.SourceCount - coverage.VerifiedAdapters
+	return items, time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC), coverage, nil
 }
 
 func (repository *fakeRepository) GetDataset(_ context.Context, sourceID, datasetID string) (domainsources.Dataset, error) {
@@ -655,7 +662,8 @@ func TestListSourcesUsesFundingReadAndStableCursorWithoutMetadata(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Items) != 2 || first.Items[0].ID != "SYNTHETIC-A" || first.Items[1].ID != "SYNTHETIC-B" || first.NextCursor == "" || first.AsOf.IsZero() {
+	if len(first.Items) != 2 || first.Items[0].ID != "SYNTHETIC-A" || first.Items[1].ID != "SYNTHETIC-B" || first.NextCursor == "" || first.AsOf.IsZero() ||
+		first.Coverage.SourceCount != 3 || first.Coverage.VerifiedAdapters+first.Coverage.Unverified != first.Coverage.SourceCount {
 		t.Fatalf("unexpected first source page: %#v", first)
 	}
 	if len(first.Items[0].Metadata) != 0 {

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -79,7 +80,20 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 			if result.NextCursor != "" {
 				c.Header("X-Next-Cursor", result.NextCursor)
 			}
+			c.Writer.Write([]byte{0xef, 0xbb, 0xbf})
 			writer := csv.NewWriter(c.Writer)
+			metadata, err := json.Marshal(struct {
+				SchemaVersion string           `json:"schema_version"`
+				AsOf          time.Time        `json:"as_of"`
+				Currency      string           `json:"currency"`
+				Filters       queries.Filters  `json:"filters"`
+				Coverage      queries.Coverage `json:"coverage"`
+			}{SchemaVersion: "1", AsOf: result.AsOf.UTC(), Currency: "BRL", Filters: filters, Coverage: result.Coverage})
+			if err != nil {
+				writeReadAPIError(c, auditSink, "amendment.export", "amendment", "", err)
+				return
+			}
+			_ = writer.Write([]string{"# recursus_metadata", string(metadata)})
 			_ = writer.Write([]string{"id", "origin_sphere", "origin_jurisdiction", "budget_year", "official_code", "provisional_key", "type", "object_original", "status", "authorized_amount", "destined_amount", "authors"})
 			for _, item := range result.Items {
 				row := []string{
@@ -202,8 +216,9 @@ func parseReadQuery(values url.Values, withPaging bool) (queries.Filters, int, s
 	allowed := map[string]bool{
 		"origin_sphere": true, "uf": true, "municipality_ibge": true,
 		"budget_year": true, "exercise_from": true, "exercise_to": true,
-		"organization": true, "author_id": true, "query": true,
-		"period_from": true, "period_to": true,
+		"organization": true, "author_id": true, "query": true, "amendment_type": true,
+		"status": true, "beneficiary": true, "object": true, "source_id": true,
+		"updated_since": true, "period_from": true, "period_to": true,
 	}
 	if withPaging {
 		allowed["limit"], allowed["cursor"] = true, true
@@ -215,6 +230,8 @@ func parseReadQuery(values url.Values, withPaging bool) (queries.Filters, int, s
 	filters := queries.Filters{
 		OriginSphere: get("origin_sphere"), UF: get("uf"), Municipality: get("municipality_ibge"),
 		Organization: get("organization"), AuthorID: get("author_id"), Query: get("query"),
+		AmendmentType: get("amendment_type"), Status: get("status"), Beneficiary: get("beneficiary"),
+		Object: get("object"), SourceID: get("source_id"),
 	}
 	var err error
 	if filters.ExerciseFrom, err = parseOptionalInt(get("exercise_from")); err != nil {
@@ -238,7 +255,13 @@ func parseReadQuery(values url.Values, withPaging bool) (queries.Filters, int, s
 		(values.Has("exercise_to") && get("exercise_to") == "") ||
 		(values.Has("author_id") && get("author_id") == "") ||
 		(values.Has("period_from") && get("period_from") == "") ||
-		(values.Has("period_to") && get("period_to") == "") {
+		(values.Has("period_to") && get("period_to") == "") ||
+		(values.Has("amendment_type") && get("amendment_type") == "") ||
+		(values.Has("status") && get("status") == "") ||
+		(values.Has("beneficiary") && get("beneficiary") == "") ||
+		(values.Has("object") && get("object") == "") ||
+		(values.Has("source_id") && get("source_id") == "") ||
+		(values.Has("updated_since") && get("updated_since") == "") {
 		return queries.Filters{}, 0, "", queries.ErrInvalidRequest
 	}
 	if get("period_from") != "" {
@@ -255,6 +278,13 @@ func parseReadQuery(values url.Values, withPaging bool) (queries.Filters, int, s
 		}
 		filters.PeriodTo = &date
 	}
+	if get("updated_since") != "" {
+		updatedSince, parseErr := time.Parse(time.RFC3339Nano, get("updated_since"))
+		if parseErr != nil {
+			return queries.Filters{}, 0, "", queries.ErrInvalidRequest
+		}
+		filters.UpdatedSince = &updatedSince
+	}
 	limit, cursor := 0, ""
 	if withPaging {
 		limit, err = parseLimit(get("limit"))
@@ -265,6 +295,10 @@ func parseReadQuery(values url.Values, withPaging bool) (queries.Filters, int, s
 			return queries.Filters{}, 0, "", queries.ErrInvalidRequest
 		}
 		cursor = get("cursor")
+	}
+	filters, err = queries.NormalizeFilters(filters)
+	if err != nil {
+		return queries.Filters{}, 0, "", err
 	}
 	return filters, limit, cursor, nil
 }

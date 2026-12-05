@@ -22,6 +22,7 @@ var (
 	ErrInvalidCursor  = errors.New("invalid or stale canonical query cursor")
 	uuidPattern       = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	ibgePattern       = regexp.MustCompile(`^[0-9]{7}$`)
+	sourceIDPattern   = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
 )
 
 const (
@@ -32,17 +33,23 @@ const (
 )
 
 type Filters struct {
-	AmendmentID  string     `json:"amendment_id,omitempty"`
-	OriginSphere string     `json:"origin_sphere,omitempty"`
-	UF           string     `json:"uf,omitempty"`
-	Municipality string     `json:"municipality_ibge,omitempty"`
-	ExerciseFrom int        `json:"exercise_from,omitempty"`
-	ExerciseTo   int        `json:"exercise_to,omitempty"`
-	Organization string     `json:"organization,omitempty"`
-	AuthorID     string     `json:"author_id,omitempty"`
-	Query        string     `json:"query,omitempty"`
-	PeriodFrom   *time.Time `json:"period_from,omitempty"`
-	PeriodTo     *time.Time `json:"period_to,omitempty"`
+	AmendmentID   string     `json:"amendment_id,omitempty"`
+	OriginSphere  string     `json:"origin_sphere,omitempty"`
+	UF            string     `json:"uf,omitempty"`
+	Municipality  string     `json:"municipality_ibge,omitempty"`
+	ExerciseFrom  int        `json:"exercise_from,omitempty"`
+	ExerciseTo    int        `json:"exercise_to,omitempty"`
+	Organization  string     `json:"organization,omitempty"`
+	AuthorID      string     `json:"author_id,omitempty"`
+	Query         string     `json:"query,omitempty"`
+	AmendmentType string     `json:"amendment_type,omitempty"`
+	Status        string     `json:"status,omitempty"`
+	Beneficiary   string     `json:"beneficiary,omitempty"`
+	Object        string     `json:"object,omitempty"`
+	SourceID      string     `json:"source_id,omitempty"`
+	UpdatedSince  *time.Time `json:"updated_since,omitempty"`
+	PeriodFrom    *time.Time `json:"period_from,omitempty"`
+	PeriodTo      *time.Time `json:"period_to,omitempty"`
 }
 
 type Request struct {
@@ -154,7 +161,7 @@ type Service struct{ repository Repository }
 func NewService(repository Repository) Service { return Service{repository: repository} }
 
 func (service Service) Search(ctx context.Context, request Request) (Result, error) {
-	filters, err := normalizeAndValidate(request.Filters)
+	filters, err := NormalizeFilters(request.Filters)
 	if err != nil || ctx == nil || service.repository == nil {
 		return Result{}, ErrInvalidRequest
 	}
@@ -197,6 +204,10 @@ func (service Service) Search(ctx context.Context, request Request) (Result, err
 	return result, nil
 }
 
+func NormalizeFilters(filters Filters) (Filters, error) {
+	return normalizeAndValidate(filters)
+}
+
 func normalizeAndValidate(filters Filters) (Filters, error) {
 	filters.AmendmentID = strings.ToLower(strings.TrimSpace(filters.AmendmentID))
 	if filters.AmendmentID != "" && !uuidPattern.MatchString(filters.AmendmentID) {
@@ -221,7 +232,19 @@ func normalizeAndValidate(filters Filters) (Filters, error) {
 	}
 	filters.Organization = normalizeSearch(filters.Organization)
 	filters.Query = normalizeSearch(filters.Query)
-	if utf8RuneCount(filters.Organization) > 128 || utf8RuneCount(filters.Query) > MaxQueryRunes {
+	filters.AmendmentType = normalizeSearch(filters.AmendmentType)
+	filters.Beneficiary = normalizeSearch(filters.Beneficiary)
+	filters.Object = normalizeSearch(filters.Object)
+	filters.Status = strings.ToLower(strings.TrimSpace(filters.Status))
+	if filters.Status != "" && filters.Status != "proposed" && filters.Status != "authorized" && filters.Status != "blocked" && filters.Status != "cancelled" && filters.Status != "unknown" {
+		return Filters{}, ErrInvalidRequest
+	}
+	filters.SourceID = strings.TrimSpace(filters.SourceID)
+	if filters.SourceID != "" && !sourceIDPattern.MatchString(filters.SourceID) {
+		return Filters{}, ErrInvalidRequest
+	}
+	if utf8RuneCount(filters.Organization) > 128 || utf8RuneCount(filters.Query) > MaxQueryRunes ||
+		utf8RuneCount(filters.AmendmentType) > 128 || utf8RuneCount(filters.Beneficiary) > 128 || utf8RuneCount(filters.Object) > MaxQueryRunes {
 		return Filters{}, ErrInvalidRequest
 	}
 	filters.AuthorID = strings.ToLower(strings.TrimSpace(filters.AuthorID))
@@ -230,6 +253,10 @@ func normalizeAndValidate(filters Filters) (Filters, error) {
 	}
 	filters.PeriodFrom = normalizeDate(filters.PeriodFrom)
 	filters.PeriodTo = normalizeDate(filters.PeriodTo)
+	if filters.UpdatedSince != nil {
+		updatedSince := filters.UpdatedSince.UTC()
+		filters.UpdatedSince = &updatedSince
+	}
 	if (filters.PeriodFrom == nil) != (filters.PeriodTo == nil) ||
 		filters.PeriodFrom != nil && filters.PeriodFrom.After(*filters.PeriodTo) {
 		return Filters{}, ErrInvalidRequest

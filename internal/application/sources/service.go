@@ -22,7 +22,7 @@ type Repository interface {
 	RegisterSource(context.Context, domainsources.DataSource, audit.Event) error
 	RegisterDataset(context.Context, domainsources.Dataset, audit.Event) error
 	GetSource(context.Context, string) (domainsources.DataSource, error)
-	ListSources(context.Context, string, int) ([]domainsources.DataSource, time.Time, error)
+	ListSources(context.Context, string, int) ([]domainsources.DataSource, time.Time, SourceCatalogCoverage, error)
 	GetDataset(context.Context, string, string) (domainsources.Dataset, error)
 	StoreArtifact(context.Context, domainsources.RawArtifact, domainsources.Observation, authorization.TenantAccess, audit.Event) (domainsources.IngestResult, error)
 	StoreObservation(context.Context, string, domainsources.Observation, authorization.TenantAccess, audit.Event) (domainsources.Observation, bool, error)
@@ -59,6 +59,13 @@ type SourcePage struct {
 	Items      []domainsources.DataSource `json:"items"`
 	NextCursor string                     `json:"next_cursor"`
 	AsOf       time.Time                  `json:"as_of"`
+	Coverage   SourceCatalogCoverage      `json:"coverage"`
+}
+
+type SourceCatalogCoverage struct {
+	SourceCount      int64 `json:"source_count"`
+	VerifiedAdapters int64 `json:"verified_adapters"`
+	Unverified       int64 `json:"unverified_adapters"`
 }
 
 type sourceCursor struct {
@@ -166,7 +173,7 @@ func (service Service) ListSources(ctx context.Context, principal authorization.
 	if err != nil {
 		return SourcePage{}, err
 	}
-	items, asOf, err := service.repository.ListSources(ctx, afterID, limit+1)
+	items, asOf, coverage, err := service.repository.ListSources(ctx, afterID, limit+1)
 	if err != nil {
 		return SourcePage{}, err
 	}
@@ -180,7 +187,7 @@ func (service Service) ListSources(ctx context.Context, principal authorization.
 	for index := range items {
 		items[index].Metadata = nil
 	}
-	page := SourcePage{Items: items, AsOf: asOf.UTC()}
+	page := SourcePage{Items: items, AsOf: asOf.UTC(), Coverage: coverage}
 	if hasMore && len(items) > 0 {
 		page.NextCursor, err = encodeSourceCursor(items[len(items)-1].ID)
 		if err != nil {

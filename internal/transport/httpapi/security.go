@@ -254,8 +254,9 @@ func requestIDMiddleware() gin.HandlerFunc {
 
 func writeAPIError(c *gin.Context, status int, code, message string) {
 	c.JSON(status, struct {
-		Code      string `json:"code"`
-		Message   string `json:"message"`
-		RequestID string `json:"request_id"`
-	}{Code: code, Message: message, RequestID: requestID(c)})
+		Code      string         `json:"code"`
+		Message   string         `json:"message"`
+		RequestID string         `json:"request_id"`
+		Details   map[string]any `json:"details"`
+	}{Code: code, Message: message, RequestID: requestID(c), Details: map[string]any{}})
 }

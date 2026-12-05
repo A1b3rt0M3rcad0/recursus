@@ -5,6 +5,7 @@ import (
 	"crypto/rsa"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,7 @@ import (
 	sourceapplication "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
 	domainsources "github.com/A1b3rt0M3rcad0/recursus/internal/domain/sources"
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
 )
 
@@ -62,13 +64,16 @@ func TestReadAPIRoutesShareCanonicalFiltersAndPrincipalTerritory(t *testing.T) {
 	}}
 	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog, nil, nil, nil, nil, query, nil)
 
-	list := performReadRequest(router, http.MethodGet, "/v1/amendments?origin_sphere=municipal&uf=SC&municipality_ibge=3550308&budget_year=2025&limit=1", token)
+	list := performReadRequest(router, http.MethodGet, "/v1/amendments?origin_sphere=municipal&uf=SC&municipality_ibge=3550308&budget_year=2025&amendment_type=transfer&status=authorized&beneficiary=Prefeitura&object=Hospital&source_id=SOURCE-A&updated_since=2026-01-02T03%3A04%3A05Z&limit=1", token)
 	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"total":1`) {
 		t.Fatalf("list status/body = %d %q", list.Code, list.Body.String())
 	}
 	if len(query.requests) != 1 || query.requests[0].Filters.Municipality != "4207304" ||
 		query.requests[0].Filters.OriginSphere != "municipal" || query.requests[0].Filters.UF != "SC" ||
-		query.requests[0].Filters.ExerciseFrom != 2025 || query.requests[0].Filters.ExerciseTo != 2025 || query.requests[0].Limit != 1 {
+		query.requests[0].Filters.ExerciseFrom != 2025 || query.requests[0].Filters.ExerciseTo != 2025 || query.requests[0].Limit != 1 ||
+		query.requests[0].Filters.AmendmentType != "transfer" || query.requests[0].Filters.Status != "authorized" ||
+		query.requests[0].Filters.Beneficiary != "prefeitura" || query.requests[0].Filters.Object != "hospital" ||
+		query.requests[0].Filters.SourceID != "SOURCE-A" || query.requests[0].Filters.UpdatedSince == nil {
 		t.Fatalf("list filters did not apply canonical parsing and principal territory: %#v", query.requests)
 	}
 
@@ -101,7 +106,7 @@ func TestReadAPIRoutesRejectMissingScopeMalformedQueriesAndOutOfScopeDetail(t *t
 	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog, nil, nil, nil, nil, query, nil)
 
 	denied := performReadRequest(router, http.MethodGet, "/v1/amendments", tenantToken)
-	if denied.Code != http.StatusForbidden || len(query.requests) != 0 {
+	if denied.Code != http.StatusForbidden || len(query.requests) != 0 || !strings.Contains(denied.Body.String(), `"details":{}`) {
 		t.Fatalf("missing funding scope status=%d query calls=%d", denied.Code, len(query.requests))
 	}
 	repeated := performReadRequest(router, http.MethodGet, "/v1/amendments?limit=1&limit=2", publicToken)
@@ -112,11 +117,15 @@ func TestReadAPIRoutesRejectMissingScopeMalformedQueriesAndOutOfScopeDetail(t *t
 	if unknown.Code != http.StatusBadRequest || len(query.requests) != 0 {
 		t.Fatalf("unknown query parameter status=%d query calls=%d body=%q", unknown.Code, len(query.requests), unknown.Body.String())
 	}
+	badTimestamp := performReadRequest(router, http.MethodGet, "/v1/summary?updated_since=last-week", publicToken)
+	if badTimestamp.Code != http.StatusBadRequest || !strings.Contains(badTimestamp.Body.String(), `"details":{}`) || len(query.requests) != 0 {
+		t.Fatalf("invalid updated_since status=%d query calls=%d body=%q", badTimestamp.Code, len(query.requests), badTimestamp.Body.String())
+	}
 	notFound := performReadRequest(router, http.MethodGet, "/v1/amendments/"+readAmendmentID, publicToken)
 	if notFound.Code != http.StatusNotFound || len(query.requests) != 1 {
 		t.Fatalf("out-of-scope detail status=%d query calls=%d", notFound.Code, len(query.requests))
 	}
-	if len(auditLog.events) != 4 || auditLog.events[0].Outcome != "denied" || auditLog.events[1].ReasonCode != "invalid_request" {
+	if len(auditLog.events) != 5 || auditLog.events[0].Outcome != "denied" || auditLog.events[1].ReasonCode != "invalid_request" {
 		t.Fatalf("denials were not audited consistently: %#v", auditLog.events)
 	}
 }
@@ -130,26 +139,45 @@ func TestSourceCatalogRouteRedactsMetadataAndCSVGuardsFormulaCells(t *testing.T)
 	query := &readQueryStub{result: queries.Result{Items: []queries.Amendment{{
 		ID: readAmendmentID, OriginSphere: "municipal", OriginJurisdiction: "SC", BudgetYear: 2025,
 		ObjectOriginal: readString(` =HYPERLINK("https://evil.invalid","click")`),
-	}}, Total: 1, NextCursor: "next"}}
+	}}, Total: 1, NextCursor: "next", AsOf: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
+		Coverage: queries.Coverage{EligibleAllocations: 7, SourceNamespaces: []string{"SYNTHETIC"}}}}
 	catalog := &sourceCatalogStub{page: sourceapplication.SourcePage{
 		Items:      []domainsources.DataSource{{ID: "SYNTHETIC", Name: "Synthetic source", Metadata: json.RawMessage(`{"internal_marker":"internal-marker"}`)}},
 		NextCursor: "next", AsOf: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
+		Coverage: sourceapplication.SourceCatalogCoverage{SourceCount: 13, VerifiedAdapters: 2, Unverified: 11},
 	}}
 	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog, nil, nil, nil, nil, query, catalog)
 
 	sources := performReadRequest(router, http.MethodGet, "/v1/sources?limit=1", token)
-	if sources.Code != http.StatusOK || strings.Contains(sources.Body.String(), "internal-marker") ||
+	if sources.Code != http.StatusOK || strings.Contains(sources.Body.String(), "internal-marker") || !strings.Contains(sources.Body.String(), `"coverage":{"source_count":13,"verified_adapters":2,"unverified_adapters":11}`) ||
 		catalog.calls != 1 || catalog.limit != 1 || !catalog.principal.HasScope(authorization.ScopeFundingRead) {
 		t.Fatalf("source catalog leaked metadata or missed paging: status=%d body=%q catalog=%#v", sources.Code, sources.Body.String(), catalog)
 	}
 
-	export := performReadRequest(router, http.MethodGet, "/v1/amendments/export.csv?limit=1", token)
+	export := performReadRequest(router, http.MethodGet, "/v1/amendments/export.csv?limit=1&status=%20AUTHORIZED%20&municipality_ibge=%204207304%20", token)
 	if export.Code != http.StatusOK || export.Header().Get("Content-Type") != "text/csv; charset=utf-8" || export.Header().Get("X-Next-Cursor") != "next" {
 		t.Fatalf("CSV status/headers mismatch: status=%d headers=%v body=%q", export.Code, export.Header(), export.Body.String())
 	}
-	rows, err := csv.NewReader(strings.NewReader(export.Body.String())).ReadAll()
-	if err != nil || len(rows) != 2 || !strings.HasPrefix(rows[1][7], "'") || !strings.HasPrefix(strings.TrimLeft(rows[1][7][1:], " \t\r\n"), "=") {
+	if !strings.HasPrefix(export.Body.String(), "\uFEFF") {
+		t.Fatal("CSV export is missing its UTF-8 BOM")
+	}
+	csvReader := csv.NewReader(strings.NewReader(strings.TrimPrefix(export.Body.String(), "\uFEFF")))
+	csvReader.FieldsPerRecord = -1
+	rows, err := csvReader.ReadAll()
+	if err != nil || len(rows) != 3 || rows[0][0] != "# recursus_metadata" || !strings.HasPrefix(rows[2][7], "'") || !strings.HasPrefix(strings.TrimLeft(rows[2][7][1:], " \t\r\n"), "=") {
 		t.Fatalf("CSV formula cell was not escaped: rows=%#v err=%v", rows, err)
+	}
+	var metadata struct {
+		SchemaVersion string           `json:"schema_version"`
+		AsOf          time.Time        `json:"as_of"`
+		Currency      string           `json:"currency"`
+		Filters       queries.Filters  `json:"filters"`
+		Coverage      queries.Coverage `json:"coverage"`
+	}
+	if err := json.Unmarshal([]byte(rows[0][1]), &metadata); err != nil || metadata.SchemaVersion != "1" || metadata.AsOf.IsZero() ||
+		metadata.Currency != "BRL" || metadata.Filters.Status != "authorized" || metadata.Filters.Municipality != "4207304" ||
+		metadata.Coverage.EligibleAllocations != 7 || len(metadata.Coverage.SourceNamespaces) != 1 || rows[1][0] != "id" {
+		t.Fatalf("CSV metadata missing cutoff, currency, effective filters, or coverage: %#v err=%v rows=%#v", metadata, err, rows)
 	}
 	if strings.Contains(export.Body.String(), "raw_artifact") || strings.Contains(export.Body.String(), "storage_key") || strings.Contains(export.Body.String(), "credential_ref") {
 		t.Fatalf("CSV exposed non-canonical/internal fields: %q", export.Body.String())
@@ -158,6 +186,14 @@ func TestSourceCatalogRouteRedactsMetadataAndCSVGuardsFormulaCells(t *testing.T)
 
 func TestReadAPIOpenAPISchemaMatchesImplementedRoutesAndSafeSourceFields(t *testing.T) {
 	path := filepath.Join("..", "..", "..", "docs", "planning", "recursos", "contracts", "openapi.v1.json")
+	loader := openapi3.NewLoader()
+	openAPIDocument, err := loader.LoadFromFile(path)
+	if err != nil {
+		t.Fatalf("OpenAPI 3.1 document failed to parse: %v", err)
+	}
+	if err := openAPIDocument.Validate(context.Background()); err != nil {
+		t.Fatalf("OpenAPI 3.1 validation failed: %v", err)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +227,23 @@ func TestReadAPIOpenAPISchemaMatchesImplementedRoutesAndSafeSourceFields(t *test
 		}
 	}
 	components := document["components"].(map[string]any)
+	parameters := components["parameters"].(map[string]any)
+	for _, name := range []string{"amendmentType", "status", "beneficiary", "object", "sourceID", "updatedSince"} {
+		if parameters[name] == nil {
+			t.Fatalf("OpenAPI is missing the %s query filter", name)
+		}
+	}
 	schemas := components["schemas"].(map[string]any)
+	errorSchema := schemas["APIError"].(map[string]any)
+	errorRequired := fmt.Sprint(errorSchema["required"])
+	if !strings.Contains(errorRequired, "details") {
+		t.Fatalf("OpenAPI error schema is missing details: %s", errorRequired)
+	}
+	sourceList := schemas["SourceList"].(map[string]any)
+	sourceListProps := sourceList["properties"].(map[string]any)
+	if sourceListProps["coverage"] == nil {
+		t.Fatal("OpenAPI source list is missing catalog coverage")
+	}
 	source := schemas["Source"].(map[string]any)
 	sourceProps := source["properties"].(map[string]any)
 	if sourceProps["metadata"] != nil || sourceProps["auth_ref"] != nil || sourceProps["storage_key"] != nil {
