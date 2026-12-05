@@ -123,7 +123,7 @@ func TestJSONRejectsDuplicateKeysAndNumericIdentifiers(t *testing.T) {
 	if !errors.Is(err, ErrInvalidFile) {
 		t.Fatalf("expected duplicate JSON key rejection, got %v", err)
 	}
-	result, err := Parse([]byte(`[{"id":123,"date":"2025-01-01","amount":"1.00"}]`), baseOptions("application/json"))
+	result, err := Parse([]byte(`[{"id":123,"date":"2025-01-01","amount":"1.00","note":null}]`), baseOptions("application/json"))
 	if err != nil {
 		t.Fatal(err)
 	}
