@@ -107,6 +107,13 @@
       ],
       "candidate_schema": [
         {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Import CSV requer código municipal explícito e consistente; não foi observado no export de origem."
+        },
+        {
           "name": "exercise",
           "type": "integer",
           "required_in_fixture": true,
@@ -209,6 +216,13 @@
         "Retificação altera o registro documentado; preservar ato anterior e relação, não assumir status atual por texto original."
       ],
       "candidate_schema": [
+        {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Import CSV requer código municipal explícito e consistente; não foi observado no export de origem."
+        },
         {
           "name": "act_id",
           "type": "string",
