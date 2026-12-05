@@ -67,7 +67,9 @@ CREATE TABLE financial_coverage (
  source_observation_id uuid REFERENCES observation,
  UNIQUE(namespace,external_key), CHECK(period_end>=period_start)
 );
-CREATE TABLE assertion (id uuid PRIMARY KEY, entity_type text NOT NULL, entity_id uuid NOT NULL, field text NOT NULL, observation_id uuid NOT NULL REFERENCES observation, value jsonb, selected boolean NOT NULL DEFAULT false, reason text, observed_at timestamptz NOT NULL);
+-- R-012 replaces the early assertion sketch with append-only, source-keyed assertions,
+-- versioned precedence policies and selections, identity groups, aliases and conflict views.
+-- See migrations/000009_identity_resolution.sql for the authoritative production DDL.
 CREATE TABLE reconciliation (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, state text NOT NULL, proposal jsonb NOT NULL, version bigint NOT NULL DEFAULT 1, created_by text NOT NULL, approved_by text, approved_version bigint, created_at timestamptz NOT NULL);
 CREATE TABLE evidence (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, reconciliation_id uuid REFERENCES reconciliation, observation_id uuid REFERENCES observation, external_locator jsonb, rationale text NOT NULL, created_at timestamptz NOT NULL);
 CREATE TABLE external_reference (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, system text NOT NULL, entity_type text NOT NULL, external_id text NOT NULL, snapshot_hash text, UNIQUE(tenant_id,system,entity_type,external_id), UNIQUE(tenant_id,id));
@@ -84,3 +86,62 @@ CREATE INDEX ix_assertion_entity ON assertion(entity_type,entity_id,field);
 -- Saldo é null se uma das coberturas recebida/paga estiver ausente ou não completa, ou houver evento local não atribuído.
 -- Completo sem linhas é 0.00; saldo negativo permanece sinalizado. Valores de transporte são strings decimais BRL.
 -- Este DDL continua sendo referência; schema de produção é definido pelas migrations numeradas.
+
+-- R-012: canonical identity-resolution surface (authoritative DDL is migration 9).
+CREATE TABLE identity_group (
+ id uuid PRIMARY KEY, entity_type text NOT NULL,
+ representative_entity_id uuid NOT NULL, version bigint NOT NULL DEFAULT 1,
+ status text NOT NULL DEFAULT 'active', merged_into_group_id uuid REFERENCES identity_group(id)
+);
+CREATE TABLE identity_group_member (
+ identity_group_id uuid NOT NULL REFERENCES identity_group(id), entity_type text NOT NULL,
+ entity_id uuid NOT NULL, is_representative boolean NOT NULL DEFAULT false,
+ PRIMARY KEY(entity_type,entity_id)
+);
+CREATE TABLE identity_alias (
+ id uuid PRIMARY KEY, entity_type text NOT NULL, entity_id uuid NOT NULL,
+ identity_namespace text NOT NULL, external_key text NOT NULL,
+ jurisdiction text, budget_year integer,
+ evidence_observation_id uuid NOT NULL REFERENCES observation,
+ rationale text NOT NULL, created_by text NOT NULL
+);
+CREATE TABLE identity_candidate (
+ id uuid PRIMARY KEY, entity_type text NOT NULL,
+ left_entity_id uuid NOT NULL, right_entity_id uuid NOT NULL,
+ reason_code text NOT NULL, signals jsonb NOT NULL, created_by text NOT NULL
+);
+CREATE TABLE identity_candidate_decision (
+ candidate_id uuid NOT NULL REFERENCES identity_candidate,
+ version bigint NOT NULL, decision text NOT NULL,
+ rationale text NOT NULL, decided_by text NOT NULL, request_id text NOT NULL UNIQUE,
+ PRIMARY KEY(candidate_id,version)
+);
+CREATE TABLE assertion (
+ id uuid PRIMARY KEY, entity_type text NOT NULL, entity_id uuid NOT NULL, field text NOT NULL,
+ source_id text NOT NULL, source_record_key text NOT NULL, observation_id uuid NOT NULL REFERENCES observation,
+ supersedes_id uuid REFERENCES assertion, value jsonb NOT NULL, observed_at timestamptz NOT NULL
+);
+CREATE TABLE identity_precedence_policy (
+ entity_type text NOT NULL, field text NOT NULL, policy_version bigint NOT NULL,
+ source_id text NOT NULL, priority integer NOT NULL, effective_from timestamptz NOT NULL,
+ effective_until timestamptz, rationale text NOT NULL, created_by text NOT NULL,
+ PRIMARY KEY(entity_type,field,policy_version,source_id,effective_from)
+);
+CREATE TABLE assertion_selection (
+ id uuid PRIMARY KEY, request_id text NOT NULL UNIQUE, entity_type text NOT NULL, entity_id uuid NOT NULL,
+ field text NOT NULL, version bigint NOT NULL, assertion_id uuid NOT NULL REFERENCES assertion,
+ policy_version bigint NOT NULL, as_of timestamptz NOT NULL, manual_override boolean NOT NULL,
+ rationale text NOT NULL, conflicts jsonb NOT NULL DEFAULT '[]'::jsonb, selected_by text NOT NULL
+);
+CREATE TABLE identity_resolution_event (
+ id uuid PRIMARY KEY, request_id text NOT NULL, action text NOT NULL, entity_type text NOT NULL,
+ entity_id uuid, source_group_id uuid REFERENCES identity_group, target_group_id uuid REFERENCES identity_group,
+ evidence_observation_id uuid NOT NULL REFERENCES observation, rationale text NOT NULL, actor text NOT NULL,
+ details jsonb NOT NULL
+);
+CREATE TABLE identity_assertion_conflict (
+ id uuid PRIMARY KEY, identity_group_id uuid NOT NULL REFERENCES identity_group,
+ field text NOT NULL, left_assertion_id uuid NOT NULL REFERENCES assertion,
+ right_assertion_id uuid NOT NULL REFERENCES assertion, detected_at timestamptz NOT NULL
+);
+-- Current conflict and selection views collapse mirrored members to the active identity group.

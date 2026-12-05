@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	applicationIdentity "github.com/A1b3rt0M3rcad0/recursus/internal/application/identity"
 	applicationSources "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/application/tenants"
 	domainsync "github.com/A1b3rt0M3rcad0/recursus/internal/domain/syncjobs"
@@ -74,7 +75,8 @@ func run() error {
 		return errors.New("configure raw artifact storage")
 	}
 	sourceService := applicationSources.NewService(sourceStore, artifactStore)
-	server := newAPIServer(httpapi.NewSecureRouterWithSyncRuns(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService, syncStore, syncStore))
+	identityService := applicationIdentity.NewService(postgres.NewIdentityStore(pool))
+	server := newAPIServer(httpapi.NewSecureRouterWithIdentityAndSyncRuns(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService, syncStore, syncStore, identityService))
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.ListenAndServe() }()

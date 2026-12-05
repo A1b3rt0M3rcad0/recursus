@@ -17,6 +17,8 @@ CANONICAL_SMOKE_PROJECT_NAME ?= recursos-canonical-smoke
 CANONICAL_SMOKE_POSTGRES_PORT ?= 15436
 FINANCIAL_SMOKE_PROJECT_NAME ?= recursos-financial-smoke
 FINANCIAL_SMOKE_POSTGRES_PORT ?= 15437
+IDENTITY_SMOKE_PROJECT_NAME ?= recursos-identity-smoke
+IDENTITY_SMOKE_POSTGRES_PORT ?= 15438
 ENV_FILE ?= $(if $(wildcard .env),.env,.env.example)
 GO_MOD_CACHE ?= $(CURDIR)/.cache/go-mod
 GO_BUILD_CACHE ?= $(CURDIR)/.cache/go-build
@@ -29,7 +31,7 @@ SOURCE_SMOKE_COMPOSE = $(COMPOSE) -f compose.source-smoke.yaml
 export API_PORT WEB_PORT POSTGRES_PORT
 export SOURCE_SMOKE_PROJECT_NAME SOURCE_SMOKE_OIDC_PORT SOURCE_SMOKE_MAX_BYTES
 
-.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke financial-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke financial-smoke identity-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -55,21 +57,28 @@ scheduler-smoke:
 	trap '$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler down --volumes --remove-orphans' EXIT; \
 	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler up --detach --build --wait --wait-timeout 120 postgres; \
 	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/sync-smoke-seed.sql; \
-	$(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler run --build --rm --no-deps scheduler-smoke
+	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) $(COMPOSE) --project-name $(SOURCE_SMOKE_PROJECT_NAME)-scheduler run --rm --no-deps scheduler-smoke
 
 canonical-smoke:
 	@set -eu; \
 	trap 'POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans' EXIT; \
 	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
 	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/canonical-smoke-seed.sql; \
-	POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test run --build --rm --no-deps canonical-smoke
+	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) POSTGRES_PORT=$(CANONICAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(CANONICAL_SMOKE_PROJECT_NAME) --profile test run --rm --no-deps canonical-smoke
 
 financial-smoke:
 	@set -eu; \
 	trap 'POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans' EXIT; \
 	POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
 	POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/financial-smoke-seed.sql; \
-	POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test run --build --rm --no-deps financial-smoke
+	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) POSTGRES_PORT=$(FINANCIAL_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(FINANCIAL_SMOKE_PROJECT_NAME) --profile test run --rm --no-deps financial-smoke
+
+identity-smoke:
+	@set -eu; \
+	trap 'POSTGRES_PORT=$(IDENTITY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(IDENTITY_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans' EXIT; \
+	POSTGRES_PORT=$(IDENTITY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(IDENTITY_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
+	POSTGRES_PORT=$(IDENTITY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(IDENTITY_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/identity-smoke-seed.sql; \
+	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) POSTGRES_PORT=$(IDENTITY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(IDENTITY_SMOKE_PROJECT_NAME) --profile test run --rm --no-deps identity-smoke
 
 smoke: health-smoke source-smoke canonical-smoke financial-smoke
 
@@ -95,6 +104,7 @@ go-build: go-deps
 	$(GO_RUN) go build -o /tmp/recursus-sync-smoke ./cmd/sync-smoke
 	$(GO_RUN) go build -o /tmp/recursus-canonical-smoke ./cmd/canonical-smoke
 	$(GO_RUN) go build -o /tmp/recursus-financial-smoke ./cmd/financial-smoke
+	$(GO_RUN) go build -o /tmp/recursus-identity-smoke ./cmd/identity-smoke
 
 web-deps:
 	@mkdir -p .cache/npm
@@ -122,4 +132,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke financial-smoke
+ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke financial-smoke identity-smoke

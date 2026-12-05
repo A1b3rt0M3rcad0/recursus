@@ -67,33 +67,76 @@ services:
 
   scheduler-smoke:
     profiles: ["test"]
-    build:
-      context: .
-      dockerfile: Dockerfile.scheduler-smoke
+    image: golang:1.27.4-bookworm
+    working_dir: /workspace
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - .:/workspace
+      - ./.cache/go-build:/go/cache
+      - ./.cache/go-mod:/go/pkg/mod
     environment:
+      GOPATH: /tmp/go
+      GOCACHE: /go/cache
+      GOMODCACHE: /go/pkg/mod
       DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["go", "run", "./cmd/sync-smoke"]
     depends_on:
       postgres:
         condition: service_healthy
 
   canonical-smoke:
     profiles: ["test"]
-    build:
-      context: .
-      dockerfile: Dockerfile.canonical-smoke
+    image: golang:1.27.4-bookworm
+    working_dir: /workspace
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - .:/workspace
+      - ./.cache/go-build:/go/cache
+      - ./.cache/go-mod:/go/pkg/mod
     environment:
+      GOPATH: /tmp/go
+      GOCACHE: /go/cache
+      GOMODCACHE: /go/pkg/mod
       DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["go", "run", "./cmd/canonical-smoke"]
     depends_on:
       postgres:
         condition: service_healthy
 
   financial-smoke:
     profiles: ["test"]
-    build:
-      context: .
-      dockerfile: Dockerfile.financial-smoke
+    image: golang:1.27.4-bookworm
+    working_dir: /workspace
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - .:/workspace
+      - ./.cache/go-build:/go/cache
+      - ./.cache/go-mod:/go/pkg/mod
     environment:
+      GOPATH: /tmp/go
+      GOCACHE: /go/cache
+      GOMODCACHE: /go/pkg/mod
       DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["go", "run", "./cmd/financial-smoke"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  identity-smoke:
+    profiles: ["test"]
+    image: golang:1.27.4-bookworm
+    working_dir: /workspace
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - .:/workspace
+      - ./.cache/go-build:/go/cache
+      - ./.cache/go-mod:/go/pkg/mod
+    environment:
+      GOPATH: /tmp/go
+      GOCACHE: /go/cache
+      GOMODCACHE: /go/pkg/mod
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["go", "run", "./cmd/identity-smoke"]
     depends_on:
       postgres:
         condition: service_healthy

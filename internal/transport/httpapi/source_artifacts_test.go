@@ -433,7 +433,7 @@ func TestSourceArtifactUploadEnforcesSizeAndAuditFailureFailsClosed(t *testing.T
 	request.Header.Set("Content-Type", contentType)
 	response = httptest.NewRecorder()
 	router.ServeHTTP(response, request)
-	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "123") || len(service.artifacts) != 0 {
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "audit transaction unavailable") || len(service.artifacts) != 0 {
 		t.Fatalf("audit failure did not fail closed: %d %q", response.Code, response.Body.String())
 	}
 }
