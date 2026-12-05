@@ -17,10 +17,16 @@ var (
 	ErrNotFound            = errors.New("sync job not found")
 	ErrLeaseLost           = errors.New("sync partition lease lost")
 	ErrIdempotencyConflict = errors.New("sync run key reused with different request")
+	ErrQueueFull           = errors.New("sync queue admission limit reached")
 	ErrRetryExhausted      = errors.New("sync partition retry limit exhausted")
 	sourceIDPattern        = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
 	datasetIDPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	tenantIDPattern        = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+)
+
+const (
+	DefaultMaxActivePartitionsPerSource = 5000
+	DefaultMaxActivePartitionsPerTenant = 1000
 )
 
 type RunStatus string
@@ -163,6 +169,11 @@ type ClaimLimits struct {
 	MaxPerTenant int
 }
 
+type AdmissionLimits struct {
+	MaxActivePartitionsPerSource int
+	MaxActivePartitionsPerTenant int
+}
+
 type AdapterKey struct {
 	SourceID  string
 	DatasetID string
@@ -171,7 +182,7 @@ type AdapterKey struct {
 func (r EnqueueRequest) Validate() error {
 	if !sourceIDPattern.MatchString(r.SourceID) || !datasetIDPattern.MatchString(r.DatasetID) ||
 		(r.TenantID != "" && !tenantIDPattern.MatchString(r.TenantID)) ||
-		!validToken(r.RunKey, 200) || len(r.Partitions) == 0 || len(r.Partitions) > 10000 || r.Priority < 0 || r.Priority > 9 ||
+		!validToken(r.RunKey, 200) || len(r.Partitions) == 0 || len(r.Partitions) > 1000 || r.Priority < 0 || r.Priority > 9 ||
 		r.MaxAttempts < 1 || r.MaxAttempts > 10 {
 		return ErrInvalid
 	}

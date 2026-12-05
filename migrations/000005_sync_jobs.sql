@@ -10,6 +10,7 @@ CREATE TABLE sync_run (
     status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','running','retry_wait','succeeded','failed','dead_letter')),
     priority smallint NOT NULL DEFAULT 0 CHECK (priority BETWEEN 0 AND 9),
     max_attempts smallint NOT NULL DEFAULT 3 CHECK (max_attempts BETWEEN 1 AND 10),
+    stop_requested boolean NOT NULL DEFAULT false,
     coverage jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(coverage) = 'object'),
     input_count bigint NOT NULL DEFAULT 0 CHECK (input_count >= 0),
     accepted_count bigint NOT NULL DEFAULT 0 CHECK (accepted_count >= 0),

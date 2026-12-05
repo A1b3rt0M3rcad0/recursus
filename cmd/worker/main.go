@@ -52,13 +52,24 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	maxQueuedPerSource, err := intEnv("SYNC_MAX_ACTIVE_PARTITIONS_PER_SOURCE", syncjobs.DefaultMaxActivePartitionsPerSource, 1, 1_000_000)
+	if err != nil {
+		return err
+	}
+	maxQueuedPerTenant, err := intEnv("SYNC_MAX_ACTIVE_PARTITIONS_PER_TENANT", syncjobs.DefaultMaxActivePartitionsPerTenant, 1, 1_000_000)
+	if err != nil {
+		return err
+	}
 	hostname, err := os.Hostname()
 	if err != nil || hostname == "" {
 		hostname = "worker"
 	}
 	registry := applicationsync.NewRegistry()
 	worker := applicationsync.Worker{
-		Store: postgres.NewSyncStore(pool), Registry: registry,
+		Store: postgres.NewSyncStoreWithAdmissionLimits(pool, syncjobs.AdmissionLimits{
+			MaxActivePartitionsPerSource: maxQueuedPerSource,
+			MaxActivePartitionsPerTenant: maxQueuedPerTenant,
+		}), Registry: registry,
 		ID: fmt.Sprintf("%s-%d", hostname, os.Getpid()), LeaseDuration: leaseDuration,
 		PollInterval: pollInterval,
 		Limits:       syncjobs.ClaimLimits{MaxPerSource: maxPerSource, MaxPerTenant: maxPerTenant},

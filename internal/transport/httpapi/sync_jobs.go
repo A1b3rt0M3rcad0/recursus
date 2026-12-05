@@ -21,7 +21,7 @@ type SyncRunReader interface {
 }
 
 type SyncRunEnqueuer interface {
-	EnqueueManualRun(context.Context, domainsync.EnqueueRequest) (domainsync.Run, bool, error)
+	EnqueueManualRunAudited(context.Context, domainsync.EnqueueRequest, audit.Event) (domainsync.Run, bool, error)
 }
 
 type enqueueSyncRunRequest struct {
@@ -71,13 +71,10 @@ func registerSyncRunRoutes(router *gin.Engine, verifier TokenVerifier, reader Sy
 				writeSyncRunAuditError(c, auditSink, "sync.run.enqueue", tenantID, "", audit.OutcomeDenied, "invalid_request", http.StatusBadRequest, "invalid_request")
 				return
 			}
-			run, _, err := enqueuer.EnqueueManualRun(c.Request.Context(), request)
+			event := resourceAuditEvent(c, "sync.run.enqueue", "sync-run", tenantID, "", audit.OutcomeAllowed, "success")
+			run, _, err := enqueuer.EnqueueManualRunAudited(c.Request.Context(), request, event)
 			if err != nil {
 				writeSyncRunError(c, auditSink, "sync.run.enqueue", tenantID, "", err)
-				return
-			}
-			if !recordResourceEvent(c, auditSink, "sync.run.enqueue", "sync-run", tenantID, run.ID, audit.OutcomeAllowed, "success") {
-				writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 				return
 			}
 			c.JSON(http.StatusAccepted, struct {
@@ -175,6 +172,8 @@ func writeSyncRunError(c *gin.Context, sink audit.Sink, action, tenantID, runID 
 		status, outcome, reason, code = http.StatusNotFound, audit.OutcomeDenied, "not_found", "not_found"
 	case errors.Is(err, domainsync.ErrIdempotencyConflict):
 		status, outcome, reason, code = http.StatusConflict, audit.OutcomeDenied, "idempotency_conflict", "conflict"
+	case errors.Is(err, domainsync.ErrQueueFull):
+		status, outcome, reason, code = http.StatusTooManyRequests, audit.OutcomeDenied, "queue_full", "queue_full"
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		status, outcome, reason, code = http.StatusServiceUnavailable, audit.OutcomeError, "service_unavailable", "service_unavailable"
 	}

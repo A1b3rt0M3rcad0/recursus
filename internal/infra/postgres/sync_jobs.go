@@ -10,6 +10,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
 	domainsync "github.com/A1b3rt0M3rcad0/recursus/internal/domain/syncjobs"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,24 +19,37 @@ import (
 var syncErrorCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_.:-]{0,63}$`)
 
 type SyncStore struct {
-	pool *pgxpool.Pool
+	pool      *pgxpool.Pool
+	admission domainsync.AdmissionLimits
 }
 
 type PartitionCommit func(context.Context, pgx.Tx) error
 
 func NewSyncStore(pool *pgxpool.Pool) SyncStore {
-	return SyncStore{pool: pool}
+	return NewSyncStoreWithAdmissionLimits(pool, domainsync.AdmissionLimits{
+		MaxActivePartitionsPerSource: domainsync.DefaultMaxActivePartitionsPerSource,
+		MaxActivePartitionsPerTenant: domainsync.DefaultMaxActivePartitionsPerTenant,
+	})
+}
+
+func NewSyncStoreWithAdmissionLimits(pool *pgxpool.Pool, limits domainsync.AdmissionLimits) SyncStore {
+	return SyncStore{pool: pool, admission: limits}
 }
 
 func (store SyncStore) EnqueueRun(ctx context.Context, request domainsync.EnqueueRequest) (domainsync.Run, bool, error) {
-	return store.enqueueRun(ctx, request, false)
+	return store.enqueueRun(ctx, request, false, nil)
 }
 
 func (store SyncStore) EnqueueManualRun(ctx context.Context, request domainsync.EnqueueRequest) (domainsync.Run, bool, error) {
-	return store.enqueueRun(ctx, request, true)
+	return store.enqueueRun(ctx, request, true, nil)
 }
 
-func (store SyncStore) enqueueRun(ctx context.Context, request domainsync.EnqueueRequest, requireVerifiedDataset bool) (domainsync.Run, bool, error) {
+func (store SyncStore) EnqueueManualRunAudited(ctx context.Context, request domainsync.EnqueueRequest, event audit.Event) (domainsync.Run, bool, error) {
+	return store.enqueueRun(ctx, request, true, &event)
+}
+
+func (store SyncStore) enqueueRun(ctx context.Context, request domainsync.EnqueueRequest, requireVerifiedDataset bool,
+	auditEvent *audit.Event) (domainsync.Run, bool, error) {
 	if request.MaxAttempts == 0 {
 		request.MaxAttempts = 3
 	}
@@ -72,8 +86,50 @@ func (store SyncStore) enqueueRun(ctx context.Context, request domainsync.Enqueu
 			return domainsync.Run{}, false, domainsync.ErrNotFound
 		}
 	}
+	if err := lockQueueAdmission(ctx, tx, request); err != nil {
+		return domainsync.Run{}, false, err
+	}
 
-	var runID string
+	var runID, existingHash string
+	err = tx.QueryRow(ctx,
+		`SELECT id::text, request_hash FROM sync_run
+		 WHERE source_id = $1 AND dataset_id = $2
+		   AND tenant_id IS NOT DISTINCT FROM NULLIF($3, '')::uuid AND run_key = $4`,
+		request.SourceID, request.DatasetID, request.TenantID, request.RunKey,
+	).Scan(&runID, &existingHash)
+	if err == nil {
+		if existingHash != hash {
+			return domainsync.Run{}, false, domainsync.ErrIdempotencyConflict
+		}
+		run, err := scanSyncRun(tx.QueryRow(ctx, syncRunSelect+` WHERE r.id = $1::uuid`, runID))
+		if err != nil {
+			return domainsync.Run{}, false, err
+		}
+		if err := loadRunPartitions(ctx, tx, runID, &run); err != nil {
+			return domainsync.Run{}, false, err
+		}
+		if auditEvent != nil {
+			auditEvent.ResourceID = run.ID
+			if err := recordAuditInTx(ctx, tx, *auditEvent); err != nil {
+				return domainsync.Run{}, false, err
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return domainsync.Run{}, false, err
+		}
+		return run, false, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return domainsync.Run{}, false, err
+	}
+	allowed, err := hasQueueAdmissionCapacity(ctx, tx, request, store.admission)
+	if err != nil {
+		return domainsync.Run{}, false, err
+	}
+	if !allowed {
+		return domainsync.Run{}, false, domainsync.ErrQueueFull
+	}
+
 	err = tx.QueryRow(ctx,
 		`INSERT INTO sync_run (source_id, dataset_id, tenant_id, run_key, request_hash, priority, max_attempts, coverage)
 		 VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7, $8::jsonb)
@@ -82,42 +138,77 @@ func (store SyncStore) enqueueRun(ctx context.Context, request domainsync.Enqueu
 		request.SourceID, request.DatasetID, request.TenantID, request.RunKey, hash,
 		request.Priority, request.MaxAttempts, coverage,
 	).Scan(&runID)
-	created := err == nil
 	if errors.Is(err, pgx.ErrNoRows) {
-		var existingHash string
-		err = tx.QueryRow(ctx,
-			`SELECT id::text, request_hash FROM sync_run
-			 WHERE source_id = $1 AND dataset_id = $2
-			   AND tenant_id IS NOT DISTINCT FROM NULLIF($3, '')::uuid AND run_key = $4`,
-			request.SourceID, request.DatasetID, request.TenantID, request.RunKey,
-		).Scan(&runID, &existingHash)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domainsync.Run{}, false, domainsync.ErrNotFound
-		}
-		if err != nil {
-			return domainsync.Run{}, false, err
-		}
-		if existingHash != hash {
-			return domainsync.Run{}, false, domainsync.ErrIdempotencyConflict
-		}
-	} else if err != nil {
+		return domainsync.Run{}, false, domainsync.ErrNotFound
+	}
+	if err != nil {
 		return domainsync.Run{}, false, err
 	}
-	if created {
-		for _, partition := range request.Partitions {
-			if _, err := tx.Exec(ctx, `INSERT INTO sync_partition (run_id, partition_key) VALUES ($1::uuid, $2)`, runID, partition); err != nil {
-				return domainsync.Run{}, false, err
-			}
+	for _, partition := range request.Partitions {
+		if _, err := tx.Exec(ctx, `INSERT INTO sync_partition (run_id, partition_key) VALUES ($1::uuid, $2)`, runID, partition); err != nil {
+			return domainsync.Run{}, false, err
 		}
 	}
 	run, err := scanSyncRun(tx.QueryRow(ctx, syncRunSelect+` WHERE r.id = $1::uuid`, runID))
 	if err != nil {
 		return domainsync.Run{}, false, err
 	}
+	if auditEvent != nil {
+		auditEvent.ResourceID = run.ID
+		if err := recordAuditInTx(ctx, tx, *auditEvent); err != nil {
+			return domainsync.Run{}, false, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return domainsync.Run{}, false, err
 	}
-	return run, created, nil
+	return run, true, nil
+}
+
+func lockQueueAdmission(ctx context.Context, tx pgx.Tx, request domainsync.EnqueueRequest) error {
+	keys := []string{"source:" + request.SourceID}
+	if request.TenantID != "" {
+		keys = append(keys, "tenant:"+request.TenantID)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 1))`, key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasQueueAdmissionCapacity(ctx context.Context, tx pgx.Tx, request domainsync.EnqueueRequest,
+	limits domainsync.AdmissionLimits) (bool, error) {
+	if limits.MaxActivePartitionsPerSource < 0 || limits.MaxActivePartitionsPerTenant < 0 {
+		return false, domainsync.ErrInvalid
+	}
+	var sourceCount int64
+	if limits.MaxActivePartitionsPerSource > 0 {
+		if err := tx.QueryRow(ctx,
+			`SELECT count(*) FROM sync_partition p JOIN sync_run r ON r.id = p.run_id
+			 WHERE r.source_id = $1 AND p.status IN ('queued','running','retry_wait')`, request.SourceID,
+		).Scan(&sourceCount); err != nil {
+			return false, err
+		}
+		if sourceCount+int64(len(request.Partitions)) > int64(limits.MaxActivePartitionsPerSource) {
+			return false, nil
+		}
+	}
+	if limits.MaxActivePartitionsPerTenant > 0 && request.TenantID != "" {
+		var tenantCount int64
+		if err := tx.QueryRow(ctx,
+			`SELECT count(*) FROM sync_partition p JOIN sync_run r ON r.id = p.run_id
+			 WHERE r.tenant_id = NULLIF($1, '')::uuid AND p.status IN ('queued','running','retry_wait')`, request.TenantID,
+		).Scan(&tenantCount); err != nil {
+			return false, err
+		}
+		if tenantCount+int64(len(request.Partitions)) > int64(limits.MaxActivePartitionsPerTenant) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func (store SyncStore) Claim(ctx context.Context, workerID string, leaseDuration time.Duration, limits domainsync.ClaimLimits) (domainsync.Claim, bool, error) {
@@ -159,6 +250,7 @@ func (store SyncStore) claim(ctx context.Context, workerID string, leaseDuration
 		 LEFT JOIN sync_checkpoint c ON c.source_id = r.source_id AND c.dataset_id = r.dataset_id
 		   AND c.tenant_id IS NOT DISTINCT FROM r.tenant_id AND c.partition_key = p.partition_key
 		 WHERE r.status IN ('queued','running','retry_wait')
+		   AND NOT r.stop_requested
 		   AND p.status IN ('queued','retry_wait','running') AND p.available_at <= clock_timestamp()
 		   AND p.attempts < r.max_attempts
 		   AND NOT EXISTS (
@@ -424,20 +516,46 @@ func settleSyncRun(ctx context.Context, tx pgx.Tx, runID string) error {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, runID); err != nil {
 		return err
 	}
-	var total, pending, failed, deadLetter int
+	var stopRequested bool
+	if err := tx.QueryRow(ctx, `SELECT stop_requested FROM sync_run WHERE id = $1::uuid`, runID).Scan(&stopRequested); err != nil {
+		return err
+	}
+	if stopRequested {
+		if _, err := tx.Exec(ctx,
+			`UPDATE sync_partition SET status = 'failed', started_at = COALESCE(started_at, clock_timestamp()),
+			 last_error_code = 'run_stopped_authentication', finished_at = clock_timestamp()
+			 WHERE run_id = $1::uuid AND status IN ('queued','retry_wait')`, runID,
+		); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx,
+			`DELETE FROM sync_partition_lease l USING sync_partition p
+			 WHERE p.id = l.partition_id AND p.run_id = $1::uuid AND p.status = 'failed'
+			   AND p.last_error_code = 'run_stopped_authentication'`, runID,
+		); err != nil {
+			return err
+		}
+	}
+	var total, active, retryWait, failed, deadLetter int
 	err := tx.QueryRow(ctx,
 		`SELECT count(*),
-		        count(*) FILTER (WHERE status IN ('queued','running','retry_wait')),
+		        count(*) FILTER (WHERE status IN ('queued','running')),
+		        count(*) FILTER (WHERE status = 'retry_wait'),
 		        count(*) FILTER (WHERE status = 'failed'),
 		        count(*) FILTER (WHERE status = 'dead_letter')
 		 FROM sync_partition WHERE run_id = $1::uuid`, runID,
-	).Scan(&total, &pending, &failed, &deadLetter)
+	).Scan(&total, &active, &retryWait, &failed, &deadLetter)
 	if err != nil {
 		return err
 	}
-	if pending > 0 {
+	if active > 0 {
 		_, err = tx.Exec(ctx,
 			`UPDATE sync_run SET status = 'running', finished_at = NULL WHERE id = $1::uuid`, runID)
+		return err
+	}
+	if retryWait > 0 {
+		_, err = tx.Exec(ctx,
+			`UPDATE sync_run SET status = 'retry_wait', finished_at = NULL WHERE id = $1::uuid`, runID)
 		return err
 	}
 	if deadLetter > 0 || failed > 0 {
@@ -483,20 +601,30 @@ func (store SyncStore) Fail(ctx context.Context, claim domainsync.Claim, attempt
 		return domainsync.FailureResult{}, err
 	}
 	var attempts int
+	var stopRequested bool
 	err = tx.QueryRow(ctx,
-		`SELECT attempts FROM sync_partition WHERE id = $1::uuid AND run_id = $2::uuid AND status = 'running' FOR UPDATE`,
+		`SELECT p.attempts, r.stop_requested FROM sync_partition p JOIN sync_run r ON r.id = p.run_id
+		 WHERE p.id = $1::uuid AND p.run_id = $2::uuid AND p.status = 'running' FOR UPDATE OF p`,
 		claim.PartitionID, claim.RunID,
-	).Scan(&attempts)
+	).Scan(&attempts, &stopRequested)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domainsync.FailureResult{}, domainsync.ErrLeaseLost
 	}
 	if err != nil {
 		return domainsync.FailureResult{}, err
 	}
-	retry := attemptErr.Retryable() && attempts < claim.MaxAttempts
+	if (attemptErr.HTTPStatus == 401 || attemptErr.HTTPStatus == 403) && !stopRequested {
+		if _, err := tx.Exec(ctx, `UPDATE sync_run SET stop_requested = true WHERE id = $1::uuid`, claim.RunID); err != nil {
+			return domainsync.FailureResult{}, err
+		}
+	}
+	retry := !stopRequested && attemptErr.HTTPStatus != 401 && attemptErr.HTTPStatus != 403 &&
+		attemptErr.Retryable() && attempts < claim.MaxAttempts
 	status := domainsync.PartitionFailed
 	next := now
-	if retry {
+	if stopRequested {
+		code = "run_stopped_authentication"
+	} else if retry {
 		status = domainsync.PartitionRetryWait
 		next = now.Add(domainsync.Backoff(claim.RunID, claim.PartitionKey, attempts, attemptErr.RetryAfter))
 	} else if attemptErr.Retryable() && attempts >= claim.MaxAttempts {
@@ -729,6 +857,9 @@ func (store SyncStore) ScheduleDue(ctx context.Context, now time.Time, registere
 			Partitions: []string{"all"}, MaxAttempts: 3,
 		})
 		if err != nil {
+			if errors.Is(err, domainsync.ErrQueueFull) {
+				continue
+			}
 			return created, fmt.Errorf("enqueue dataset schedule %s/%s: %w", entry.source, entry.dataset, err)
 		}
 		if inserted {

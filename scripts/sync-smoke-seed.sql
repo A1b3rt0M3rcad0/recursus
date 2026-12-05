@@ -23,3 +23,23 @@ INSERT INTO dataset
      cadence, manifest_keys, source_timezone, visibility, license)
 VALUES ('SMOKE-SYNC', 'private-fixture', 'Synthetic private dataset', 'smoke-v1', 'v1', 'none',
         '{"synthetic":true}', 'cursor', 'manual', '["external_key"]', 'UTC', 'private', 'synthetic-only');
+
+INSERT INTO data_source (id, name, scope, discovery_status, official_url, proposed_method, adapter_verified)
+VALUES ('SMOKE-ADMISSION', 'Synthetic queue admission source', 'municipal', 'P', 'https://example.invalid/admission', 'synthetic admission fixture', true);
+
+INSERT INTO dataset
+    (source_id, id, name, adapter_version, schema_version, auth_ref, coverage, pagination_type,
+     cadence, manifest_keys, source_timezone, visibility, license)
+VALUES ('SMOKE-ADMISSION', 'private-fixture', 'Synthetic admission private dataset', 'smoke-v1', 'v1', 'none',
+        '{"synthetic":true}', 'cursor', 'manual', '["external_key"]', 'UTC', 'private', 'synthetic-only'),
+       ('SMOKE-ADMISSION', 'public-fixture', 'Synthetic admission public dataset', 'smoke-v1', 'v1', 'none',
+        '{"synthetic":true}', 'cursor', 'manual', '["external_key"]', 'UTC', 'public', 'synthetic-only');
+
+INSERT INTO data_source (id, name, scope, discovery_status, official_url, proposed_method, adapter_verified)
+VALUES ('SMOKE-ADMISSION-RACE', 'Synthetic concurrent admission source', 'municipal', 'P', 'https://example.invalid/admission-race', 'synthetic admission fixture', true);
+
+INSERT INTO dataset
+    (source_id, id, name, adapter_version, schema_version, auth_ref, coverage, pagination_type,
+     cadence, manifest_keys, source_timezone, visibility, license)
+VALUES ('SMOKE-ADMISSION-RACE', 'public-fixture', 'Synthetic concurrent admission dataset', 'smoke-v1', 'v1', 'none',
+        '{"synthetic":true}', 'cursor', 'manual', '["external_key"]', 'UTC', 'public', 'synthetic-only');

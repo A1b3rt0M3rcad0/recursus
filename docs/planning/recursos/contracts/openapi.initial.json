@@ -3083,6 +3083,16 @@
               "minLength": 16,
               "maxLength": 128
             }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": false,
+            "description": "Required for tenant-private datasets; must be authorized for the caller. Omit for public datasets as platform admin.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -3167,7 +3177,7 @@
             }
           },
           "429": {
-            "description": "Error",
+            "description": "Active queue admission limit reached for this source or tenant",
             "content": {
               "application/json": {
                 "schema": {
@@ -3912,7 +3922,7 @@
                   },
                   "partitions": {
                     "type": "array",
-                    "maxItems": 10000,
+                    "maxItems": 1000,
                     "items": {"type": "string", "minLength": 1, "maxLength": 512}
                   },
                   "priority": {

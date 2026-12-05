@@ -177,6 +177,10 @@ func recordTenantEvent(c *gin.Context, sink audit.Sink, outcome audit.Outcome, r
 }
 
 func recordResourceEvent(c *gin.Context, sink audit.Sink, action, resourceType, tenantID, resourceID string, outcome audit.Outcome, reason string) bool {
+	return recordAudit(c, sink, resourceAuditEvent(c, action, resourceType, tenantID, resourceID, outcome, reason))
+}
+
+func resourceAuditEvent(c *gin.Context, action, resourceType, tenantID, resourceID string, outcome audit.Outcome, reason string) audit.Event {
 	principal := principalFromContext(c)
 	if !authorization.ValidTenantID(tenantID) {
 		tenantID = ""
@@ -184,11 +188,11 @@ func recordResourceEvent(c *gin.Context, sink audit.Sink, action, resourceType, 
 	if !authorization.ValidTenantID(resourceID) {
 		resourceID = ""
 	}
-	return recordAudit(c, sink, audit.Event{
+	return audit.Event{
 		RequestID: requestID(c), Transport: "rest", ActorSubject: principal.Subject,
 		ActorType: string(principal.ActorType), TenantID: tenantID, Action: action,
 		ResourceType: resourceType, ResourceID: resourceID, Outcome: outcome, ReasonCode: reason,
-	})
+	}
 }
 
 func recordAudit(c *gin.Context, sink audit.Sink, event audit.Event) bool {

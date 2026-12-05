@@ -32,14 +32,16 @@ func (reader *syncRunReaderStub) GetRun(_ context.Context, _, tenantID string) (
 
 type syncRunEnqueuerStub struct {
 	request domainsync.EnqueueRequest
+	event   audit.Event
 	run     domainsync.Run
 	err     error
 	calls   int
 }
 
-func (enqueuer *syncRunEnqueuerStub) EnqueueManualRun(_ context.Context, request domainsync.EnqueueRequest) (domainsync.Run, bool, error) {
+func (enqueuer *syncRunEnqueuerStub) EnqueueManualRunAudited(_ context.Context, request domainsync.EnqueueRequest, event audit.Event) (domainsync.Run, bool, error) {
 	enqueuer.calls++
 	enqueuer.request = request
+	enqueuer.event = event
 	return enqueuer.run, true, enqueuer.err
 }
 
@@ -186,8 +188,12 @@ func TestSyncRunEnqueueRequiresTenantScopeAndIsAudited(t *testing.T) {
 		enqueuer.calls != 1 || enqueuer.request.TenantID != httpTenantA || enqueuer.request.RunKey != "request-idempotency-1234" {
 		t.Fatalf("tenant sync enqueue = %d %q; request=%+v calls=%d", response.Code, response.Body.String(), enqueuer.request, enqueuer.calls)
 	}
-	if len(auditLog.events) != 1 || auditLog.events[0].Action != "sync.run.enqueue" || auditLog.events[0].Outcome != audit.OutcomeAllowed {
-		t.Fatalf("tenant sync enqueue was not audited: %#v", auditLog.events)
+	if enqueuer.event.Action != "sync.run.enqueue" || enqueuer.event.Outcome != audit.OutcomeAllowed ||
+		enqueuer.event.TenantID != httpTenantA || enqueuer.event.RequestID == "" {
+		t.Fatalf("tenant sync enqueue did not carry its transactional audit event: %#v", enqueuer.event)
+	}
+	if len(auditLog.events) != 0 {
+		t.Fatalf("successful enqueue was audited outside its transaction: %#v", auditLog.events)
 	}
 
 	request = httptest.NewRequest(http.MethodPost, "/v1/source-syncs", strings.NewReader(`{"source_id":"SYNTHETIC","dataset_id":"private-fixture"}`))
@@ -196,8 +202,34 @@ func TestSyncRunEnqueueRequiresTenantScopeAndIsAudited(t *testing.T) {
 	request.Header.Set("Idempotency-Key", "request-idempotency-denied")
 	response = httptest.NewRecorder()
 	router.ServeHTTP(response, request)
-	if response.Code != http.StatusForbidden || enqueuer.calls != 1 || len(auditLog.events) != 2 || auditLog.events[1].Outcome != audit.OutcomeDenied {
+	if response.Code != http.StatusForbidden || enqueuer.calls != 1 || len(auditLog.events) != 1 || auditLog.events[0].Outcome != audit.OutcomeDenied {
 		t.Fatalf("cross-tenant enqueue was not denied before storage: status=%d calls=%d events=%#v", response.Code, enqueuer.calls, auditLog.events)
+	}
+}
+
+func TestSyncRunEnqueueMapsQueueAdmissionToAudited429(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	enqueuer := &syncRunEnqueuerStub{err: domainsync.ErrQueueFull}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouterWithSyncRuns(fakeReadinessChecker{}, verifier, tenants.NewService(&fakeTenantReader{}), auditLog, nil,
+		&syncRunReaderStub{}, enqueuer)
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "source-operator", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"source_operator"}, "scope": "source:sync",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	request := httptest.NewRequest(http.MethodPost, "/v1/source-syncs", strings.NewReader(`{"source_id":"SYNTHETIC","dataset_id":"private-fixture"}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "request-idempotency-queue-full")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusTooManyRequests || !strings.Contains(response.Body.String(), `"code":"queue_full"`) ||
+		len(auditLog.events) != 1 || auditLog.events[0].Outcome != audit.OutcomeDenied || auditLog.events[0].ReasonCode != "queue_full" {
+		t.Fatalf("queue admission response was not audited as 429: status=%d body=%q events=%#v", response.Code, response.Body.String(), auditLog.events)
 	}
 }
 

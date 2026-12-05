@@ -11,6 +11,7 @@ import (
 	"time"
 
 	applicationsync "github.com/A1b3rt0M3rcad0/recursus/internal/application/syncjobs"
+	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
 	domainsync "github.com/A1b3rt0M3rcad0/recursus/internal/domain/syncjobs"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
 	"github.com/jackc/pgx/v5"
@@ -27,7 +28,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "FAIL: scheduler smoke:", err)
 		os.Exit(1)
 	}
-	fmt.Println("PASS: registered-handler cadence, tenant-scoped enqueue, concurrent quotas, 429 retry, atomic checkpoint, bounded crash recovery, idempotent replay and snapshot preservation")
+	fmt.Println("PASS: registered-handler cadence, tenant admission, concurrent admission and quotas, transactional audit, retry states, auth fail-fast, atomic checkpoint, crash recovery, idempotent replay and snapshots")
 }
 
 func run() error {
@@ -47,6 +48,9 @@ func run() error {
 		return err
 	}
 	if err := exerciseUnstableReplay(ctx, store); err != nil {
+		return err
+	}
+	if err := exerciseRunRetryWaitStatus(ctx, store, pool); err != nil {
 		return err
 	}
 	previousSnapshot, err := exercisePartialSnapshot(ctx, store)
@@ -72,13 +76,25 @@ func run() error {
 	if err := exerciseConcurrentQuotas(ctx, store); err != nil {
 		return err
 	}
+	if err := exerciseAuthenticationFailureStopsRun(ctx, store); err != nil {
+		return err
+	}
 	if err := exerciseLeaseRestartAndDeadLetter(ctx, store, pool); err != nil {
 		return err
 	}
 	if err := exerciseCrashAtMaxAttempts(ctx, store, pool); err != nil {
 		return err
 	}
+	if err := exerciseQueueAdmission(ctx, pool); err != nil {
+		return err
+	}
+	if err := exerciseConcurrentQueueAdmission(ctx, pool); err != nil {
+		return err
+	}
 	if err := exerciseTenantEnqueue(ctx, store); err != nil {
+		return err
+	}
+	if err := exerciseAuditedEnqueueRollback(ctx, store); err != nil {
 		return err
 	}
 	return nil
@@ -148,6 +164,137 @@ func exerciseUnstableReplay(ctx context.Context, store postgres.SyncStore) error
 		if err != nil || json.Unmarshal(cursor, &checkpoint) != nil || checkpoint["page"] != "complete" {
 			return errors.New("successful replay did not persist its checkpoint")
 		}
+	}
+	return nil
+}
+
+func exerciseRunRetryWaitStatus(ctx context.Context, store postgres.SyncStore, pool *pgxpool.Pool) error {
+	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:retry-wait-status", []string{"retry:only"}))
+	if err != nil {
+		return err
+	}
+	claim, found, err := store.Claim(ctx, "retry-wait-worker", 9*time.Second, domainsync.ClaimLimits{})
+	if err != nil || !found || claim.RunID != run.ID {
+		return errors.New("could not claim synthetic retry-wait partition")
+	}
+	failure, err := store.Fail(ctx, claim, domainsync.AttemptError{
+		Code: "rate_limited", HTTPStatus: 429, RetryAfter: time.Minute,
+	}, time.Now().UTC())
+	if err != nil || failure.Status != domainsync.PartitionRetryWait || failure.RunStatus != domainsync.RunRetryWait {
+		return errors.New("run status did not reflect a partition waiting for retry")
+	}
+	observed, err := store.GetRun(ctx, run.ID, "")
+	if err != nil || observed.Status != domainsync.RunRetryWait || observed.Partitions[0].Status != domainsync.PartitionRetryWait {
+		return errors.New("retry-wait status was not visible on the run and partition")
+	}
+	if err := makePartitionAvailable(ctx, pool, observed.Partitions[0].ID); err != nil {
+		return err
+	}
+	resume, found, err := store.Claim(ctx, "retry-resume-worker", 9*time.Second, domainsync.ClaimLimits{})
+	if err != nil || !found || resume.RunID != run.ID {
+		return errors.New("retry-wait partition did not become claimable after its delay")
+	}
+	if _, err := store.Complete(ctx, resume, domainsync.Result{
+		NextCursor: []byte(`{"retry":"complete"}`), Counts: domainsync.Counts{Input: 1, Accepted: 1, Published: 1},
+	}); err != nil {
+		return errors.New("retry-wait partition could not settle successfully")
+	}
+	return nil
+}
+
+func exerciseAuditedEnqueueRollback(ctx context.Context, store postgres.SyncStore) error {
+	request := newRequest("smoke:audit-rollback", []string{"audit:partition"})
+	request.DatasetID = "private-fixture"
+	request.TenantID = "11111111-1111-4111-8111-111111111111"
+	_, _, err := store.EnqueueManualRunAudited(ctx, request, audit.Event{
+		RequestID: "invalid", Transport: "rest", ActorSubject: "smoke-operator", ActorType: "user",
+		TenantID: request.TenantID, Action: "sync.run.enqueue", ResourceType: "sync-run",
+		Outcome: audit.OutcomeAllowed, ReasonCode: "success",
+	})
+	if !errors.Is(err, audit.ErrInvalidEvent) {
+		return errors.New("invalid transactional audit event was unexpectedly accepted")
+	}
+	if _, created, err := store.EnqueueManualRun(ctx, request); err != nil || !created {
+		return errors.New("enqueue remained committed after its audit record failed")
+	}
+	return nil
+}
+
+func exerciseQueueAdmission(ctx context.Context, pool *pgxpool.Pool) error {
+	store := postgres.NewSyncStoreWithAdmissionLimits(pool, domainsync.AdmissionLimits{
+		MaxActivePartitionsPerSource: 2,
+		MaxActivePartitionsPerTenant: 1,
+	})
+	private := newRequest("smoke:admission-private", []string{"private:1"})
+	private.SourceID = "SMOKE-ADMISSION"
+	private.DatasetID = "private-fixture"
+	private.TenantID = "11111111-1111-4111-8111-111111111111"
+	event := audit.Event{
+		RequestID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Transport: "rest", ActorSubject: "smoke-operator", ActorType: "user",
+		TenantID: private.TenantID, Action: "sync.run.enqueue", ResourceType: "sync-run",
+		Outcome: audit.OutcomeAllowed, ReasonCode: "success",
+	}
+	run, created, err := store.EnqueueManualRunAudited(ctx, private, event)
+	if err != nil || !created || run.TenantID != private.TenantID {
+		return errors.New("audited private enqueue did not use the scoped queue transaction")
+	}
+	replayed, created, err := store.EnqueueManualRunAudited(ctx, private, event)
+	if err != nil || created || replayed.ID != run.ID {
+		return errors.New("idempotent replay was rejected after reaching the queue limit")
+	}
+	private.RunKey = "smoke:admission-tenant-full"
+	if _, _, err := store.EnqueueManualRun(ctx, private); !errors.Is(err, domainsync.ErrQueueFull) {
+		return errors.New("tenant active-partition admission limit was not enforced")
+	}
+
+	public := newRequest("smoke:admission-public", []string{"public:1"})
+	public.SourceID = "SMOKE-ADMISSION"
+	public.DatasetID = "public-fixture"
+	if _, created, err := store.EnqueueManualRun(ctx, public); err != nil || !created {
+		return errors.New("public run could not use remaining source admission capacity")
+	}
+	public.RunKey = "smoke:admission-source-full"
+	if _, _, err := store.EnqueueManualRun(ctx, public); !errors.Is(err, domainsync.ErrQueueFull) {
+		return errors.New("source active-partition admission limit was not enforced")
+	}
+	return nil
+}
+
+func exerciseConcurrentQueueAdmission(ctx context.Context, pool *pgxpool.Pool) error {
+	store := postgres.NewSyncStoreWithAdmissionLimits(pool, domainsync.AdmissionLimits{
+		MaxActivePartitionsPerSource: 1,
+		MaxActivePartitionsPerTenant: 1,
+	})
+	const workers = 8
+	start := make(chan struct{})
+	var wait sync.WaitGroup
+	var mu sync.Mutex
+	accepted, full, unexpected := 0, 0, 0
+	for index := 0; index < workers; index++ {
+		wait.Add(1)
+		go func(index int) {
+			defer wait.Done()
+			<-start
+			request := newRequest(fmt.Sprintf("smoke:admission-race:%d", index), []string{fmt.Sprintf("partition:%d", index)})
+			request.SourceID = "SMOKE-ADMISSION-RACE"
+			request.DatasetID = "public-fixture"
+			_, created, err := store.EnqueueManualRun(ctx, request)
+			mu.Lock()
+			defer mu.Unlock()
+			switch {
+			case errors.Is(err, domainsync.ErrQueueFull):
+				full++
+			case err != nil || !created:
+				unexpected++
+			default:
+				accepted++
+			}
+		}(index)
+	}
+	close(start)
+	wait.Wait()
+	if accepted != 1 || full != workers-1 || unexpected != 0 {
+		return fmt.Errorf("concurrent admission accepted %d runs, rejected %d, unexpected %d", accepted, full, unexpected)
 	}
 	return nil
 }
@@ -275,7 +422,7 @@ func exercisePartialSnapshot(ctx context.Context, store postgres.SyncStore) (str
 }
 
 func exercisePermanentFailurePreservesSnapshot(ctx context.Context, store postgres.SyncStore, snapshotID string) error {
-	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:permanent-failure", []string{"failure:401", "failure:sibling"}))
+	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:permanent-failure", []string{"failure:422", "failure:sibling"}))
 	if err != nil {
 		return err
 	}
@@ -284,7 +431,7 @@ func exercisePermanentFailurePreservesSnapshot(ctx context.Context, store postgr
 		return errors.New("could not claim synthetic permanent failure partition")
 	}
 	failedPartitionKey := claim.PartitionKey
-	if _, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "credentials_rejected", HTTPStatus: 401}, time.Now().UTC()); err != nil {
+	if _, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "schema_invalid", HTTPStatus: 422}, time.Now().UTC()); err != nil {
 		return err
 	}
 	partial, err := store.GetRun(ctx, run.ID, "")
@@ -312,6 +459,31 @@ func exercisePermanentFailurePreservesSnapshot(ctx context.Context, store postgr
 	}
 	if _, err := store.GetCheckpoint(ctx, sourceID, datasetID, "", failedPartitionKey); !errors.Is(err, domainsync.ErrNotFound) {
 		return errors.New("permanently failed run advanced its cursor")
+	}
+	return nil
+}
+
+func exerciseAuthenticationFailureStopsRun(ctx context.Context, store postgres.SyncStore) error {
+	run, _, err := store.EnqueueRun(ctx, newRequest("smoke:auth-failure-stops-run", []string{"auth:1", "auth:2"}))
+	if err != nil {
+		return err
+	}
+	claim, found, err := store.Claim(ctx, "auth-failure-worker", 9*time.Second, domainsync.ClaimLimits{})
+	if err != nil || !found || claim.RunID != run.ID {
+		return errors.New("could not claim synthetic authentication failure partition")
+	}
+	failure, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "authentication_rejected", HTTPStatus: 403}, time.Now().UTC())
+	if err != nil || failure.Status != domainsync.PartitionFailed || failure.RunStatus != domainsync.RunFailed {
+		return errors.New("authentication rejection did not stop the complete run")
+	}
+	observed, err := store.GetRun(ctx, run.ID, "")
+	if err != nil || observed.Status != domainsync.RunFailed || len(observed.Partitions) != 2 {
+		return errors.New("authentication rejection did not leave a terminal run record")
+	}
+	for _, partition := range observed.Partitions {
+		if partition.Status != domainsync.PartitionFailed {
+			return errors.New("authentication rejection left a sibling eligible for another attempt")
+		}
 	}
 	return nil
 }
@@ -347,7 +519,7 @@ func exerciseConcurrentClaims(ctx context.Context, store postgres.SyncStore) err
 	if failures != 0 || len(claims) != 1 {
 		return errors.New("concurrent workers claimed one partition more than once")
 	}
-	if _, err := store.Fail(ctx, claims[0], domainsync.AttemptError{Code: "synthetic_unauthorized", HTTPStatus: 403}, time.Now().UTC()); err != nil {
+	if _, err := store.Fail(ctx, claims[0], domainsync.AttemptError{Code: "synthetic_invalid", HTTPStatus: 422}, time.Now().UTC()); err != nil {
 		return err
 	}
 	return nil
@@ -370,14 +542,14 @@ func exerciseSourceQuota(ctx context.Context, store postgres.SyncStore) error {
 	if _, found, err := store.Claim(ctx, "quota-worker-b", 9*time.Second, limits); err != nil || found {
 		return errors.New("source quota allowed a second active run")
 	}
-	if _, err := store.Fail(ctx, first, domainsync.AttemptError{Code: "synthetic_unauthorized", HTTPStatus: 403}, time.Now().UTC()); err != nil {
+	if _, err := store.Fail(ctx, first, domainsync.AttemptError{Code: "synthetic_invalid", HTTPStatus: 422}, time.Now().UTC()); err != nil {
 		return err
 	}
 	second, found, err := store.Claim(ctx, "quota-worker-b", 9*time.Second, limits)
 	if err != nil || !found || second.RunID != secondRun.ID {
 		return errors.New("source quota was not released after the first run stopped")
 	}
-	_, err = store.Fail(ctx, second, domainsync.AttemptError{Code: "synthetic_unauthorized", HTTPStatus: 403}, time.Now().UTC())
+	_, err = store.Fail(ctx, second, domainsync.AttemptError{Code: "synthetic_invalid", HTTPStatus: 422}, time.Now().UTC())
 	return err
 }
 
@@ -432,7 +604,7 @@ func exerciseConcurrentQuotaFor(ctx context.Context, store postgres.SyncStore, r
 		if claim.RunID != run.ID {
 			return fmt.Errorf("concurrent %s quota claimed a different run", prefix)
 		}
-		if _, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "synthetic_unauthorized", HTTPStatus: 403}, time.Now().UTC()); err != nil {
+		if _, err := store.Fail(ctx, claim, domainsync.AttemptError{Code: "synthetic_invalid", HTTPStatus: 422}, time.Now().UTC()); err != nil {
 			return err
 		}
 		if completed+1 < len(request.Partitions) {

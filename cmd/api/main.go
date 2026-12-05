@@ -14,6 +14,7 @@ import (
 
 	applicationSources "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/application/tenants"
+	domainsync "github.com/A1b3rt0M3rcad0/recursus/internal/domain/syncjobs"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/filesystem"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/oidc"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
@@ -51,7 +52,11 @@ func run() error {
 	tenantStore := postgres.NewTenantStore(pool)
 	auditStore := postgres.NewAuditStore(pool)
 	sourceStore := postgres.NewSourceStore(pool)
-	syncStore := postgres.NewSyncStore(pool)
+	admissionLimits, err := configuredSyncAdmissionLimits()
+	if err != nil {
+		return err
+	}
+	syncStore := postgres.NewSyncStoreWithAdmissionLimits(pool, admissionLimits)
 	storagePath := os.Getenv("RAW_STORAGE_PATH")
 	if storagePath == "" {
 		storagePath = "/data/raw"
@@ -90,6 +95,33 @@ func run() error {
 		}
 		return nil
 	}
+}
+
+func configuredSyncAdmissionLimits() (domainsync.AdmissionLimits, error) {
+	perSource, err := intEnv("SYNC_MAX_ACTIVE_PARTITIONS_PER_SOURCE", domainsync.DefaultMaxActivePartitionsPerSource, 1, 1_000_000)
+	if err != nil {
+		return domainsync.AdmissionLimits{}, err
+	}
+	perTenant, err := intEnv("SYNC_MAX_ACTIVE_PARTITIONS_PER_TENANT", domainsync.DefaultMaxActivePartitionsPerTenant, 1, 1_000_000)
+	if err != nil {
+		return domainsync.AdmissionLimits{}, err
+	}
+	return domainsync.AdmissionLimits{
+		MaxActivePartitionsPerSource: perSource,
+		MaxActivePartitionsPerTenant: perTenant,
+	}, nil
+}
+
+func intEnv(name string, fallback, minimum, maximum int) (int, error) {
+	value := os.Getenv(name)
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < minimum || parsed > maximum {
+		return 0, fmt.Errorf("%s is outside its allowed range", name)
+	}
+	return parsed, nil
 }
 
 func newAPIServer(handler http.Handler) *http.Server {
