@@ -2244,6 +2244,16 @@
               "minLength": 16,
               "maxLength": 128
             }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": false,
+            "description": "Tenant scope for private datasets. Omit only for public datasets when authenticated as a platform administrator.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -3780,6 +3790,16 @@
               "minLength": 16,
               "maxLength": 128
             }
+          },
+          {
+            "name": "X-Tenant-ID",
+            "in": "header",
+            "required": false,
+            "description": "Required for tenant-private datasets; must be authorized for the caller. Omit for public datasets as platform admin.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -3864,7 +3884,7 @@
             }
           },
           "429": {
-            "description": "Error",
+            "description": "Active queue admission limit reached for this source or tenant",
             "content": {
               "application/json": {
                 "schema": {
@@ -3896,22 +3916,86 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "municipality_ibge": {
+                  "dataset_id": {
                     "type": "string",
-                    "pattern": "^[0-9]{7}$"
+                    "minLength": 1
                   },
-                  "budget_year": {
+                  "partitions": {
+                    "type": "array",
+                    "maxItems": 1000,
+                    "items": {"type": "string", "minLength": 1, "maxLength": 512}
+                  },
+                  "priority": {
                     "type": "integer",
-                    "minimum": 1900,
-                    "maximum": 2200
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "max_attempts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "coverage": {
+                    "type": "object"
                   }
                 },
                 "required": [
-                  "source_id"
+                  "source_id",
+                  "dataset_id"
                 ]
               }
             }
           }
+        }
+      }
+    },
+    "/v1/sync/runs/{runID}": {
+      "get": {
+        "operationId": "get_sync_run",
+        "security": [
+          {
+            "oauth2": [
+              "source:sync"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tenant_id",
+            "in": "query",
+            "required": false,
+            "description": "Required to read a tenant-private run; must match an authorized tenant. Omit for public runs as platform admin.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sync run and execution counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncRun"
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid run identifier"},
+          "401": {"description": "Authentication required"},
+          "403": {"description": "Source sync scope required"},
+          "404": {"description": "Run not found or outside tenant scope"},
+          "503": {"description": "Audit or service unavailable"}
         }
       }
     },
@@ -4810,6 +4894,56 @@
             "type": "string",
             "format": "date-time"
           }
+        }
+      },
+      "SyncRun": {
+        "type": "object",
+        "required": ["id", "source_id", "dataset_id", "run_key", "status", "priority", "max_attempts", "partition_count", "partitions", "counts", "coverage", "created_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "source_id": {"type": "string"},
+          "dataset_id": {"type": "string"},
+          "tenant_id": {"type": "string", "format": "uuid"},
+          "run_key": {"type": "string"},
+          "status": {"type": "string", "enum": ["queued", "running", "retry_wait", "succeeded", "failed", "dead_letter"]},
+          "priority": {"type": "integer", "minimum": 0, "maximum": 9},
+          "max_attempts": {"type": "integer", "minimum": 1, "maximum": 3},
+          "partition_count": {"type": "integer", "minimum": 1},
+          "partitions": {"type": "array", "items": {"$ref": "#/components/schemas/SyncPartitionProgress"}},
+          "counts": {"$ref": "#/components/schemas/SyncCounts"},
+          "coverage": {"type": "object"},
+          "last_error_code": {"type": "string"},
+          "created_at": {"type": "string", "format": "date-time"},
+          "started_at": {"type": "string", "format": "date-time"},
+          "finished_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "SyncPartitionProgress": {
+        "type": "object",
+        "required": ["id", "key", "status", "attempts", "max_attempts", "available_at"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "key": {"type": "string"},
+          "status": {"type": "string", "enum": ["queued", "running", "retry_wait", "succeeded", "failed", "dead_letter"]},
+          "attempts": {"type": "integer", "minimum": 0},
+          "max_attempts": {"type": "integer", "minimum": 1, "maximum": 3},
+          "last_http_status": {"type": "integer", "minimum": 100, "maximum": 599},
+          "last_error_code": {"type": "string"},
+          "available_at": {"type": "string", "format": "date-time"},
+          "started_at": {"type": "string", "format": "date-time"},
+          "finished_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "SyncCounts": {
+        "type": "object",
+        "required": ["input", "accepted", "rejected", "ignored", "duplicate", "published"],
+        "properties": {
+          "input": {"type": "integer", "minimum": 0},
+          "accepted": {"type": "integer", "minimum": 0},
+          "rejected": {"type": "integer", "minimum": 0},
+          "ignored": {"type": "integer", "minimum": 0},
+          "duplicate": {"type": "integer", "minimum": 0},
+          "published": {"type": "integer", "minimum": 0}
         }
       },
       "CommandEnvelope": {

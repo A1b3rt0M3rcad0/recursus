@@ -30,6 +30,24 @@ type TenantQuery interface {
 }
 
 func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink, sourceServices ...SourceArtifactService) *gin.Engine {
+	var sourceService SourceArtifactService
+	if len(sourceServices) > 0 {
+		sourceService = sourceServices[0]
+	}
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, nil, nil)
+}
+
+func NewSecureRouterWithSyncRuns(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
+	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuers ...SyncRunEnqueuer) *gin.Engine {
+	var syncRunEnqueuer SyncRunEnqueuer
+	if len(syncRunEnqueuers) > 0 {
+		syncRunEnqueuer = syncRunEnqueuers[0]
+	}
+	return newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer)
+}
+
+func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
+	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer) *gin.Engine {
 	router := newBaseRouter(database)
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
@@ -85,8 +103,11 @@ func NewSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 			MunicipalityIBGE *string `json:"municipality_ibge"`
 		}{ID: record.ID, Name: record.Name, MunicipalityIBGE: record.MunicipalityIBGE})
 	})
-	if len(sourceServices) > 0 && sourceServices[0] != nil {
-		registerSourceRoutes(router, verifier, sourceServices[0], auditSink)
+	if sourceService != nil {
+		registerSourceRoutes(router, verifier, sourceService, auditSink)
+	}
+	if syncRunReader != nil {
+		registerSyncRunRoutes(router, verifier, syncRunReader, syncRunEnqueuer, auditSink)
 	}
 	return router
 }
@@ -156,6 +177,10 @@ func recordTenantEvent(c *gin.Context, sink audit.Sink, outcome audit.Outcome, r
 }
 
 func recordResourceEvent(c *gin.Context, sink audit.Sink, action, resourceType, tenantID, resourceID string, outcome audit.Outcome, reason string) bool {
+	return recordAudit(c, sink, resourceAuditEvent(c, action, resourceType, tenantID, resourceID, outcome, reason))
+}
+
+func resourceAuditEvent(c *gin.Context, action, resourceType, tenantID, resourceID string, outcome audit.Outcome, reason string) audit.Event {
 	principal := principalFromContext(c)
 	if !authorization.ValidTenantID(tenantID) {
 		tenantID = ""
@@ -163,11 +188,11 @@ func recordResourceEvent(c *gin.Context, sink audit.Sink, action, resourceType, 
 	if !authorization.ValidTenantID(resourceID) {
 		resourceID = ""
 	}
-	return recordAudit(c, sink, audit.Event{
+	return audit.Event{
 		RequestID: requestID(c), Transport: "rest", ActorSubject: principal.Subject,
 		ActorType: string(principal.ActorType), TenantID: tenantID, Action: action,
 		ResourceType: resourceType, ResourceID: resourceID, Outcome: outcome, ReasonCode: reason,
-	})
+	}
 }
 
 func recordAudit(c *gin.Context, sink audit.Sink, event audit.Event) bool {

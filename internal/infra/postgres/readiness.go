@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const ExpectedSchemaVersion int64 = 4
+const ExpectedSchemaVersion int64 = 5
 
 type Readiness struct {
 	pool *pgxpool.Pool
