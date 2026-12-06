@@ -153,6 +153,23 @@ func TestStreamJSONRecordsRejectsUnpairedJSONSurrogatesBeforeMapping(t *testing.
 	}
 }
 
+func TestStreamJSONRecordsRejectsJSONBIncompatibleStringsBeforeMapping(t *testing.T) {
+	for _, input := range []string{
+		`[{"action_plan_id":"plan-1","beneficiary_municipality_code":"4207304","beneficiary_label":"A\u0000B","planned_amount_brl":1}]`,
+		`[{"action_plan_id":"plan-1","beneficiary_municipality_code":"4207304","beneficiary_label":"ok","planned_amount_brl":1,"extra":{"nested":["A\u0000B"]}}]`,
+		`[{"action_plan_id":"plan-1","beneficiary_municipality_code":"4207304","beneficiary_label":"ok","planned_amount_brl":1,"bad\u0000key":"value"}]`,
+	} {
+		emitted := 0
+		_, err := StreamJSONRecords(context.Background(), DatasetBeneficiaries, strings.NewReader(input), JSONOptions{}, func(Record) error {
+			emitted++
+			return nil
+		})
+		if !errors.Is(err, ErrInvalidRecord) || emitted != 0 {
+			t.Fatalf("JSONB-incompatible U+0000 must be rejected before mapping: input=%s emitted=%d err=%v", input, emitted, err)
+		}
+	}
+}
+
 func TestStreamJSONRecordsRejectsCandidateTypeMismatches(t *testing.T) {
 	for _, test := range []struct {
 		name    string

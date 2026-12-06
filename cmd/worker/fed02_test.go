@@ -109,7 +109,9 @@ func TestFED02ExerciseQueryHandlesSchedulerAllPartition(t *testing.T) {
 	if err != nil || query.Get("exercise") != "2025" {
 		t.Fatalf("year partition query=%v err=%v", query, err)
 	}
-	if _, err := fed02ExerciseQuery("exercise", "bad"); err == nil {
-		t.Fatal("invalid partition accepted")
+	for _, partition := range []string{"bad", "2abc", "20/5", "20a5", "+025", "٢٠٢٥"} {
+		if query, err := fed02ExerciseQuery("exercise", partition); err == nil {
+			t.Errorf("invalid partition %q accepted with query %v", partition, query)
+		}
 	}
 }

@@ -389,7 +389,7 @@ func decodeCandidateObject(raw json.RawMessage, candidateTypes map[string]candid
 	for decoder.More() {
 		keyToken, err := decoder.Token()
 		key, ok := keyToken.(string)
-		if err != nil || !ok || strings.TrimSpace(key) == "" || len(key) > 128 {
+		if err != nil || !ok || strings.TrimSpace(key) == "" || len(key) > 128 || strings.ContainsRune(key, '\x00') {
 			return nil, ErrInvalidRecord
 		}
 		key = strings.ToLower(strings.TrimSpace(key))
@@ -398,6 +398,9 @@ func decodeCandidateObject(raw json.RawMessage, candidateTypes map[string]candid
 		}
 		var value any
 		if err := decoder.Decode(&value); err != nil {
+			return nil, ErrInvalidRecord
+		}
+		if !jsonbCompatibleValue(value) {
 			return nil, ErrInvalidRecord
 		}
 		if expectedType, isCandidateField := candidateTypes[key]; isCandidateField && !candidateValueMatches(value, expectedType) {
@@ -417,6 +420,26 @@ func decodeCandidateObject(raw json.RawMessage, candidateTypes map[string]candid
 		return nil, ErrInvalidRecord
 	}
 	return fields, nil
+}
+
+func jsonbCompatibleValue(value any) bool {
+	switch typed := value.(type) {
+	case string:
+		return !strings.ContainsRune(typed, '\x00')
+	case []any:
+		for _, item := range typed {
+			if !jsonbCompatibleValue(item) {
+				return false
+			}
+		}
+	case map[string]any:
+		for key, item := range typed {
+			if strings.ContainsRune(key, '\x00') || !jsonbCompatibleValue(item) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func validJSONStringSurrogatePairs(payload []byte) bool {

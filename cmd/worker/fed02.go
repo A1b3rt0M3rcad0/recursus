@@ -155,7 +155,15 @@ func fed02ExerciseQuery(parameter, partition string) (url.Values, error) {
 	if partition == "all" {
 		return url.Values{}, nil
 	}
-	if len(partition) != 4 || partition < "1800" || partition > "9999" {
+	if len(partition) != 4 {
+		return nil, errors.New("FED-02 partition must be all or a four-digit exercise")
+	}
+	for _, digit := range partition {
+		if digit < '0' || digit > '9' {
+			return nil, errors.New("FED-02 partition must be all or a four-digit exercise")
+		}
+	}
+	if partition < "1800" || partition > "9999" {
 		return nil, errors.New("FED-02 partition must be all or a four-digit exercise")
 	}
 	return url.Values{parameter: []string{partition}}, nil

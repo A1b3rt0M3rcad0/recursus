@@ -169,6 +169,25 @@ func TestImporterRejectsMalformedNextLinkWithoutPublishing(t *testing.T) {
 	}
 }
 
+func TestImporterRejectsJSONBIncompatiblePageBeforePublishing(t *testing.T) {
+	requests := 0
+	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
+		requests++
+		body := `[{"action_plan_id":"plan-1","beneficiary_municipality_code":"4207304","beneficiary_label":"beneficiary A","planned_amount_brl":1},{"action_plan_id":"plan-2","beneficiary_municipality_code":"4207304","beneficiary_label":"A\u0000B","planned_amount_brl":2}]`
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
+			Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := &fakeSource{}
+	importer := Importer{Source: source, TenantID: testTenantID}
+	_, err = importer.ImportAPI(context.Background(), client, transferegov.DatasetBeneficiaries, "/api/v1/beneficiaries", nil, transferegov.APICollectionOptions{})
+	if !errors.Is(err, transferegov.ErrInvalidRecord) || len(source.calls) != 0 || requests != 1 {
+		t.Fatalf("JSONB-incompatible page was published or accepted: err=%v calls=%d requests=%d", err, len(source.calls), requests)
+	}
+}
+
 func TestImporterSanitizesCoreFailureAndRequiresTenant(t *testing.T) {
 	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
