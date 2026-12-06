@@ -182,6 +182,13 @@
           "required_in_fixture": true,
           "status": "UNVERIFIED_CANDIDATE",
           "note": "Identificador de favorecido citado na chave candidata; nome e disponibilidade do campo oficial não verificados."
+        },
+        {
+          "name": "beneficiary_cnpj",
+          "type": "string",
+          "required_in_fixture": false,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Campo candidato opcional; se presente no arquivo local, os dígitos verificadores são validados. Campo oficial não confirmado."
         }
       ],
       "synthetic_fixture": "fixtures/favorecidos_emenda.json"

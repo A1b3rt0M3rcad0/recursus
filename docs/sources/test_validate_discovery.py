@@ -24,7 +24,8 @@ class DiscoveryValidatorTests(unittest.TestCase):
             "dataset_id": "municipios",
             "synthetic_fixture": "fixtures/municipios.json",
             "candidate_schema": [
-                {"name": "municipality_code", "type": "string", "required_in_fixture": True, "status": "UNVERIFIED_CANDIDATE"}
+                {"name": "municipality_code", "type": "string", "required_in_fixture": True, "status": "UNVERIFIED_CANDIDATE"},
+                {"name": "optional_cnpj", "type": "string", "required_in_fixture": False, "status": "UNVERIFIED_CANDIDATE"},
             ],
         }
         self.manifest = {"source_id": "GEO-01"}
@@ -53,6 +54,15 @@ class DiscoveryValidatorTests(unittest.TestCase):
 
     def test_accepts_exactly_three_matching_synthetic_records(self):
         self.assertEqual(self.check_fixture(), 3)
+
+    def test_accepts_optional_candidate_field_when_present(self):
+        self.fixture["records"][0]["fields"]["optional_cnpj"] = "12345678000195"
+        self.assertEqual(self.check_fixture(), 3)
+
+    def test_rejects_fixture_fields_outside_candidate_schema(self):
+        self.fixture["records"][0]["fields"]["unknown"] = "value"
+        with self.assertRaisesRegex(ValueError, "do not match candidate schema"):
+            self.check_fixture()
 
     def test_rejects_fixture_without_three_records(self):
         self.fixture["records"].pop()

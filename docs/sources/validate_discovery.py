@@ -129,8 +129,8 @@ def check_candidate_schema(dataset, manifest_path):
             raise ValueError(f"{manifest_path}: candidate field names must be unique strings")
         if field["type"] not in JSON_TYPES:
             raise ValueError(f"{manifest_path}: unsupported candidate type for {name}")
-        if field["required_in_fixture"] is not True or field["status"] != "UNVERIFIED_CANDIDATE":
-            raise ValueError(f"{manifest_path}: fixture fields must be required in the fixture and unverified")
+        if not isinstance(field["required_in_fixture"], bool) or field["status"] != "UNVERIFIED_CANDIDATE":
+            raise ValueError(f"{manifest_path}: fixture fields must be explicitly required/optional and unverified")
         fields[name] = JSON_TYPES[field["type"]]
     return fields
 
@@ -159,10 +159,13 @@ def check_fixture(dataset, manifest, manifest_path):
         fields = record["fields"]
         if not isinstance(record_id, str) or not record_id:
             raise ValueError(f"{fixture_path}: every record needs a synthetic_id")
-        if not isinstance(fields, dict) or fields.keys() != candidate_types.keys():
+        required_names = {
+            field["name"] for field in dataset["candidate_schema"] if field["required_in_fixture"]
+        }
+        if not isinstance(fields, dict) or not required_names <= fields.keys() or not fields.keys() <= candidate_types.keys():
             raise ValueError(f"{fixture_path}: record fields do not match candidate schema")
-        for name, expected_type in candidate_types.items():
-            value = fields[name]
+        for name, value in fields.items():
+            expected_type = candidate_types[name]
             if expected_type is int and isinstance(value, bool):
                 raise ValueError(f"{fixture_path}: {name} must be an integer, not a boolean")
             if expected_type == (int, float) and isinstance(value, bool):

@@ -71,6 +71,31 @@ func TestServiceAccountCannotUseHumanOnlyRole(t *testing.T) {
 	}
 }
 
+func TestPublicSourceIngestionCapabilityIsNarrowlyScoped(t *testing.T) {
+	tenantID := "11111111-1111-4111-8111-111111111111"
+	serviceAccount := Principal{
+		Subject: "fed01-worker", ActorType: ActorServiceAccount, TenantIDs: []string{tenantID},
+		Roles: []Role{RoleSourceOperator}, Scopes: []string{ScopeSourceSync},
+	}
+	if !serviceAccount.TenantAccess().PublicSourceIngestor {
+		t.Fatal("source sync service account lacks public source ingestion capability")
+	}
+	serviceAccount.Scopes = nil
+	if serviceAccount.TenantAccess().PublicSourceIngestor {
+		t.Fatal("service account without source:sync received public source ingestion capability")
+	}
+	serviceAccount.Scopes = []string{ScopeSourceSync}
+	serviceAccount.Roles = []Role{RoleTenantReader}
+	if serviceAccount.TenantAccess().PublicSourceIngestor {
+		t.Fatal("service account without source_operator role received public source ingestion capability")
+	}
+	serviceAccount.ActorType = ActorUser
+	serviceAccount.Roles = []Role{RoleSourceOperator}
+	if serviceAccount.TenantAccess().PublicSourceIngestor {
+		t.Fatal("human source operator received the service-only public source ingestion capability")
+	}
+}
+
 func TestReconciliationReadAndApplyRequireTenantScope(t *testing.T) {
 	tenantID := "11111111-1111-4111-8111-111111111111"
 	principal := Principal{

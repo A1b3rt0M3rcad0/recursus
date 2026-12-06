@@ -11,8 +11,8 @@ fb0e88ae2c9f0302f7d6af6eb00e543f2547c64801e75d1ee361c06e95d568e6  ./contracts/ca
 fcf7e50836ca860214be870cfe8bf7794243d59474532d4110cb987206a610ce  ./contracts/openapi.initial.json
 de27accff1fab40035af4ed393a9173cca3c97e62ea450b52b8802bc1464b325  ./contracts/openapi.v1.json
 aca77651c403f912a280ab1ee2684d28bf3fda3736629c4f4aece06bf3890c45  ./contracts/reconciliation.md
-c1c8f5b80f8588f544b6bdc1f27b2216320f912a32472da6a989abc208f327c4  ./contracts/schema-reference.sql
-90bc21490747d27a28b6b252cb52a6e535c7836690cfbf6e78f966ae5b505a07  ./contracts/security.md
+83c0baf18e7603b8997f879a277456b796318e5d2264b7a68960dc6f8c4c92a4  ./contracts/schema-reference.sql
+371e8aca450c51116bff2eb1c9b2ae9b47d1f5780a4651e1477b6327f847475d  ./contracts/security.md
 a514fcaa0d3f518988da54c7751ce610c0e4c4d95f03610c139e3d504589a6dd  ./execution/00-publicacao-github.md
 0e15939b1ba1c2e6855adceefd05707d192d0c1cf9801b9905d2e425fcd81ac0  ./execution/01-protocolo.md
 134904686f728a282cec056e64d4e8fd9574cd37c73fb5354dfb15422d24c9a3  ./execution/02-kanban.md
@@ -46,7 +46,7 @@ f528ece079061ea6cb9456e9fe78574884f845866b35bc4bf76081c45f228b8b  ./issues/R-009
 0ddf91c9570c0db42f372ab8c325404668486fe566cc771c7c61ac9ba1d6dfc1  ./issues/R-010-core-de-eventos-financeiros-e-atribuicao.md
 e4cfd4f6392df737c583cc3c9cba58013d92001a776e071473800de265e79857  ./issues/R-011-parser-normalizacao-e-quarentena.md
 a3c7de0a7fcc6739450c12d6b52e218d8f9f70dd61c52c7da2c446fa36eb72c5  ./issues/R-012-identidade-deduplicacao-e-precedencia.md
-5a4fd4baca62d81742724e2faa264477bc8d69712ebb60cf4c24f9afdb981b82  ./issues/R-013-adapter-cgu-portal-da-transparencia.md
+a051052db09b18e5d76b35af1aa56bb0a6931875f38b6ffa0d173160632efbae  ./issues/R-013-adapter-cgu-portal-da-transparencia.md
 3434e48dae660273526b6d2109ce6d3ff15ce6abd82cf5647229b8fc57406913  ./issues/R-014-adapter-transferegov-especiais.md
 e8a8f4cdfa319faf8d28e48e2bc304bfd351475a36218562162c4478589d8e14  ./issues/R-015-adapters-transferegov-parcerias-e-discricionarias.md
 27e1842a87b99f4cf22c65b98c244cbefb46aa6d1c8cd0ba243a920be74d30db  ./issues/R-016-adapter-sc-transferencias-e-sef.md

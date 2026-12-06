@@ -40,6 +40,11 @@ type PublicEntity struct {
 	Aliases          []string
 }
 
+// IsValidCNPJ reports whether value is a fourteen-digit CNPJ with valid check digits.
+func IsValidCNPJ(value string) bool {
+	return validCNPJ(strings.TrimSpace(value))
+}
+
 // NewPublicEntity validates the source identity and optional stable references.
 // It does not merge entities by name or alias; alias collisions across entities are valid.
 func NewPublicEntity(namespace, externalKey, cnpj, name, municipalityIBGE string, aliases []string) (PublicEntity, error) {

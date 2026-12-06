@@ -68,9 +68,10 @@ type Permission struct {
 }
 
 type TenantAccess struct {
-	TenantIDs        []string
-	MunicipalityIBGE string
-	PlatformAdmin    bool
+	TenantIDs            []string
+	MunicipalityIBGE     string
+	PlatformAdmin        bool
+	PublicSourceIngestor bool
 }
 
 var ErrDenied = errors.New("authorization denied")

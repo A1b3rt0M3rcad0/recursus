@@ -72,6 +72,14 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("save synthetic document: %w", err)
 	}
+	secondFileID := "R009-ACT-2"
+	secondDocument, err := service.SaveDocument(ctx, domain.Document{
+		OriginNamespace: "r009-smoke:official-doc", OfficialID: &secondFileID,
+		Title: "R-009 Synthetic Supporting Act", Type: "official-act", Visibility: "public",
+	})
+	if err != nil {
+		return fmt.Errorf("save second synthetic document: %w", err)
+	}
 
 	code := "A-77"
 	amendment, err := service.SaveAmendment(ctx, domain.Amendment{
@@ -93,6 +101,9 @@ func run() error {
 	}
 	if _, err := service.SaveDocumentLink(ctx, domain.DocumentLink{EntityType: "amendment", EntityID: amendment.ID, DocumentID: document.ID, Role: "authorization"}); err != nil {
 		return fmt.Errorf("link amendment document: %w", err)
+	}
+	if _, err := service.SaveDocumentLink(ctx, domain.DocumentLink{EntityType: "amendment", EntityID: amendment.ID, DocumentID: secondDocument.ID, Role: "supporting"}); err != nil {
+		return fmt.Errorf("link second amendment document: %w", err)
 	}
 
 	allocationOne, err := service.SaveAllocation(ctx, domain.Allocation{
@@ -180,7 +191,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("read amendment relations: %w", err)
 	}
-	if len(amendmentRecord.Authors) != 2 || len(amendmentRecord.Allocations) != 2 || len(amendmentRecord.Documents) != 1 || amendmentRecord.Amendment.LOA != nil {
+	if len(amendmentRecord.Authors) != 2 || len(amendmentRecord.Allocations) != 2 || len(amendmentRecord.Documents) != 2 || amendmentRecord.Amendment.LOA != nil {
 		return fmt.Errorf("amendment relationship/null readback mismatch: authors=%d allocations=%d docs=%d", len(amendmentRecord.Authors), len(amendmentRecord.Allocations), len(amendmentRecord.Documents))
 	}
 	allocationTotal, err := sumMoney([]*string{amendmentRecord.Allocations[0].AllocatedAmount, amendmentRecord.Allocations[1].AllocatedAmount})
@@ -241,7 +252,7 @@ func run() error {
 	}
 
 	fmt.Println("Canonical core: authors/mandate, amendment codes by year, provisional identity and nulls persisted")
-	fmt.Println("Canonical relations: two destinations and two authors read without join multiplication")
+	fmt.Println("Canonical relations: two destinations, two authors and two documents read without join multiplication")
 	fmt.Printf("Instrument funding: 2 allocations total %s; N:N link across second instrument; unlinked instrument retained\n", fundingTotal)
 	fmt.Println("Documents/accountability: linked evidence read back; source observation, version history and stale-write conflict verified")
 	_ = fundingOne

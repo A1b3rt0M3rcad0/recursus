@@ -9,7 +9,7 @@ Os links abaixo vieram do catálogo e das specs do projeto. Eles não foram aber
 | Fonte | Método indicado pelo plano | Cobertura ou limite conhecido | Estado deste ambiente |
 |---|---|---|---|
 | GEO-01 IBGE | API de localidades | Imbituba é identificada no plano pelo código IBGE 4207304; resposta atual não observada. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
-| FED-01 CGU | CSV/API | Cobertura do piloto 2024–2026 não verificada. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
+| FED-01 CGU | CSV/API | Cobertura do piloto 2024–2026 não verificada. | Parser candidato implementado em R-013; `UNAVAILABLE_IN_ENVIRONMENT`, fallback manual pendente, sem ingestão automática |
 | FED-02 Transferegov Especiais | API | Contrato, chaves e paginação da API nova não verificados. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
 | FED-03 Transferegov Parcerias | API | Relação com programa/instrumento e eventual vínculo a emenda não verificados. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
 | FED-04 Transferegov Discricionárias | API/CSV | Chaves para medir sobreposição com FED-03 não observadas. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
@@ -25,6 +25,10 @@ Os links abaixo vieram do catálogo e das specs do projeto. Eles não foram aber
 ### Adapter GEO-01 implementado em R-005
 
 `internal/adapters/ibge.DecodeMunicipalities` converte o formato candidato `id`/`nome`/UF aninhada em municípios identificados pelo código IBGE; `internal/domain/geography` e a migration 000002 armazenam aliases sem torná-los chaves. A fixture do adapter é sintética, incluindo 4207304 conforme o plano e dois municípios homônimos artificiais. O probe P01 falhou no túnel do proxy antes de TLS; portanto, formato, aliases e correspondência do código com uma resposta atual do IBGE não foram verificados, e este adapter ainda não está validado para ingestão de origem.
+
+### Adapter FED-01 implementado em R-013
+
+`internal/adapters/cgu` mapeia os três datasets sintéticos por CSV e por páginas JSON, com chaves candidatas para emenda/favorecido/documento, BRL decimal exato, campos de linha disponíveis para arquivamento/replay, retificações sem deduplicação no adapter e paginação Link no mesmo host oficial. Os campos do beneficiário não são inferidos como território de execução. O detalhe do contrato e as limitações estão em [`FED-01/README.md`](FED-01/README.md). Endpoints, autenticação, envelope JSON, paginação efetiva e schema oficial seguem desconhecidos; P02/P03 não chegaram a TLS e a integração automática permanece desligada. Os testes locais usam apenas os fixtures sintéticos de três registros por dataset.
 
 ## Uso de fontes estaduais e espelhos
 

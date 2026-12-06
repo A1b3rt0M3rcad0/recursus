@@ -3,6 +3,7 @@
 -- R-010 implementa transferências, eventos e atribuições financeiras em migrations/000007_financial_events.sql.
 -- R-007 implementa fontes, datasets, raw_artifact e observation em 000004_sources_artifacts.sql.
 -- R-022 implementa reconciliação, evidências, decisões e vínculos em 000011_reconciliation_external_links.sql.
+-- R-013 implementa RLS de ingestão pública por service account e auditoria worker em 000012/000013.
 -- Cada dataset persiste o manifesto tipado definido em dataset-manifest.schema.json.
 -- Observation preserva schema_version, mapping_version, metadata, coverage e origem do raw.
 -- PostgreSQL 18+; IDs UUID gerados na aplicação ou pgcrypto. Dinheiro em BRL.
