@@ -6,6 +6,8 @@ graphify-out/
 node_modules/
 web/dist/
 web/coverage/
+web/test-results/
+web/playwright-report/
 __pycache__/
 *.pyc
 .env

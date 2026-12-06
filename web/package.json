@@ -11,14 +11,18 @@
     "dev": "vite",
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test --config=playwright.config.ts",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
+    "oidc-client-ts": "3.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "24.19.4",

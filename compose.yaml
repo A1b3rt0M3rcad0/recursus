@@ -207,6 +207,10 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
+      args:
+        VITE_OIDC_ISSUER: ${VITE_OIDC_ISSUER:-}
+        VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-}
+        VITE_OIDC_SCOPE: ${VITE_OIDC_SCOPE:-openid profile email funding:read}
     depends_on:
       api:
         condition: service_healthy

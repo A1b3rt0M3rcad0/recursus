@@ -2,6 +2,12 @@
 
 Interface React/TypeScript, português BR, desktop operacional e responsiva, sem dependência de IA. Shell: sidebar, seletor UF/município/exercício, filtros persistidos na URL, data da última atualização/cobertura, busca global, tema claro/escuro opcional. Formatação BRL e data pt-BR; usar decimal sem arredondamento prematuro. WCAG 2.2 AA como meta de projeto: contraste, teclado, labels, foco, tabelas alternativas para gráficos. Sem cores como único indicador de estado.
 
+### Shell inicial e autenticação (R-025)
+
+A aplicação web usa OIDC Authorization Code com PKCE e nonce. O cliente é público e não recebe nem armazena client secret; chamadas à API usam o access token no cabeçalho Bearer. O provedor e cliente são configurados no build do web por `VITE_OIDC_ISSUER` e `VITE_OIDC_CLIENT_ID`; `VITE_OIDC_SCOPE` é opcional e, por padrão, vale `openid profile email funding:read`. Registre no provedor o callback `${origin}/auth/callback` e o retorno após logout `${origin}/login`. Em produção, o issuer deve usar HTTPS. Sem issuer ou client ID, a tela de login explica que a autenticação ainda não está configurada e não inicia chamadas privadas.
+
+O shell inicial publica `/overview`, `/amendments`, `/amendments/:id` e `/sources`; links de navegação preservam os filtros reconhecidos na query string. A origem `/api` é encaminhada pelo Nginx para a API. Campos financeiros ausentes ou com cobertura incompleta permanecem “desconhecidos”; zero é exibido somente quando a API informa um valor zero.
+
 | Rota | Conteúdo | Interações / aceite |
 |---|---|---|
 | `/overview` | KPIs destinado, autorizado, repassado, recebido, executado, saldo estimado; séries por ano, origem e área | drilldown preserva filtros; totais conciliam com tabela; cartões mostram desconhecido e cobertura |
