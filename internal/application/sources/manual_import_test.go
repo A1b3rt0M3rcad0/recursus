@@ -2,9 +2,12 @@ package sources
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
@@ -64,6 +67,243 @@ func TestManualImportPreviewCommitAndReimportAreIdempotent(t *testing.T) {
 	if err != nil || readBack.Status != "committed" || readBack.PublishedCount != 2 {
 		t.Fatalf("GetManualImport() = %#v, error = %v", readBack, err)
 	}
+}
+
+func TestSC01ManualSnapshotImportUsesAuditAndPreservesInstrumentCode(t *testing.T) {
+	repository := newFakeRepository()
+	dataset := domainsources.Dataset{
+		DatasetManifest: syntheticManifest("SC-01", "transferencias_instrumentos", domainsources.VisibilityPrivate),
+		Name:            "SC-01 synthetic manual candidate",
+	}
+	repository.datasets["SC-01:transferencias_instrumentos"] = dataset
+	service := newService(repository)
+	validator := &fakeStateCandidateValidator{}
+	service.stateCandidateValidator = validator
+	operator := principal(authorization.RoleSourceOperator, tenantA)
+	observedAt := time.Date(2026, 12, 5, 13, 0, 0, 0, time.UTC)
+	input := ManualImportInput{
+		MappingVersion: "sc01-candidate-v1", EntityType: "instrument",
+		StateCandidate: &StateCandidateImportOptions{
+			Exercise: 2023, LayoutVersion: "candidate-v1", Encoding: "utf-8", Delimiter: ";",
+			DecimalSeparator: ",", ThousandsSeparator: ".", ObservedAt: observedAt,
+		},
+		Parser: ingest.Options{
+			Encoding: "utf-8", Delimiter: ";", HeaderRow: 1, ExternalKeyColumn: "instrument_code", ObservedAt: observedAt,
+			Columns: map[string]ingest.FieldMapping{
+				"instrument_code":    {Target: "instrument_code", Type: "identifier", Required: true},
+				"planned_amount_brl": {Target: "planned_amount_brl", Type: "money", Required: true},
+			},
+		},
+		Metadata:         []byte(`{"layout_version":"candidate-v1","exercise":2023,"sample_kind":"synthetic","decimal_separator":",","thousands_separator":"."}`),
+		Coverage:         []byte(`{"exercise":2023,"verified":false}`),
+		SourceURL:        "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos",
+		SourceVersion:    "synthetic-candidate-v1",
+		ResponseMetadata: []byte(`{"contenttype":"text/csv","statuscode":200}`),
+	}
+	preview, err := service.PreviewManualImport(context.Background(), operator, tenantA, "SC-01", "transferencias_instrumentos",
+		input, "text/csv", strings.NewReader("instrument_code;planned_amount_brl\n2023TE000123;1.234,50\n"), audit.Event{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.Status != "previewed" || preview.AcceptedCount != 1 || preview.Artifact.ContentSHA256 == "" ||
+		preview.Artifact.SourceURL != input.SourceURL || preview.Artifact.SourceVersion != input.SourceVersion ||
+		repository.manualImportCalls != 1 || validator.calls != 1 || validator.sourceID != "SC-01" || validator.datasetID != "transferencias_instrumentos" {
+		t.Fatalf("manual source preview was not audited: preview=%#v calls=%d", preview, repository.manualImportCalls)
+	}
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(preview.Metadata, &metadata); err != nil {
+		t.Fatal(err)
+	}
+	var evidence StateCandidateImportEvidence
+	if err := json.Unmarshal(metadata["state_candidate_preflight"], &evidence); err != nil || evidence.Options.Exercise != 2023 ||
+		evidence.Preflight.Rows != 1 || evidence.Preflight.SourceSchemaVerified || evidence.Preflight.SchemaFingerprint == "" {
+		t.Fatalf("candidate preflight evidence was not retained: evidence=%#v error=%v", evidence, err)
+	}
+	rows := repository.manualImportRows[preview.ID]
+	if len(rows) != 1 || rows[0].ExternalKey != "2023:2023TE000123" || !rows[0].ObservedAt.Equal(observedAt) {
+		t.Fatalf("manual preview changed source ID or snapshot time: %#v", rows)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(rows[0].Fields, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields["instrument_code"] != "2023TE000123" || fields["planned_amount_brl"] != "1234.50" {
+		t.Fatalf("manual preview changed identifier or exact amount: %#v", fields)
+	}
+	committed, err := service.CommitManualImport(context.Background(), operator, tenantA, preview.ID, audit.Event{})
+	if err != nil || committed.Status != "committed" || committed.PublishedCount != 1 {
+		t.Fatalf("manual SC-01 snapshot commit = %#v, error = %v", committed, err)
+	}
+}
+
+func TestSCManualImportRequiresCandidatePreflight(t *testing.T) {
+	repository := newFakeRepository()
+	repository.datasets["SC-01:transferencias_instrumentos"] = domainsources.Dataset{
+		DatasetManifest: syntheticManifest("SC-01", "transferencias_instrumentos", domainsources.VisibilityPrivate),
+		Name:            "SC-01 synthetic manual candidate",
+	}
+	service := newService(repository)
+	operator := principal(authorization.RoleSourceOperator, tenantA)
+	_, err := service.PreviewManualImport(context.Background(), operator, tenantA, "SC-01", "transferencias_instrumentos",
+		manualImportInput(), "text/csv", strings.NewReader("synthetic"), audit.Event{})
+	if !errors.Is(err, domainsources.ErrInvalid) || repository.manualImportCalls != 0 {
+		t.Fatalf("SC import without candidate preflight = %v, calls=%d", err, repository.manualImportCalls)
+	}
+}
+
+func TestSC01ManualRepassesUseCompoundKeysBeforeDuplicateDetection(t *testing.T) {
+	repository := newFakeRepository()
+	repository.datasets["SC-01:repasses_eventos"] = domainsources.Dataset{
+		DatasetManifest: syntheticManifest("SC-01", "repasses_eventos", domainsources.VisibilityPrivate),
+		Name:            "SC-01 synthetic repasse candidate",
+	}
+	validator := &fakeStateCandidateValidator{keys: []StateCandidateImportKey{
+		{RowNumber: 2, ExternalKey: "2023:2023TE000123:EVENT1"},
+		{RowNumber: 3, ExternalKey: "2023:2023TE000123:EVENT2"},
+	}}
+	service := newService(repository)
+	service.stateCandidateValidator = validator
+	operator := principal(authorization.RoleSourceOperator, tenantA)
+	observedAt := time.Date(2026, 12, 5, 13, 0, 0, 0, time.UTC)
+	input := ManualImportInput{
+		MappingVersion: "sc01-repasse-candidate-v1", EntityType: "financial_event",
+		StateCandidate: &StateCandidateImportOptions{
+			Exercise: 2023, LayoutVersion: "candidate-v1", Encoding: "utf-8", Delimiter: ";", HeaderRow: 1,
+			DecimalSeparator: ",", ThousandsSeparator: ".", DateLayouts: []string{"2006-01-02"}, ObservedAt: observedAt,
+		},
+		Parser: ingest.Options{
+			Encoding: "utf-8", Delimiter: ";", HeaderRow: 1, ExternalKeyColumn: "instrument_code",
+			ObservedAt: observedAt,
+			Columns: map[string]ingest.FieldMapping{
+				"instrument_code": {Target: "instrument_code", Type: "identifier", Required: true},
+				"event_id":        {Target: "event_id", Type: "identifier", Required: true},
+				"event_type":      {Target: "event_type", Type: "string", Required: true},
+				"event_date":      {Target: "event_date", Type: "date", Required: true, DateLayouts: []string{"2006-01-02"}},
+				"amount_brl":      {Target: "amount_brl", Type: "money", Required: true},
+				"event_status":    {Target: "event_status", Type: "string", Required: true},
+			},
+		},
+		Metadata: []byte(`{"sample_kind":"synthetic"}`),
+	}
+	content := "instrument_code;event_id;event_type;event_date;amount_brl;event_status\n" +
+		"2023TE000123;EVENT1;repasse;2023-02-01;100,00;pago\n" +
+		"2023TE000123;EVENT2;devolucao;2023-02-02;10,00;estornado\n"
+	preview, err := service.PreviewManualImport(context.Background(), operator, tenantA, "SC-01", "repasses_eventos",
+		input, "text/csv", strings.NewReader(content), audit.Event{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.AcceptedCount != 2 || preview.DuplicateCount != 0 {
+		t.Fatalf("events sharing an instrument were collapsed: %#v", preview)
+	}
+	rows := repository.manualImportRows[preview.ID]
+	if len(rows) != 2 || rows[0].ExternalKey == rows[1].ExternalKey || rows[0].Status != "accepted" || rows[1].Status != "accepted" {
+		t.Fatalf("compound event keys were not retained: %#v", rows)
+	}
+	for index, expectedEventDate := range []string{"2023-02-01", "2023-02-02"} {
+		var fields map[string]any
+		if err := json.Unmarshal(rows[index].Fields, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if !rows[index].ObservedAt.Equal(observedAt) || fields["event_date"] != expectedEventDate {
+			t.Fatalf("event date must remain a field while observed_at records capture time: row=%#v fields=%#v", rows[index], fields)
+		}
+	}
+}
+
+func TestSC02ManualExecutionPreviewKeepsStagesAndCaptureTime(t *testing.T) {
+	repository := newFakeRepository()
+	repository.datasets["SC-02:execucao_orcamentaria"] = domainsources.Dataset{
+		DatasetManifest: syntheticManifest("SC-02", "execucao_orcamentaria", domainsources.VisibilityPrivate),
+		Name:            "SC-02 synthetic execution candidate",
+	}
+	validator := &fakeStateCandidateValidator{keys: []StateCandidateImportKey{
+		{RowNumber: 2, ExternalKey: "2025:000042:000007:empenho"},
+		{RowNumber: 3, ExternalKey: "2025:000042:000007:liquidacao"},
+		{RowNumber: 4, ExternalKey: "2025:000042:000007:pagamento"},
+	}}
+	service := newService(repository)
+	service.stateCandidateValidator = validator
+	operator := principal(authorization.RoleSourceOperator, tenantA)
+	observedAt := time.Date(2026, 12, 5, 13, 30, 0, 0, time.UTC)
+	input := ManualImportInput{
+		MappingVersion: "sc02-execution-candidate-v1", EntityType: "financial_event",
+		StateCandidate: &StateCandidateImportOptions{
+			Exercise: 2025, LayoutVersion: "candidate-v1", Encoding: "utf-8", Delimiter: ";", HeaderRow: 1,
+			DecimalSeparator: ",", ThousandsSeparator: ".", DateLayouts: []string{"2006-01-02"}, ObservedAt: observedAt,
+		},
+		Parser: ingest.Options{
+			Encoding: "utf-8", Delimiter: ";", HeaderRow: 1, ExternalKeyColumn: "execution_document_id", ObservedAt: observedAt,
+			Columns: map[string]ingest.FieldMapping{
+				"execution_document_id": {Target: "execution_document_id", Type: "identifier", Required: true},
+				"amendment_code":        {Target: "amendment_code", Type: "identifier", Required: true},
+				"execution_stage":       {Target: "execution_stage", Type: "string", Required: true},
+				"event_date":            {Target: "event_date", Type: "date", Required: true, DateLayouts: []string{"2006-01-02"}},
+				"amount_brl":            {Target: "amount_brl", Type: "money", Required: true},
+			},
+		},
+		Metadata: []byte(`{"sample_kind":"synthetic"}`),
+	}
+	content := "exercise;execution_document_id;amendment_code;execution_stage;event_date;amount_brl\n" +
+		"2025;000042;000007;empenho;2025-02-01;100,00\n" +
+		"2025;000042;000007;liquidação;2025-03-01;90,00\n" +
+		"2025;000042;000007;pagamento;2025-04-01;80,00\n"
+	preview, err := service.PreviewManualImport(context.Background(), operator, tenantA, "SC-02", "execucao_orcamentaria",
+		input, "text/csv", strings.NewReader(content), audit.Event{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := repository.manualImportRows[preview.ID]
+	if preview.AcceptedCount != 3 || preview.DuplicateCount != 0 || len(rows) != 3 {
+		t.Fatalf("SC-02 execution stages collapsed or failed preflight: preview=%#v rows=%#v", preview, rows)
+	}
+	for index, stage := range []string{"empenho", "liquidação", "pagamento"} {
+		var fields map[string]any
+		if err := json.Unmarshal(rows[index].Fields, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if rows[index].Status != "accepted" || rows[index].ExternalKey != validator.keys[index].ExternalKey ||
+			fields["execution_stage"] != stage || fields["event_date"] == "" || !rows[index].ObservedAt.Equal(observedAt) {
+			t.Fatalf("SC-02 stage %q lost its key, event date, or capture timestamp: %#v", stage, rows[index])
+		}
+	}
+	committed, err := service.CommitManualImport(context.Background(), operator, tenantA, preview.ID, audit.Event{})
+	if err != nil || committed.Status != "committed" || committed.PublishedCount != 3 {
+		t.Fatalf("SC-02 execution preview commit = %#v, error = %v", committed, err)
+	}
+}
+
+type fakeStateCandidateValidator struct {
+	calls     int
+	sourceID  string
+	datasetID string
+	keys      []StateCandidateImportKey
+}
+
+func (validator *fakeStateCandidateValidator) Validate(_ context.Context, sourceID, datasetID string, options StateCandidateImportOptions, content io.Reader, emitKey func(StateCandidateImportKey) error) (StateCandidatePreflight, error) {
+	validator.calls++
+	validator.sourceID = sourceID
+	validator.datasetID = datasetID
+	payload, err := io.ReadAll(content)
+	if err != nil {
+		return StateCandidatePreflight{}, err
+	}
+	if len(payload) == 0 {
+		return StateCandidatePreflight{}, domainsources.ErrInvalid
+	}
+	keys := validator.keys
+	if len(keys) == 0 {
+		keys = []StateCandidateImportKey{{RowNumber: 2, ExternalKey: "2023:2023TE000123"}}
+	}
+	for _, key := range keys {
+		if err := emitKey(key); err != nil {
+			return StateCandidatePreflight{}, err
+		}
+	}
+	return StateCandidatePreflight{
+		SourceID: sourceID, DatasetID: datasetID, Exercise: options.Exercise, LayoutVersion: options.LayoutVersion,
+		Rows: len(keys), SchemaFingerprint: strings.Repeat("a", 64), Completeness: "unknown",
+	}, nil
 }
 
 func TestManualImportQuarantinesRowsAndRejectsMunicipalityMismatch(t *testing.T) {

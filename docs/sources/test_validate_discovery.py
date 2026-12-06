@@ -24,7 +24,8 @@ class DiscoveryValidatorTests(unittest.TestCase):
             "dataset_id": "municipios",
             "synthetic_fixture": "fixtures/municipios.json",
             "candidate_schema": [
-                {"name": "municipality_code", "type": "string", "required_in_fixture": True, "status": "UNVERIFIED_CANDIDATE"}
+                {"name": "municipality_code", "type": "string", "required_in_fixture": True, "status": "UNVERIFIED_CANDIDATE"},
+                {"name": "optional_cnpj", "type": "string", "required_in_fixture": False, "status": "UNVERIFIED_CANDIDATE"},
             ],
         }
         self.manifest = {"source_id": "GEO-01"}
@@ -53,6 +54,15 @@ class DiscoveryValidatorTests(unittest.TestCase):
 
     def test_accepts_exactly_three_matching_synthetic_records(self):
         self.assertEqual(self.check_fixture(), 3)
+
+    def test_accepts_optional_candidate_field_when_present(self):
+        self.fixture["records"][0]["fields"]["optional_cnpj"] = "12345678000195"
+        self.assertEqual(self.check_fixture(), 3)
+
+    def test_rejects_fixture_fields_outside_candidate_schema(self):
+        self.fixture["records"][0]["fields"]["unknown"] = "value"
+        with self.assertRaisesRegex(ValueError, "do not match candidate schema"):
+            self.check_fixture()
 
     def test_rejects_fixture_without_three_records(self):
         self.fixture["records"].pop()
@@ -94,6 +104,26 @@ class DiscoveryFixtureRoundTripTests(unittest.TestCase):
                 raise ValueError(f"invalid boolean CSV value: {value}")
             return value == "True"
         return value
+
+    def test_transferegov_api_and_csv_manifests_are_independent_unverified_candidates(self):
+        probes = validate_discovery.check_network_probe_catalog()
+        self.assertEqual(validate_discovery.check_transferegov_format_manifests(probes), 3)
+        fed03_api = self.sources_root / "FED-03/formats/api.json"
+        fed04_api = self.sources_root / "FED-04/formats/api.json"
+        fed04_csv = self.sources_root / "FED-04/formats/csv.json"
+        self.assertNotEqual(fed04_api, fed04_csv)
+        self.assertFalse(json.loads(fed03_api.read_text(encoding="utf-8"))["automatic_ingestion_enabled"])
+        self.assertFalse(json.loads(fed04_api.read_text(encoding="utf-8"))["automatic_ingestion_enabled"])
+        self.assertFalse(json.loads(fed04_csv.read_text(encoding="utf-8"))["automatic_ingestion_enabled"])
+
+    def test_transferegov_format_validator_rejects_enabled_ingestion(self):
+        path = self.sources_root / "FED-04/formats/csv.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["automatic_ingestion_enabled"] = True
+        source_manifest = json.loads((self.sources_root / "FED-04/manifest.json").read_text(encoding="utf-8"))
+        probes = validate_discovery.check_network_probe_catalog()
+        with self.assertRaisesRegex(ValueError, "cannot claim access or enable ingestion"):
+            validate_discovery.check_transferegov_format_manifest(manifest, path, source_manifest, probes)
 
     def test_each_candidate_fixture_round_trips_three_records_through_csv(self):
         manifests = sorted([

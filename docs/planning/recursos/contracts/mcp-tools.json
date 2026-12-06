@@ -6,13 +6,27 @@
   "output_envelopes": {
     "list": {
       "items": [],
-      "next_cursor": null,
+      "total": 0,
+      "next_cursor": "",
+      "metrics": {},
       "coverage": {},
       "as_of": "ISO-8601"
     },
     "detail": {
-      "data": {},
-      "provenance": [],
+      "item": {},
+      "metrics": {},
+      "coverage": {},
+      "as_of": "ISO-8601"
+    },
+    "summary": {
+      "total": 0,
+      "metrics": {},
+      "coverage": {},
+      "as_of": "ISO-8601"
+    },
+    "source_list": {
+      "items": [],
+      "next_cursor": "",
       "coverage": {},
       "as_of": "ISO-8601"
     },
@@ -36,41 +50,82 @@
             "type": "string",
             "pattern": "^[0-9]{7}$"
           },
-          "budget_year": {
-            "type": "integer",
-            "minimum": 1900,
-            "maximum": 2200
+          "uf": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
           },
           "origin_sphere": {
+            "type": "string",
             "enum": [
               "federal",
               "state",
               "municipal"
             ]
           },
-          "query": {
-            "type": "string",
-            "maxLength": 250
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 9999
           },
-          "official_code": {
-            "type": "string",
-            "minLength": 1
+          "exercise_from": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 9999
           },
-          "beneficiary_id": {
+          "exercise_to": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 9999
+          },
+          "organization": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 128
           },
           "author_id": {
             "type": "string",
             "format": "uuid"
           },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "amendment_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
           "status": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "beneficiary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
           },
           "source_id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
+          },
+          "updated_since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date"
           },
           "limit": {
             "type": "integer",
@@ -80,7 +135,8 @@
           },
           "cursor": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 4096
           }
         },
         "required": []
@@ -858,51 +914,82 @@
             "type": "string",
             "pattern": "^[0-9]{7}$"
           },
-          "budget_year": {
-            "type": "integer",
-            "minimum": 1900,
-            "maximum": 2200
+          "uf": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
           },
           "origin_sphere": {
+            "type": "string",
             "enum": [
               "federal",
               "state",
               "municipal"
             ]
           },
-          "query": {
-            "type": "string",
-            "maxLength": 250
+          "budget_year": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 9999
           },
-          "official_code": {
-            "type": "string",
-            "minLength": 1
+          "exercise_from": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 9999
           },
-          "beneficiary_id": {
+          "exercise_to": {
+            "type": "integer",
+            "minimum": 1800,
+            "maximum": 9999
+          },
+          "organization": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 128
           },
           "author_id": {
             "type": "string",
             "format": "uuid"
           },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "amendment_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
           "status": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "beneficiary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
           },
           "source_id": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
           },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100,
-            "default": 50
-          },
-          "cursor": {
+          "updated_since": {
             "type": "string",
-            "minLength": 1
+            "format": "date-time"
+          },
+          "period_from": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_to": {
+            "type": "string",
+            "format": "date"
           }
         },
         "required": [
@@ -1029,7 +1116,7 @@
     {
       "name": "list_data_sources",
       "description": "Catálogo",
-      "scope": "source:read",
+      "scope": "funding:read",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1042,7 +1129,8 @@
           },
           "cursor": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 512
           }
         },
         "required": []
@@ -1237,6 +1325,11 @@
             "type": "integer",
             "minimum": 1
           },
+          "expected_current_snapshot_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Hash do snapshot corrente em que a evidência foi coletada; comparado sob lock da referência compartilhada."
+          },
           "idempotency_key": {
             "type": "string",
             "minLength": 16,
@@ -1258,6 +1351,7 @@
         "required": [
           "id",
           "expected_version",
+          "expected_current_snapshot_hash",
           "idempotency_key",
           "rationale"
         ]
@@ -1469,5 +1563,16 @@
         "idempotentHint": false
       }
     }
-  ]
+  ],
+  "runtime": {
+    "status": "active",
+    "protocol_version": "2026-07-28",
+    "sdk": "github.com/modelcontextprotocol/go-sdk v1.9.0",
+    "read_tools": [
+      "search_amendments",
+      "get_amendment",
+      "get_municipality_summary",
+      "list_data_sources"
+    ]
+  }
 }

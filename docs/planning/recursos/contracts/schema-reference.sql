@@ -2,6 +2,8 @@
 -- R-009 implementa o core canônico em migrations/000006_canonical_amendments.sql, estendendo author e public_entity de R-005.
 -- R-010 implementa transferências, eventos e atribuições financeiras em migrations/000007_financial_events.sql.
 -- R-007 implementa fontes, datasets, raw_artifact e observation em 000004_sources_artifacts.sql.
+-- R-022 implementa reconciliação, evidências, decisões e vínculos em 000011_reconciliation_external_links.sql.
+-- R-013 implementa RLS de ingestão pública por service account e auditoria worker em 000012/000013.
 -- Cada dataset persiste o manifesto tipado definido em dataset-manifest.schema.json.
 -- Observation preserva schema_version, mapping_version, metadata, coverage e origem do raw.
 -- PostgreSQL 18+; IDs UUID gerados na aplicação ou pgcrypto. Dinheiro em BRL.
@@ -70,10 +72,10 @@ CREATE TABLE financial_coverage (
 -- R-012 replaces the early assertion sketch with append-only, source-keyed assertions,
 -- versioned precedence policies and selections, identity groups, aliases and conflict views.
 -- See migrations/000009_identity_resolution.sql for the authoritative production DDL.
-CREATE TABLE reconciliation (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, state text NOT NULL, proposal jsonb NOT NULL, version bigint NOT NULL DEFAULT 1, created_by text NOT NULL, approved_by text, approved_version bigint, created_at timestamptz NOT NULL);
-CREATE TABLE evidence (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, reconciliation_id uuid REFERENCES reconciliation, observation_id uuid REFERENCES observation, external_locator jsonb, rationale text NOT NULL, created_at timestamptz NOT NULL);
-CREATE TABLE external_reference (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, system text NOT NULL, entity_type text NOT NULL, external_id text NOT NULL, snapshot_hash text, UNIQUE(tenant_id,system,entity_type,external_id), UNIQUE(tenant_id,id));
-CREATE TABLE funding_project_link (id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES tenant, allocation_id uuid NOT NULL REFERENCES allocation, external_reference_id uuid NOT NULL, reconciliation_id uuid NOT NULL REFERENCES reconciliation, amount numeric(20,2) CHECK(amount>=0), state text NOT NULL, version bigint NOT NULL DEFAULT 1, FOREIGN KEY(tenant_id,external_reference_id) REFERENCES external_reference(tenant_id,id));
+-- R-022's production DDL is migration 000011; it includes normalized proposal,
+-- evidence, decision, divergence, idempotency and append-only event tables, forced
+-- tenant RLS, state/version guards and a protected global allocation ceiling.
+-- Do not use this former single-JSON reconciliation sketch; see migration 000011.
 CREATE TABLE audit_event (id uuid PRIMARY KEY, tenant_id uuid REFERENCES tenant, actor text NOT NULL, action text NOT NULL, entity_id uuid, request_id text NOT NULL, before_data jsonb, after_data jsonb, created_at timestamptz NOT NULL);
 CREATE INDEX ix_alloc_territory ON allocation(municipality_ibge,territory_role);
 CREATE INDEX ix_amend_year ON amendment(origin_jurisdiction,budget_year,origin_sphere);

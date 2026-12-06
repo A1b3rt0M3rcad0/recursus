@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ type fakeRepository struct {
 	manualImportRows  map[string][]domainsources.ManualImportRow
 	manualImportByID  map[string]string
 	manualImportCalls int
+	listSourceCalls   int
 	access            authorization.TenantAccess
 	storeCalls        int
 	getCalls          int
@@ -73,6 +75,32 @@ func (repository *fakeRepository) GetSource(_ context.Context, id string) (domai
 		return domainsources.DataSource{}, domainsources.ErrNotFound
 	}
 	return source, nil
+}
+
+func (repository *fakeRepository) ListSources(_ context.Context, afterID string, limit int) ([]domainsources.DataSource, time.Time, SourceCatalogCoverage, error) {
+	repository.listSourceCalls++
+	ids := make([]string, 0, len(repository.sources))
+	for id := range repository.sources {
+		if id > afterID {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	items := make([]domainsources.DataSource, 0, limit)
+	for _, id := range ids {
+		if len(items) == limit {
+			break
+		}
+		items = append(items, repository.sources[id])
+	}
+	coverage := SourceCatalogCoverage{SourceCount: int64(len(repository.sources))}
+	for _, source := range repository.sources {
+		if source.AdapterVerified {
+			coverage.VerifiedAdapters++
+		}
+	}
+	coverage.Unverified = coverage.SourceCount - coverage.VerifiedAdapters
+	return items, time.Date(2026, 12, 5, 20, 0, 0, 0, time.UTC), coverage, nil
 }
 
 func (repository *fakeRepository) GetDataset(_ context.Context, sourceID, datasetID string) (domainsources.Dataset, error) {
@@ -211,6 +239,7 @@ func (repository *fakeRepository) CommitManualImport(_ context.Context, id strin
 type fakeBlobStore struct {
 	maxBytes  int64
 	content   map[string][]byte
+	putCalls  int
 	openCalls int
 }
 
@@ -221,6 +250,7 @@ func (store *fakeBlobStore) Put(ctx context.Context, reader io.Reader) (domainso
 }
 
 func (store *fakeBlobStore) PutValidated(_ context.Context, reader io.Reader, validate func(io.Reader) error) (domainsources.StoredBlob, error) {
+	store.putCalls++
 	content, err := io.ReadAll(io.LimitReader(reader, store.maxBytes+1))
 	if err != nil {
 		return domainsources.StoredBlob{}, err
@@ -240,6 +270,36 @@ func (store *fakeBlobStore) PutValidated(_ context.Context, reader io.Reader, va
 	sha := hex.EncodeToString(digest[:])
 	store.content[domainsources.StorageKey(sha)] = content
 	return domainsources.StoredBlob{SHA256: sha, StorageKey: domainsources.StorageKey(sha), SizeBytes: int64(len(content))}, nil
+}
+
+func TestIngestBatchStoresSharedRawContentOnce(t *testing.T) {
+	repository := newFakeRepository()
+	blobs := &fakeBlobStore{maxBytes: 1024, content: make(map[string][]byte)}
+	service := NewService(repository, blobs)
+	serviceAccount := authorization.Principal{
+		Subject: "fed01-worker", ClientID: "fed01-worker", ActorType: authorization.ActorServiceAccount,
+		TenantIDs: []string{tenantA}, Roles: []authorization.Role{authorization.RoleSourceOperator},
+		Scopes: []string{authorization.ScopeSourceSync, authorization.ScopeTenantRead},
+	}
+	first := uploadInput()
+	first.ExternalKey = "batch-2025-1"
+	first.Fields = []byte(`{"name":"first"}`)
+	second := first
+	second.ExternalKey = "batch-2025-2"
+	second.Fields = []byte(`{"name":"second"}`)
+	results, err := service.IngestBatch(context.Background(), serviceAccount, tenantA, "SYNTHETIC", "public",
+		[]domainsources.UploadInput{first, second}, "application/json", strings.NewReader(`{"rows":[1,2]}`), audit.Event{
+			Transport: "worker", ActorType: string(authorization.ActorServiceAccount),
+		})
+	if err != nil {
+		t.Fatalf("IngestBatch() error = %v", err)
+	}
+	if len(results) != 2 || blobs.putCalls != 1 || repository.storeCalls != 2 {
+		t.Fatalf("batch should store one raw blob and two observations: results=%d blob_writes=%d observations=%d", len(results), blobs.putCalls, repository.storeCalls)
+	}
+	if results[0].Artifact.StorageKey != results[1].Artifact.StorageKey || results[0].Observation.ContentSHA256 != results[1].Observation.ContentSHA256 {
+		t.Fatalf("batch observations did not share raw content: %#v", results)
+	}
 }
 
 func (store *fakeBlobStore) Open(_ context.Context, key string) (io.ReadCloser, error) {
@@ -572,8 +632,9 @@ func TestGetArtifactAuthorizesBeforeRepositoryLookup(t *testing.T) {
 	}
 }
 
-func TestPublicDatasetWritesRequirePlatformAdmin(t *testing.T) {
-	service := newService(newFakeRepository())
+func TestPublicDatasetWritesRequireAdminOrScopedSourceIngestor(t *testing.T) {
+	repository := newFakeRepository()
+	service := newService(repository)
 	input := uploadInput()
 	input.Fields = []byte(`{}`)
 	operator := principal(authorization.RoleSourceOperator, tenantA)
@@ -587,6 +648,21 @@ func TestPublicDatasetWritesRequirePlatformAdmin(t *testing.T) {
 	}
 	if result.Artifact.TenantID != "" || result.Observation.TenantID != "" {
 		t.Fatalf("public data was attached to a tenant: artifact=%q observation=%q", result.Artifact.TenantID, result.Observation.TenantID)
+	}
+	serviceAccount := authorization.Principal{
+		Subject: "fed01-worker", ClientID: "fed01-worker", ActorType: authorization.ActorServiceAccount,
+		TenantIDs: []string{tenantA}, Roles: []authorization.Role{authorization.RoleSourceOperator},
+		Scopes: []string{authorization.ScopeSourceSync, authorization.ScopeTenantRead},
+	}
+	workerInput := input
+	workerInput.ExternalKey = "worker-2025-record"
+	workerResult, err := service.Ingest(context.Background(), serviceAccount, tenantA, "SYNTHETIC", "public", workerInput,
+		"application/octet-stream", strings.NewReader("public source row"), audit.Event{})
+	if err != nil {
+		t.Fatalf("scoped source ingestion service account public Ingest() error = %v", err)
+	}
+	if workerResult.Artifact.TenantID != "" || workerResult.Observation.TenantID != "" || !repository.access.PublicSourceIngestor {
+		t.Fatalf("service-account public ingestion had incorrect scope: result=%#v access=%#v", workerResult, repository.access)
 	}
 	if _, err := service.GetArtifact(context.Background(), principal(authorization.RoleTenantReader, tenantB), result.Artifact.ID); err != nil {
 		t.Fatalf("public artifact was not visible to another authorized tenant: %v", err)
@@ -614,6 +690,61 @@ func TestPlatformAdminServiceAccountCannotUseArtifactReadBypass(t *testing.T) {
 	}
 	if repository.getCalls != 0 {
 		t.Fatalf("denied service account caused %d artifact lookups", repository.getCalls)
+	}
+}
+
+func TestListSourcesUsesFundingReadAndStableCursorWithoutMetadata(t *testing.T) {
+	repository := newFakeRepository()
+	for _, id := range []string{"SYNTHETIC-A", "SYNTHETIC-B", "SYNTHETIC-C"} {
+		source := syntheticSource()
+		source.ID = id
+		source.Metadata = []byte(`{"private":"must not be returned"}`)
+		repository.sources[id] = source
+	}
+	service := newService(repository)
+	reader := authorization.Principal{
+		Subject: "public-reader", ActorType: authorization.ActorUser, TenantIDs: []string{tenantA},
+		Roles: []authorization.Role{authorization.RolePublicReader}, Scopes: []string{authorization.ScopeFundingRead},
+	}
+	first, err := service.ListSources(context.Background(), reader, 2, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Items) != 2 || first.Items[0].ID != "SYNTHETIC-A" || first.Items[1].ID != "SYNTHETIC-B" || first.NextCursor == "" || first.AsOf.IsZero() ||
+		first.Coverage.SourceCount != 3 || first.Coverage.VerifiedAdapters+first.Coverage.Unverified != first.Coverage.SourceCount {
+		t.Fatalf("unexpected first source page: %#v", first)
+	}
+	if len(first.Items[0].Metadata) != 0 {
+		t.Fatalf("source metadata escaped the public catalog page: %s", first.Items[0].Metadata)
+	}
+	second, err := service.ListSources(context.Background(), reader, 2, first.NextCursor)
+	if err != nil || len(second.Items) != 1 || second.Items[0].ID != "SYNTHETIC-C" || second.NextCursor != "" {
+		t.Fatalf("source cursor did not continue deterministically: page=%#v err=%v", second, err)
+	}
+	if repository.listSourceCalls != 2 {
+		t.Fatalf("repository calls = %d, want 2", repository.listSourceCalls)
+	}
+}
+
+func TestListSourcesRejectsMissingScopeAndInvalidCursorBeforeStore(t *testing.T) {
+	repository := newFakeRepository()
+	service := newService(repository)
+	reader := authorization.Principal{
+		Subject: "tenant-reader", ActorType: authorization.ActorUser, TenantIDs: []string{tenantA},
+		Roles: []authorization.Role{authorization.RoleTenantReader}, Scopes: []string{authorization.ScopeTenantRead},
+	}
+	if _, err := service.ListSources(context.Background(), reader, 50, ""); !errors.Is(err, authorization.ErrDenied) {
+		t.Fatalf("missing funding:read scope error = %v, want denied", err)
+	}
+	reader.Scopes = []string{authorization.ScopeFundingRead}
+	if _, err := service.ListSources(context.Background(), reader, 50, "not-a-cursor"); !errors.Is(err, ErrInvalidCursor) {
+		t.Fatalf("malformed cursor error = %v, want invalid cursor", err)
+	}
+	if _, err := service.ListSources(context.Background(), reader, MaxSourcePageSize+1, ""); !errors.Is(err, domainsources.ErrInvalid) {
+		t.Fatalf("oversized page error = %v, want invalid request", err)
+	}
+	if repository.listSourceCalls != 0 {
+		t.Fatalf("unauthorized or invalid reads reached repository %d times", repository.listSourceCalls)
 	}
 }
 

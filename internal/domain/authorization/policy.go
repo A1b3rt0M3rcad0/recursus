@@ -5,20 +5,31 @@ import "strings"
 type Policy struct{}
 
 var roleByScope = map[string]map[Role]struct{}{
+	ScopeFundingRead: {
+		RolePublicReader: {}, RoleTenantReader: {}, RoleAnalyst: {}, RoleApprover: {},
+		RoleSourceOperator: {}, RoleAuditor: {}, RoleTenantAdmin: {}, RolePlatformAdmin: {},
+	},
 	ScopeTenantRead: {
 		RoleTenantReader: {}, RoleAnalyst: {}, RoleApprover: {}, RoleSourceOperator: {},
 		RoleAuditor: {}, RoleTenantAdmin: {}, RolePlatformAdmin: {},
 	},
-	ScopeTenantWrite:           {RoleTenantAdmin: {}, RolePlatformAdmin: {}},
+	ScopeTenantWrite: {RoleTenantAdmin: {}, RolePlatformAdmin: {}},
+	ScopeReconciliationRead: {
+		RoleTenantReader: {}, RoleAnalyst: {}, RoleApprover: {}, RoleAuditor: {},
+		RoleTenantAdmin: {}, RolePlatformAdmin: {},
+	},
 	ScopeReconciliationPropose: {RoleAnalyst: {}, RolePlatformAdmin: {}},
 	ScopeReconciliationApprove: {RoleApprover: {}, RolePlatformAdmin: {}},
+	ScopeReconciliationApply:   {RoleAnalyst: {}, RolePlatformAdmin: {}},
 	ScopeSourceSync:            {RoleSourceOperator: {}, RolePlatformAdmin: {}},
 	ScopeAuditRead:             {RoleAuditor: {}, RolePlatformAdmin: {}},
 }
 
 func (Policy) Authorize(principal Principal, permission Permission) error {
+	globalRead := permission.Scope == ScopeFundingRead && permission.TenantID == ""
 	if strings.TrimSpace(principal.Subject) == "" || !principal.HasScope(permission.Scope) ||
-		(principal.ActorType != ActorUser && principal.ActorType != ActorServiceAccount) || !ValidTenantID(permission.TenantID) {
+		(principal.ActorType != ActorUser && principal.ActorType != ActorServiceAccount) ||
+		(!globalRead && !ValidTenantID(permission.TenantID)) {
 		return ErrDenied
 	}
 	allowedRoles, knownScope := roleByScope[permission.Scope]
@@ -38,8 +49,8 @@ func (Policy) Authorize(principal Principal, permission Permission) error {
 	if principal.ActorType == ActorServiceAccount && (principal.HasRole(RoleApprover) || principal.HasRole(RoleTenantAdmin) || principal.HasRole(RolePlatformAdmin)) {
 		return ErrDenied
 	}
-	if permission.TenantID == "" {
-		return ErrDenied
+	if globalRead {
+		return nil
 	}
 	if principal.HasRole(RolePlatformAdmin) {
 		return nil
@@ -76,5 +87,7 @@ func (principal Principal) TenantAccess() TenantAccess {
 		TenantIDs:        ids,
 		MunicipalityIBGE: principal.MunicipalityIBGE,
 		PlatformAdmin:    principal.HasRole(RolePlatformAdmin),
+		PublicSourceIngestor: principal.ActorType == ActorServiceAccount &&
+			principal.HasRole(RoleSourceOperator) && principal.HasScope(ScopeSourceSync),
 	}
 }

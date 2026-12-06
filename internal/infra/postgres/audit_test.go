@@ -27,3 +27,19 @@ func TestAuditEventValidationRejectsControlCharactersAndUnknownValues(t *testing
 		t.Fatal("audit event accepted an unrestricted reason value")
 	}
 }
+
+func TestAuditEventAllowsWorkerOnlyForServiceAccounts(t *testing.T) {
+	event := audit.Event{
+		RequestID: "0123456789abcdef0123456789abcdef", Transport: "worker", ActorSubject: "fed01-worker",
+		ActorType: string(authorization.ActorServiceAccount), TenantID: "11111111-1111-4111-8111-111111111111",
+		Action: "source.fed01_import", ResourceType: "raw_artifact", ResourceID: "11111111-1111-4111-8111-111111111111",
+		Outcome: audit.OutcomeAllowed, ReasonCode: "success",
+	}
+	if !validAuditEvent(event) {
+		t.Fatal("service-account worker audit event was rejected")
+	}
+	event.ActorType = string(authorization.ActorUser)
+	if validAuditEvent(event) {
+		t.Fatal("worker audit transport accepted a user actor")
+	}
+}

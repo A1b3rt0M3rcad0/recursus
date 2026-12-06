@@ -1,15 +1,15 @@
 # Discovery e evidências de fontes
 
-**Data das tentativas de rede:** 2026-12-04. **Escopo documentado:** GEO-01, FED-01–FED-04 (R-002), SC-01–SC-05 (R-003) e MUN-01–MUN-03 (R-004), conforme `docs/planning/recursos/specs/03-fontes.md`, `04-ingestao.md` e os respectivos issues.
+**Datas das tentativas de rede:** 2026-12-04 e 2026-12-05. **Escopo documentado:** GEO-01, FED-01–FED-04 (R-002), SC-01–SC-05 (R-003) e MUN-01–MUN-03 (R-004), conforme `docs/planning/recursos/specs/03-fontes.md`, `04-ingestao.md` e os respectivos issues.
 
-Foram tentadas 23 URLs oficiais: seis federais/IBGE, 12 estaduais/TCE e cinco municipais. Todas falharam no túnel HTTPS do proxy deste ambiente (`curl` exit 56, mensagem `CONNECT tunnel failed, response 403`, status HTTP da origem `000`, sem IP remoto e sem TLS). Isso descreve somente a saída de rede do workspace; nenhum servidor de origem respondeu. Os comandos, URLs, datas e resultados estão sanitizados em `network-probes.json`. O MUN-03 não foi sondado: sem ID/range autorizado da planilha, uma requisição ao serviço genérico não validaria acesso ao recurso privado.
+Foram tentadas 32 URLs oficiais: 23 sondagens iniciais em 2026-12-04 (seis federais/IBGE, 12 estaduais/TCE e cinco municipais) e nove rechecagens em 2026-12-05: quatro de documentação/download Transferegov (P24–P27) e cinco endereços estaduais para SC-01/SC-02 (P28–P32). Todas falharam no túnel HTTPS do proxy deste ambiente (`curl` exit 56, mensagem `CONNECT tunnel failed, response 403`, status HTTP da origem `000`, sem IP remoto e sem TLS). Isso descreve somente a saída de rede do workspace; nenhum servidor de origem respondeu. Os comandos, URLs, datas e resultados estão sanitizados em `network-probes.json`. O MUN-03 não foi sondado: sem ID/range autorizado da planilha, uma requisição ao serviço genérico não validaria acesso ao recurso privado.
 
 Os links abaixo vieram do catálogo e das specs do projeto. Eles não foram abertos nesta execução. Por isso os manifests marcam `documentation_accessed_in_this_run: false`, `source_server_status: NOT_OBSERVED`, `verified_endpoints: []`, licença, autenticação, paginação e quotas como desconhecidas, e mantêm ingestão automática desabilitada. Os campos e chaves propostos estão marcados como candidatos não verificados. `required_in_fixture` quer dizer apenas que o campo aparece no fixture sintético local.
 
 | Fonte | Método indicado pelo plano | Cobertura ou limite conhecido | Estado deste ambiente |
 |---|---|---|---|
 | GEO-01 IBGE | API de localidades | Imbituba é identificada no plano pelo código IBGE 4207304; resposta atual não observada. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
-| FED-01 CGU | CSV/API | Cobertura do piloto 2024–2026 não verificada. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
+| FED-01 CGU | CSV/API | Cobertura do piloto 2024–2026 não verificada. | Parser candidato implementado em R-013; `UNAVAILABLE_IN_ENVIRONMENT`, fallback manual pendente, sem ingestão automática |
 | FED-02 Transferegov Especiais | API | Contrato, chaves e paginação da API nova não verificados. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
 | FED-03 Transferegov Parcerias | API | Relação com programa/instrumento e eventual vínculo a emenda não verificados. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
 | FED-04 Transferegov Discricionárias | API/CSV | Chaves para medir sobreposição com FED-03 não observadas. | `UNAVAILABLE_IN_ENVIRONMENT`; fallback manual pendente |
@@ -25,6 +25,10 @@ Os links abaixo vieram do catálogo e das specs do projeto. Eles não foram aber
 ### Adapter GEO-01 implementado em R-005
 
 `internal/adapters/ibge.DecodeMunicipalities` converte o formato candidato `id`/`nome`/UF aninhada em municípios identificados pelo código IBGE; `internal/domain/geography` e a migration 000002 armazenam aliases sem torná-los chaves. A fixture do adapter é sintética, incluindo 4207304 conforme o plano e dois municípios homônimos artificiais. O probe P01 falhou no túnel do proxy antes de TLS; portanto, formato, aliases e correspondência do código com uma resposta atual do IBGE não foram verificados, e este adapter ainda não está validado para ingestão de origem.
+
+### Adapter FED-01 implementado em R-013
+
+`internal/adapters/cgu` mapeia os três datasets sintéticos por CSV e por páginas JSON, com chaves candidatas para emenda/favorecido/documento, BRL decimal exato, campos de linha disponíveis para arquivamento/replay, retificações sem deduplicação no adapter e paginação Link no mesmo host oficial. Os campos do beneficiário não são inferidos como território de execução. O detalhe do contrato e as limitações estão em [`FED-01/README.md`](FED-01/README.md). Endpoints, autenticação, envelope JSON, paginação efetiva e schema oficial seguem desconhecidos; P02/P03 não chegaram a TLS e a integração automática permanece desligada. Os testes locais usam apenas os fixtures sintéticos de três registros por dataset.
 
 ## Uso de fontes estaduais e espelhos
 
@@ -51,3 +55,5 @@ Não havia ID/range autorizado da planilha nem binding de credencial read-only c
 O rascunho de configuração Cloud inclui os domínios oficiais citados por R-002–R-004, inclusive `docs.google.com`; ele foi salvo para revisão, mas ainda requer publicação e não altera a política de rede ativa. Para MUN-03, publicação não substitui ID/range e autorização read-only. Até uma leitura autorizada ter êxito, mantenha as fontes como não verificadas.
 
 Execute `python3 docs/sources/validate_discovery.py` para validar manifests, referências de probes e fixtures. `make ci` executa esse checker e os testes Python de envelope, redaction e round-trip sintético, além dos demais checks do projeto. Isso valida somente o contrato local, não schemas, licença, autorização, cobertura ou dados de origem.
+
+Em 2026-12-05, os probes P25–P27 repetiram a documentação FED-03 e a documentação/download FED-04; o proxy voltou a responder 403 ao túnel CONNECT antes de TLS, sem observar o servidor Transferegov.

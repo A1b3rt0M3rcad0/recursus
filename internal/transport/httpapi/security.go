@@ -54,7 +54,7 @@ func NewSecureRouterWithIdentityAndSyncRuns(database ReadinessChecker, verifier 
 
 func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
 	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer,
-	identityService IdentityResolutionService) *gin.Engine {
+	identityService IdentityResolutionService, reconciliationServices ...ReconciliationService) *gin.Engine {
 	router := newBaseRouter(database)
 	router.GET("/v1/tenants/:tenantID", tenantAuthentication(verifier, auditSink), func(c *gin.Context) {
 		tenantID := strings.ToLower(c.Param("tenantID"))
@@ -118,6 +118,9 @@ func newSecureRouter(database ReadinessChecker, verifier TokenVerifier, tenantQu
 	}
 	if identityService != nil {
 		registerIdentityRoutes(router, verifier, identityService, auditSink)
+	}
+	if len(reconciliationServices) > 0 && reconciliationServices[0] != nil {
+		registerReconciliationRoutes(router, verifier, reconciliationServices[0], auditSink)
 	}
 	return router
 }
@@ -254,8 +257,9 @@ func requestIDMiddleware() gin.HandlerFunc {
 
 func writeAPIError(c *gin.Context, status int, code, message string) {
 	c.JSON(status, struct {
-		Code      string `json:"code"`
-		Message   string `json:"message"`
-		RequestID string `json:"request_id"`
-	}{Code: code, Message: message, RequestID: requestID(c)})
+		Code      string         `json:"code"`
+		Message   string         `json:"message"`
+		RequestID string         `json:"request_id"`
+		Details   map[string]any `json:"details"`
+	}{Code: code, Message: message, RequestID: requestID(c), Details: map[string]any{}})
 }

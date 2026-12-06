@@ -33,12 +33,16 @@ Scopes e papéis são ambos obrigatórios. A política compartilhada em `interna
 |---|---|---|
 | `tenant:read` | tenant_reader, analyst, approver, source_operator, auditor, tenant_admin, platform_admin | Os mesmos, exceto approver, tenant_admin e platform_admin. |
 | `tenant:write` | tenant_admin, platform_admin | Negado. |
+| `reconciliation:read` | tenant_reader, analyst, approver, auditor, tenant_admin, platform_admin | Os mesmos, exceto approver, tenant_admin e platform_admin. |
 | `reconciliation:propose` | analyst, platform_admin | analyst, se atribuído pelo emissor. |
 | `reconciliation:approve` | approver, platform_admin | Negado. |
+| `reconciliation:apply` | analyst, platform_admin | analyst, se atribuído pelo emissor; registra resultado/readback e não chama sistemas externos. |
 | `source:sync` | source_operator, platform_admin | source_operator. |
 | `audit:read` | auditor, platform_admin | auditor, se atribuído pelo emissor. |
 
 O acesso de plataforma é explícito no papel `platform_admin`. Outros atores precisam de atribuição do UUID tenant no claim. Políticas negam por padrão scopes desconhecidos, papel ausente, tenant não atribuído e identificadores malformados.
+
+Uma conta de serviço com `source_operator` e `source:sync` pode publicar observações em datasets públicos. A permissão aplica-se somente à ingestão de `raw_artifact` e `observation`; RLS exige o sinal transacional `app.public_source_ingestor`, derivado dos claims validados. Essa conta não pode cadastrar fonte/dataset, usar papel `platform_admin` ou contornar os limites de tenant e município.
 
 ## REST e persistência
 
@@ -52,4 +56,4 @@ O MCP ainda não tem servidor neste estágio; R-023 implementará a superfície 
 
 Cada chamada privada gera um `request_id` aleatório de 128 bits. O evento persistido contém transporte, ator, tenant solicitado, ação, recurso, resultado e código de motivo. Não contém bearer token, cabeçalho de autorização, corpo, query string, claims integrais ou mensagem de erro interna. O papel da API não tem `SELECT`, `UPDATE` ou `DELETE` em `audit_event`. Se a auditoria não puder ser persistida, a API não retorna o dado privado.
 
-Eventos REST usam `transport=rest`; o contrato admite `transport=mcp` para o adaptador futuro. O endpoint de leitura de auditoria será definido em issue próprio.
+Eventos REST usam `transport=rest`, MCP usa `transport=mcp` e trabalhos de sincronização usam `transport=worker`. O endpoint de leitura de auditoria será definido em issue próprio.

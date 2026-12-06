@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
+	sourceapplication "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
 	domainsources "github.com/A1b3rt0M3rcad0/recursus/internal/domain/sources"
@@ -136,6 +138,60 @@ func (store SourceStore) GetSource(ctx context.Context, sourceID string) (domain
 	}
 	source.Metadata = metadata
 	return source, nil
+}
+
+func (store SourceStore) ListSources(ctx context.Context, afterID string, limit int) ([]domainsources.DataSource, time.Time, sourceapplication.SourceCatalogCoverage, error) {
+	if store.pool == nil || ctx == nil || limit < 1 || limit > 101 {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, domainsources.ErrInvalid
+	}
+	tx, err := store.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SET LOCAL ROLE recursos_app"); err != nil {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	var asOf time.Time
+	if err := tx.QueryRow(ctx, `SELECT transaction_timestamp()`).Scan(&asOf); err != nil {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	var coverage sourceapplication.SourceCatalogCoverage
+	if err := tx.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE adapter_verified) FROM data_source`).Scan(&coverage.SourceCount, &coverage.VerifiedAdapters); err != nil {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	coverage.Unverified = coverage.SourceCount - coverage.VerifiedAdapters
+	rows, err := tx.Query(ctx,
+		`SELECT id, name, scope, discovery_status, official_url, proposed_method,
+		        COALESCE(license, ''), adapter_verified, created_at
+		 FROM data_source
+		 WHERE $1 = '' OR id > $1
+		 ORDER BY id
+		 LIMIT $2`, afterID, limit,
+	)
+	if err != nil {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	items := make([]domainsources.DataSource, 0, limit)
+	for rows.Next() {
+		var source domainsources.DataSource
+		if err := rows.Scan(&source.ID, &source.Name, &source.Scope, &source.DiscoveryStatus,
+			&source.OfficialURL, &source.ProposedMethod, &source.License,
+			&source.AdapterVerified, &source.CreatedAt); err != nil {
+			rows.Close()
+			return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+		}
+		items = append(items, source)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	rows.Close()
+	if err := tx.Commit(ctx); err != nil {
+		return nil, time.Time{}, sourceapplication.SourceCatalogCoverage{}, err
+	}
+	return items, asOf.UTC(), coverage, nil
 }
 
 func (store SourceStore) StoreArtifact(ctx context.Context, artifact domainsources.RawArtifact, observation domainsources.Observation, access authorization.TenantAccess, event audit.Event) (domainsources.IngestResult, error) {
@@ -409,8 +465,8 @@ func setTenantAccess(ctx context.Context, tx pgx.Tx, access authorization.Tenant
 		return err
 	}
 	_, err = tx.Exec(ctx,
-		"SELECT set_config('app.tenant_ids', $1, true), set_config('app.platform_admin', $2, true), set_config('app.municipality_ibge', $3, true)",
-		strings.Join(access.TenantIDs, ","), boolSetting(access.PlatformAdmin), access.MunicipalityIBGE,
+		"SELECT set_config('app.tenant_ids', $1, true), set_config('app.platform_admin', $2, true), set_config('app.municipality_ibge', $3, true), set_config('app.public_source_ingestor', $4, true)",
+		strings.Join(access.TenantIDs, ","), boolSetting(access.PlatformAdmin), access.MunicipalityIBGE, boolSetting(access.PublicSourceIngestor),
 	)
 	return err
 }

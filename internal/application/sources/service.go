@@ -3,11 +3,13 @@ package sources
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,6 +22,7 @@ type Repository interface {
 	RegisterSource(context.Context, domainsources.DataSource, audit.Event) error
 	RegisterDataset(context.Context, domainsources.Dataset, audit.Event) error
 	GetSource(context.Context, string) (domainsources.DataSource, error)
+	ListSources(context.Context, string, int) ([]domainsources.DataSource, time.Time, SourceCatalogCoverage, error)
 	GetDataset(context.Context, string, string) (domainsources.Dataset, error)
 	StoreArtifact(context.Context, domainsources.RawArtifact, domainsources.Observation, authorization.TenantAccess, audit.Event) (domainsources.IngestResult, error)
 	StoreObservation(context.Context, string, domainsources.Observation, authorization.TenantAccess, audit.Event) (domainsources.Observation, bool, error)
@@ -41,14 +44,42 @@ type BlobStore interface {
 
 const (
 	MaxConcurrentArtifactOperations = 4
+	MaxIngestBatchRecords           = 100_000
 	ArtifactOperationSlotWait       = 10 * time.Second
+	DefaultSourcePageSize           = 50
+	MaxSourcePageSize               = 100
+	sourceCursorVersion             = 1
 )
 
+var (
+	ErrInvalidCursor = errors.New("invalid source catalog cursor")
+	sourceCursorID   = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
+)
+
+type SourcePage struct {
+	Items      []domainsources.DataSource `json:"items"`
+	NextCursor string                     `json:"next_cursor"`
+	AsOf       time.Time                  `json:"as_of"`
+	Coverage   SourceCatalogCoverage      `json:"coverage"`
+}
+
+type SourceCatalogCoverage struct {
+	SourceCount      int64 `json:"source_count"`
+	VerifiedAdapters int64 `json:"verified_adapters"`
+	Unverified       int64 `json:"unverified_adapters"`
+}
+
+type sourceCursor struct {
+	Version int    `json:"v"`
+	AfterID string `json:"after_id"`
+}
+
 type Service struct {
-	repository    Repository
-	blobs         BlobStore
-	policy        authorization.Policy
-	artifactSlots chan struct{}
+	repository              Repository
+	blobs                   BlobStore
+	policy                  authorization.Policy
+	artifactSlots           chan struct{}
+	stateCandidateValidator StateCandidateValidator
 }
 
 func NewService(repository Repository, blobs BlobStore) Service {
@@ -111,7 +142,7 @@ func (service Service) AuthorizeIngest(ctx context.Context, principal authorizat
 	if err != nil {
 		return err
 	}
-	if dataset.Visibility == domainsources.VisibilityPublic && !principal.HasRole(authorization.RolePlatformAdmin) {
+	if dataset.Visibility == domainsources.VisibilityPublic && !canIngestPublicDataset(principal) {
 		return authorization.ErrDenied
 	}
 	return nil
@@ -127,6 +158,79 @@ func (service Service) GetSource(ctx context.Context, principal authorization.Pr
 	return service.repository.GetSource(ctx, sourceID)
 }
 
+func (service Service) ListSources(ctx context.Context, principal authorization.Principal, limit int, cursor string) (SourcePage, error) {
+	if err := service.policy.Authorize(principal, authorization.Permission{Scope: authorization.ScopeFundingRead}); err != nil {
+		return SourcePage{}, err
+	}
+	if ctx == nil || service.repository == nil {
+		return SourcePage{}, domainsources.ErrInvalid
+	}
+	if limit == 0 {
+		limit = DefaultSourcePageSize
+	}
+	if limit < 1 || limit > MaxSourcePageSize {
+		return SourcePage{}, domainsources.ErrInvalid
+	}
+	afterID, err := decodeSourceCursor(cursor)
+	if err != nil {
+		return SourcePage{}, err
+	}
+	items, asOf, coverage, err := service.repository.ListSources(ctx, afterID, limit+1)
+	if err != nil {
+		return SourcePage{}, err
+	}
+	if items == nil {
+		items = []domainsources.DataSource{}
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	for index := range items {
+		items[index].Metadata = nil
+	}
+	page := SourcePage{Items: items, AsOf: asOf.UTC(), Coverage: coverage}
+	if hasMore && len(items) > 0 {
+		page.NextCursor, err = encodeSourceCursor(items[len(items)-1].ID)
+		if err != nil {
+			return SourcePage{}, ErrInvalidCursor
+		}
+	}
+	return page, nil
+}
+
+func decodeSourceCursor(token string) (string, error) {
+	if token == "" {
+		return "", nil
+	}
+	if len(token) > 512 {
+		return "", ErrInvalidCursor
+	}
+	decoded, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return "", ErrInvalidCursor
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(decoded)))
+	decoder.DisallowUnknownFields()
+	var value sourceCursor
+	if decoder.Decode(&value) != nil || decoder.Decode(&struct{}{}) != io.EOF ||
+		value.Version != sourceCursorVersion || !sourceCursorID.MatchString(value.AfterID) {
+		return "", ErrInvalidCursor
+	}
+	return value.AfterID, nil
+}
+
+func encodeSourceCursor(afterID string) (string, error) {
+	if !sourceCursorID.MatchString(afterID) {
+		return "", ErrInvalidCursor
+	}
+	encoded, err := json.Marshal(sourceCursor{Version: sourceCursorVersion, AfterID: afterID})
+	if err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(encoded), nil
+}
+
 func (service Service) GetDataset(ctx context.Context, principal authorization.Principal, tenantID, sourceID, datasetID string) (domainsources.Dataset, error) {
 	if service.repository == nil {
 		return domainsources.Dataset{}, domainsources.ErrNotFound
@@ -138,39 +242,54 @@ func (service Service) GetDataset(ctx context.Context, principal authorization.P
 }
 
 func (service Service) Ingest(ctx context.Context, principal authorization.Principal, tenantID, sourceID, datasetID string, input domainsources.UploadInput, contentType string, content io.Reader, event audit.Event) (domainsources.IngestResult, error) {
-	tenantID = strings.ToLower(tenantID)
-	if service.repository == nil || service.blobs == nil || !authorization.ValidTenantID(tenantID) {
+	results, err := service.IngestBatch(ctx, principal, tenantID, sourceID, datasetID, []domainsources.UploadInput{input}, contentType, content, event)
+	if err != nil {
+		return domainsources.IngestResult{}, err
+	}
+	if len(results) != 1 {
 		return domainsources.IngestResult{}, domainsources.ErrInvalid
 	}
+	return results[0], nil
+}
+
+// IngestBatch stores one raw response once, then records one artifact/observation
+// per candidate row against the shared content-addressed blob.
+func (service Service) IngestBatch(ctx context.Context, principal authorization.Principal, tenantID, sourceID, datasetID string, inputs []domainsources.UploadInput, contentType string, content io.Reader, event audit.Event) ([]domainsources.IngestResult, error) {
+	tenantID = strings.ToLower(tenantID)
+	if ctx == nil || service.repository == nil || service.blobs == nil || !authorization.ValidTenantID(tenantID) ||
+		len(inputs) < 1 || len(inputs) > MaxIngestBatchRecords || !validContentType(contentType) || content == nil {
+		return nil, domainsources.ErrInvalid
+	}
 	if err := service.authorizeSync(principal, tenantID); err != nil {
-		return domainsources.IngestResult{}, err
+		return nil, err
 	}
 	dataset, err := service.repository.GetDataset(ctx, sourceID, datasetID)
 	if err != nil {
-		return domainsources.IngestResult{}, err
+		return nil, err
 	}
-	if dataset.Visibility == domainsources.VisibilityPublic && !principal.HasRole(authorization.RolePlatformAdmin) {
-		return domainsources.IngestResult{}, authorization.ErrDenied
+	if dataset.Visibility == domainsources.VisibilityPublic && !canIngestPublicDataset(principal) {
+		return nil, authorization.ErrDenied
 	}
-	if input.Validate(tenantID) != nil || !validContentType(contentType) || content == nil {
-		return domainsources.IngestResult{}, domainsources.ErrInvalid
+	for _, input := range inputs {
+		if input.Validate(tenantID) != nil {
+			return nil, domainsources.ErrInvalid
+		}
 	}
-	maxBytes := service.blobs.MaxBytes()
-	if maxBytes <= 0 {
-		return domainsources.IngestResult{}, domainsources.ErrInvalid
+	if service.blobs.MaxBytes() <= 0 {
+		return nil, domainsources.ErrInvalid
 	}
 	release, err := service.acquireArtifactSlot(ctx)
 	if err != nil {
-		return domainsources.IngestResult{}, err
+		return nil, err
 	}
 	defer release()
 	var municipality string
-	var fields json.RawMessage
+	fields := make([]json.RawMessage, len(inputs))
 	blob, err := service.blobs.PutValidated(ctx, content, func(raw io.Reader) error {
-		var err error
-		municipality, fields, err = classifyRawMunicipality(contentType, raw, input.Fields)
-		if err != nil {
-			return err
+		var classifyErr error
+		municipality, fields, classifyErr = classifyRawMunicipalities(contentType, raw, inputs)
+		if classifyErr != nil {
+			return classifyErr
 		}
 		if principal.MunicipalityIBGE != "" && municipality != principal.MunicipalityIBGE {
 			return authorization.ErrDenied
@@ -178,43 +297,54 @@ func (service Service) Ingest(ctx context.Context, principal authorization.Princ
 		return nil
 	})
 	if err != nil {
-		return domainsources.IngestResult{}, err
+		return nil, err
 	}
-	input.Fields = fields
-	artifactID, err := newUUID()
-	if err != nil {
-		return domainsources.IngestResult{}, err
-	}
-	observationID, err := newUUID()
-	if err != nil {
-		return domainsources.IngestResult{}, err
-	}
-	fetchedAt := time.Now().UTC()
 	artifactTenantID := tenantID
 	if dataset.Visibility == domainsources.VisibilityPublic {
 		artifactTenantID = ""
 	}
-	artifact := domainsources.RawArtifact{
-		ID: artifactID, SourceID: sourceID, DatasetID: datasetID, TenantID: artifactTenantID,
-		Visibility: dataset.Visibility, ExternalKey: input.ExternalKey,
-		MunicipalityIBGE: municipality,
-		ContentSHA256:    blob.SHA256, StorageKey: blob.StorageKey, ContentType: contentType,
-		SizeBytes: blob.SizeBytes, SourceURL: input.SourceURL, SourceVersion: input.SourceVersion,
-		Metadata: input.ResponseMetadata, Version: 1, FetchedAt: fetchedAt,
+	results := make([]domainsources.IngestResult, 0, len(inputs))
+	for index, input := range inputs {
+		if err := ctx.Err(); err != nil {
+			return results, err
+		}
+		artifactID, err := newUUID()
+		if err != nil {
+			return results, err
+		}
+		observationID, err := newUUID()
+		if err != nil {
+			return results, err
+		}
+		input.Fields = fields[index]
+		fetchedAt := time.Now().UTC()
+		artifact := domainsources.RawArtifact{
+			ID: artifactID, SourceID: sourceID, DatasetID: datasetID, TenantID: artifactTenantID,
+			Visibility: dataset.Visibility, ExternalKey: input.ExternalKey,
+			MunicipalityIBGE: municipality,
+			ContentSHA256:    blob.SHA256, StorageKey: blob.StorageKey, ContentType: contentType,
+			SizeBytes: blob.SizeBytes, SourceURL: input.SourceURL, SourceVersion: input.SourceVersion,
+			Metadata: input.ResponseMetadata, Version: 1, FetchedAt: fetchedAt,
+		}
+		if len(artifact.Metadata) == 0 {
+			artifact.Metadata = []byte(`{}`)
+		}
+		observation := domainsources.Observation{
+			ID: observationID, ArtifactID: artifactID, SourceID: sourceID, DatasetID: datasetID,
+			TenantID: artifactTenantID, Visibility: dataset.Visibility, ExternalKey: input.ExternalKey,
+			MunicipalityIBGE: municipality,
+			ObservedAt:       input.ObservedAt.UTC(), ContentSHA256: blob.SHA256,
+			SchemaVersion: dataset.SchemaVersion, MappingVersion: input.MappingVersion,
+			EntityType: input.EntityType, Metadata: input.Metadata, Coverage: input.Coverage,
+			Fields: input.Fields, Locator: input.Locator, Version: 1,
+		}
+		stored, err := service.repository.StoreArtifact(ctx, artifact, observation, principal.TenantAccess(), allowedMutationEvent(event, artifact.ID))
+		if err != nil {
+			return results, err
+		}
+		results = append(results, stored)
 	}
-	if len(artifact.Metadata) == 0 {
-		artifact.Metadata = []byte(`{}`)
-	}
-	observation := domainsources.Observation{
-		ID: observationID, ArtifactID: artifactID, SourceID: sourceID, DatasetID: datasetID,
-		TenantID: artifactTenantID, Visibility: dataset.Visibility, ExternalKey: input.ExternalKey,
-		MunicipalityIBGE: municipality,
-		ObservedAt:       input.ObservedAt.UTC(), ContentSHA256: blob.SHA256,
-		SchemaVersion: dataset.SchemaVersion, MappingVersion: input.MappingVersion,
-		EntityType: input.EntityType, Metadata: input.Metadata, Coverage: input.Coverage,
-		Fields: input.Fields, Locator: input.Locator, Version: 1,
-	}
-	return service.repository.StoreArtifact(ctx, artifact, observation, principal.TenantAccess(), allowedMutationEvent(event, artifact.ID))
+	return results, nil
 }
 
 func (service Service) Reprocess(ctx context.Context, principal authorization.Principal, tenantID, artifactID string, input domainsources.ReprocessInput, event audit.Event) (domainsources.IngestResult, error) {
@@ -344,14 +474,22 @@ func (service Service) readableTenantAccess(principal authorization.Principal) (
 	return access, len(access.TenantIDs) > 0
 }
 
-func classifyRawMunicipality(contentType string, raw io.Reader, fields json.RawMessage) (string, json.RawMessage, error) {
-	declared, err := domainsources.ExtractMunicipalityIBGE(fields)
-	if err != nil {
-		return "", nil, domainsources.ErrInvalid
+func classifyRawMunicipalities(contentType string, raw io.Reader, inputs []domainsources.UploadInput) (string, []json.RawMessage, error) {
+	fields := make([]json.RawMessage, len(inputs))
+	declared := make([]string, len(inputs))
+	for index, input := range inputs {
+		municipality, err := domainsources.ExtractMunicipalityIBGE(input.Fields)
+		if err != nil {
+			return "", nil, domainsources.ErrInvalid
+		}
+		declared[index] = municipality
+		fields[index] = input.Fields
 	}
 	if contentType != "text/csv" {
-		if declared != "" {
-			return "", nil, domainsources.ErrInvalid
+		for _, municipality := range declared {
+			if municipality != "" {
+				return "", nil, domainsources.ErrInvalid
+			}
 		}
 		return "", fields, nil
 	}
@@ -360,24 +498,28 @@ func classifyRawMunicipality(contentType string, raw io.Reader, fields json.RawM
 		return "", nil, err
 	}
 	if !found {
-		if declared != "" {
-			return "", nil, domainsources.ErrInvalid
+		for _, value := range declared {
+			if value != "" {
+				return "", nil, domainsources.ErrInvalid
+			}
 		}
 		return "", fields, nil
 	}
-	if declared != "" && declared != municipality {
-		return "", nil, domainsources.ErrInvalid
-	}
-	if declared == "" {
-		var object map[string]json.RawMessage
-		if json.Unmarshal(fields, &object) != nil || object == nil {
+	for index, value := range declared {
+		if value != "" && value != municipality {
 			return "", nil, domainsources.ErrInvalid
 		}
-		encodedMunicipality, _ := json.Marshal(municipality)
-		object["municipality_ibge"] = encodedMunicipality
-		fields, err = json.Marshal(object)
-		if err != nil {
-			return "", nil, domainsources.ErrInvalid
+		if value == "" {
+			var object map[string]json.RawMessage
+			if json.Unmarshal(fields[index], &object) != nil || object == nil {
+				return "", nil, domainsources.ErrInvalid
+			}
+			encodedMunicipality, _ := json.Marshal(municipality)
+			object["municipality_ibge"] = encodedMunicipality
+			fields[index], err = json.Marshal(object)
+			if err != nil {
+				return "", nil, domainsources.ErrInvalid
+			}
 		}
 	}
 	return municipality, fields, nil
@@ -604,6 +746,12 @@ func (service Service) authorizeSync(principal authorization.Principal, tenantID
 	return service.policy.Authorize(principal, authorization.Permission{
 		Scope: authorization.ScopeSourceSync, TenantID: strings.ToLower(tenantID),
 	})
+}
+
+func canIngestPublicDataset(principal authorization.Principal) bool {
+	return principal.HasRole(authorization.RolePlatformAdmin) ||
+		(principal.ActorType == authorization.ActorServiceAccount &&
+			principal.HasRole(authorization.RoleSourceOperator) && principal.HasScope(authorization.ScopeSourceSync))
 }
 
 func (service Service) authorizeRead(principal authorization.Principal, tenantID string) error {
