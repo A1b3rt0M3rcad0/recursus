@@ -199,7 +199,7 @@ func TestExternalResultForwardsCompareAndSwapHash(t *testing.T) {
 	currentSnapshotHash := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	newSnapshotHash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	body := `{"expected_version":4,"outcome":"reversed","expected_current_snapshot_hash":"` + currentSnapshotHash +
-		`","snapshot_hash":"` + newSnapshotHash + `","readback_amount":"0.00","rationale":"synthetic reversal"}`
+		`","snapshot_hash":"` + newSnapshotHash + `","readback_amount":"0.00","no_effect_confirmed":false,"rationale":"synthetic reversal"}`
 	request := httptest.NewRequest(http.MethodPost, "/v1/external-links/"+linkID+"/results", strings.NewReader(body))
 	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("X-Tenant-ID", httpTenantA)
@@ -212,7 +212,35 @@ func TestExternalResultForwardsCompareAndSwapHash(t *testing.T) {
 	}
 	if service.resultInput.ExpectedCurrentSnapshotHash != currentSnapshotHash || service.resultInput.SnapshotHash != newSnapshotHash ||
 		service.resultInput.Outcome != "reversed" || service.resultInput.ExpectedVersion != 4 ||
+		service.resultInput.NoEffectConfirmed ||
 		service.tenantID != httpTenantA || service.idempotency != "external-result-reversal-01" {
 		t.Fatalf("external result service input = %+v tenant=%q idempotency=%q", service.resultInput, service.tenantID, service.idempotency)
+	}
+}
+
+func TestExternalResultRequiresExplicitNoEffectConfirmationField(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "operator-9", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"analyst"}, "scope": "reconciliation:apply",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	service := &reconciliationServiceStub{}
+	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, &memoryAudit{},
+		nil, nil, nil, nil, nil, nil, service)
+	request := httptest.NewRequest(http.MethodPost, "/v1/external-links/55555555-5555-4555-8555-555555555555/results",
+		strings.NewReader(`{"expected_version":1,"outcome":"applied","rationale":"synthetic result"}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "external-result-confirmation-01")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusBadRequest || service.resultCalls != 0 {
+		t.Fatalf("external result without explicit confirmation field = %d %q, service calls=%d",
+			response.Code, response.Body.String(), service.resultCalls)
 	}
 }

@@ -1234,25 +1234,41 @@
         "properties": {
           "source_id": {
             "type": "string",
-            "minLength": 1
-          },
-          "municipality_ibge": {
-            "type": "string",
-            "pattern": "^[0-9]{7}$"
-          },
-          "budget_year": {
-            "type": "integer",
-            "minimum": 1900,
-            "maximum": 2200
+            "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$"
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
+          },
+          "dataset_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
+          },
+          "public_dataset": {
+            "type": "boolean",
+            "default": false,
+            "description": "Solicita dataset público; permitido somente a usuário platform admin com source:sync."
+          },
+          "partitions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "minItems": 1,
+            "maxItems": 1000,
+            "uniqueItems": true
           }
         },
         "required": [
           "source_id",
+          "dataset_id",
           "idempotency_key"
         ]
       },
@@ -1277,11 +1293,12 @@
           },
           "external_system": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-z][a-z0-9._:-]{0,63}$"
           },
           "external_entity_id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "maxLength": 512
           },
           "rationale": {
             "type": "string",
@@ -1290,14 +1307,24 @@
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
+          },
+          "external_snapshot_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Hash do snapshot externo visto pelo consumidor; nenhuma origem é consultada por esta tool."
           }
         },
         "required": [
           "allocation_id",
           "external_system",
           "external_entity_id",
+          "external_snapshot_hash",
           "rationale",
           "idempotency_key"
         ]
@@ -1332,8 +1359,7 @@
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
           },
           "observation_id": {
             "type": "string",
@@ -1346,6 +1372,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
           }
         },
         "required": [
@@ -1381,8 +1412,7 @@
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
           },
           "amount": {
             "type": "string",
@@ -1399,7 +1429,13 @@
               "type": "string",
               "format": "uuid"
             },
-            "minItems": 1
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
           }
         },
         "required": [
@@ -1435,8 +1471,7 @@
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
           },
           "amount": {
             "type": "string",
@@ -1444,7 +1479,13 @@
           },
           "external_snapshot_hash": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Snapshot já observado e aprovado; não executa escrita externa."
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
           }
         },
         "required": [
@@ -1480,29 +1521,45 @@
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
           },
           "external_result": {
+            "type": "string",
             "enum": [
-              "verified",
+              "applied",
               "failed",
-              "stale",
-              "pending_record"
-            ]
+              "reversed"
+            ],
+            "description": "Resultado já observado pelo consumidor externo."
           },
           "before_hash": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Hash corrente esperado comparado pelo registro."
           },
           "after_hash": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Hash do snapshot/readback observado; omitir quando não há snapshot novo."
+          },
+          "no_effect_confirmed": {
+            "type": "boolean",
+            "description": "Deve ser true somente para failed, após confirmar que não houve efeito externo."
           },
           "rationale": {
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
+          },
+          "readback_amount": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Valor observado; reversão exige 0.00."
           }
         },
         "required": [
@@ -1511,7 +1568,7 @@
           "idempotency_key",
           "external_result",
           "before_hash",
-          "after_hash",
+          "no_effect_confirmed",
           "rationale"
         ]
       },
@@ -1540,13 +1597,17 @@
           },
           "idempotency_key": {
             "type": "string",
-            "minLength": 16,
-            "maxLength": 128
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$"
           },
           "rationale": {
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Seleciona tenant presente nas claims assinadas; não concede acesso."
           }
         },
         "required": [
@@ -1573,6 +1634,15 @@
       "get_amendment",
       "get_municipality_summary",
       "list_data_sources"
+    ],
+    "write_tools": [
+      "sync_source",
+      "create_reconciliation",
+      "add_reconciliation_evidence",
+      "propose_reconciliation",
+      "create_external_link",
+      "record_external_result",
+      "revoke_external_link"
     ]
   }
 }

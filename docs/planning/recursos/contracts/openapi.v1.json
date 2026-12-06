@@ -1483,6 +1483,7 @@
           "required": [
             "expected_version",
             "outcome",
+            "no_effect_confirmed",
             "rationale"
           ],
           "properties": {
@@ -1492,12 +1493,16 @@
             },
             "outcome": {
               "type": "string",
-              "description": "Use failed only when the consumer confirms that no external side effect occurred. A confirmed application can only be reversed with a new snapshot and readback amount 0.00.",
+              "description": "Use failed only with no_effect_confirmed true when the consumer confirms no external side effect. Other outcomes require no_effect_confirmed false. A confirmed application can only be reversed with a new snapshot and readback amount 0.00.",
               "enum": [
                 "applied",
                 "failed",
                 "reversed"
               ]
+            },
+            "no_effect_confirmed": {
+              "type": "boolean",
+              "description": "Must be true only for failed after confirming that no external side effect occurred."
             },
             "expected_current_snapshot_hash": {
               "type": "string",

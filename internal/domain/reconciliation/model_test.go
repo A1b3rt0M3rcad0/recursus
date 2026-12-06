@@ -147,3 +147,22 @@ func TestExternalLinkAndResultRequireSafeAmountAndSnapshot(t *testing.T) {
 		t.Fatal("external result without expected current snapshot hash was accepted")
 	}
 }
+
+func TestFailedExternalResultRequiresExplicitNoEffectConfirmation(t *testing.T) {
+	request := RecordExternalResultRequest{
+		TenantID: testTenantID, LinkID: testEvidenceID, ExpectedVersion: 1,
+		Outcome: "failed", Rationale: "the consumer confirmed no external effect",
+		Actor: "analyst", IdempotencyKey: "r024-failed-result-confirmation-01",
+	}
+	if !errors.Is(request.Validate(), ErrInvalid) {
+		t.Fatal("failed external result without no-effect confirmation was accepted")
+	}
+	request.NoEffectConfirmed = true
+	if err := request.Validate(); err != nil {
+		t.Fatalf("confirmed no-effect failure rejected: %v", err)
+	}
+	request.Outcome, request.NoEffectConfirmed = "applied", true
+	if !errors.Is(request.Validate(), ErrInvalid) {
+		t.Fatal("no-effect confirmation was accepted for an applied result")
+	}
+}

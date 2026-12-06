@@ -452,7 +452,7 @@ func (store ReconciliationStore) RecordExternalResult(ctx context.Context, acces
 		WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, request.TenantID, externalReferenceID).Scan(&currentSnapshotHash); err != nil {
 		return domain.CommandResult{}, mapReconciliationError(err)
 	}
-	if request.SnapshotHash != "" && request.ExpectedCurrentSnapshotHash != currentSnapshotHash {
+	if request.ExpectedCurrentSnapshotHash != "" && request.ExpectedCurrentSnapshotHash != currentSnapshotHash {
 		return domain.CommandResult{}, domain.ErrStale
 	}
 	locked, err := loadReconciliationForUpdate(ctx, tx, request.TenantID, reconciliationID)
@@ -564,6 +564,7 @@ func (store ReconciliationStore) RecordExternalResult(ctx context.Context, acces
 		"external_link."+eventOutcome, request.Actor, map[string]any{
 			"external_link_id": request.LinkID, "link_state": string(nextState),
 			"snapshot_hash": request.SnapshotHash, "readback_amount": request.ReadbackAmount,
+			"no_effect_confirmed": request.NoEffectConfirmed,
 		}); err != nil {
 		return domain.CommandResult{}, err
 	}

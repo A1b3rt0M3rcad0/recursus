@@ -83,7 +83,8 @@ func run() error {
 	amendmentQuery := applicationQueries.NewService(postgres.NewCanonicalQueryStore(pool))
 	router := httpapi.NewSecureRouterWithReadAPI(readiness, verifier, tenants.NewService(tenantStore), auditStore,
 		sourceService, syncStore, syncStore, identityService, amendmentQuery, sourceService, reconciliationService)
-	router.Any("/mcp", gin.WrapH(mcpread.NewHandler(verifier, amendmentQuery, sourceService, auditStore)))
+	router.Any("/mcp", gin.WrapH(mcpread.NewHandlerWithCommands(verifier, amendmentQuery, sourceService,
+		auditStore, syncStore, reconciliationService)))
 	server := newAPIServer(router)
 
 	serverErrors := make(chan error, 1)
