@@ -355,6 +355,7 @@ func TestNextPageCursorParsesQuotedLinkParameters(t *testing.T) {
 		name     string
 		header   string
 		wantNext bool
+		wantErr  bool
 	}{
 		{
 			name:     "semicolon in quoted title is not a next relation",
@@ -371,9 +372,20 @@ func TestNextPageCursorParsesQuotedLinkParameters(t *testing.T) {
 			header:   `</api/v1/plans?page=2>; rel="next"; title="archive; rel=prev"`,
 			wantNext: true,
 		},
+		{
+			name:    "unterminated title cannot hide a next relation",
+			header:  `</api/v1/previous>; rel="prev"; title="x, </api/v1/plans?page=2>; rel="next"`,
+			wantErr: true,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cursor, err := nextPageCursor([]string{test.header}, current)
+			if test.wantErr {
+				if !errors.Is(err, ErrInvalidPagination) || cursor != "" {
+					t.Fatalf("nextPageCursor(%q) = %q, %v; want ErrInvalidPagination", test.header, cursor, err)
+				}
+				return
+			}
 			if err != nil || (cursor != "") != test.wantNext {
 				t.Fatalf("nextPageCursor(%q) = %q, %v; want next=%t", test.header, cursor, err, test.wantNext)
 			}

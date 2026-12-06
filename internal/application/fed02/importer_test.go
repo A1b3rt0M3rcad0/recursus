@@ -169,6 +169,25 @@ func TestImporterRejectsMalformedNextLinkWithoutPublishing(t *testing.T) {
 	}
 }
 
+func TestImporterRejectsUnterminatedLinkTitleWithoutPublishing(t *testing.T) {
+	requests := 0
+	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK,
+			Header: http.Header{"Link": {`</api/v1/plans?page=1>; rel="prev"; title="x, </api/v1/plans?page=2>; rel="next"`}},
+			Body:   io.NopCloser(strings.NewReader(`[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := &fakeSource{}
+	importer := Importer{Source: source, TenantID: testTenantID}
+	_, err = importer.ImportAPI(context.Background(), client, transferegov.DatasetActionPlans, "/api/v1/plans", nil, transferegov.APICollectionOptions{})
+	if !errors.Is(err, transferegov.ErrInvalidPagination) || len(source.calls) != 0 || requests != 1 {
+		t.Fatalf("unterminated Link title hid pagination or published data: err=%v calls=%d requests=%d", err, len(source.calls), requests)
+	}
+}
+
 func TestImporterRejectsJSONBIncompatiblePageBeforePublishing(t *testing.T) {
 	requests := 0
 	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
