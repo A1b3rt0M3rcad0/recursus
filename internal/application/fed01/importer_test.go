@@ -2,6 +2,7 @@ package fed01
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -23,7 +24,7 @@ const testTenantID = "00000000-0000-4000-8000-000000000001"
 type ingestCall struct {
 	sourceID  string
 	datasetID string
-	input     domainsources.UploadInput
+	inputs    []domainsources.UploadInput
 	content   string
 	contentTy string
 }
@@ -34,17 +35,23 @@ type fakeIngestor struct {
 	errOnKey   string
 }
 
-func (fake *fakeIngestor) Ingest(_ context.Context, _ authorization.Principal, _ string, sourceID, datasetID string,
-	input domainsources.UploadInput, contentType string, content io.Reader, _ audit.Event) (domainsources.IngestResult, error) {
+func (fake *fakeIngestor) IngestBatch(_ context.Context, _ authorization.Principal, _ string, sourceID, datasetID string,
+	inputs []domainsources.UploadInput, contentType string, content io.Reader, _ audit.Event) ([]domainsources.IngestResult, error) {
 	raw, err := io.ReadAll(content)
 	if err != nil {
-		return domainsources.IngestResult{}, err
+		return nil, err
 	}
-	if input.ExternalKey == fake.errOnKey {
-		return domainsources.IngestResult{}, errors.New("storage failed")
+	for _, input := range inputs {
+		if input.ExternalKey == fake.errOnKey {
+			return nil, errors.New("storage failed")
+		}
 	}
-	fake.calls = append(fake.calls, ingestCall{sourceID: sourceID, datasetID: datasetID, input: input, content: string(raw), contentTy: contentType})
-	return domainsources.IngestResult{Duplicate: fake.duplicates[input.ExternalKey]}, nil
+	fake.calls = append(fake.calls, ingestCall{sourceID: sourceID, datasetID: datasetID, inputs: append([]domainsources.UploadInput(nil), inputs...), content: string(raw), contentTy: contentType})
+	results := make([]domainsources.IngestResult, len(inputs))
+	for index, input := range inputs {
+		results[index].Duplicate = fake.duplicates[input.ExternalKey]
+	}
+	return results, nil
 }
 
 func TestImportCSVStagesBeforePublishingAndArchivesExactRawInput(t *testing.T) {
@@ -58,15 +65,50 @@ func TestImportCSVStagesBeforePublishingAndArchivesExactRawInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ImportCSV() error = %v", err)
 	}
-	if result.Rows != 2 || result.Published != 1 || result.Duplicate != 1 || result.Coverage != "unknown" || len(ingestor.calls) != 2 {
+	if result.Rows != 2 || result.Published != 1 || result.Duplicate != 1 || result.Coverage != "unknown" || len(ingestor.calls) != 1 {
 		t.Fatalf("ImportCSV() = %#v, calls=%d", result, len(ingestor.calls))
 	}
 	for _, call := range ingestor.calls {
-		if call.sourceID != cgu.SourceID || call.datasetID != cgu.DatasetAmendments || call.content != raw || call.contentTy != "application/octet-stream" {
+		if call.sourceID != cgu.SourceID || call.datasetID != cgu.DatasetAmendments || call.content != raw || call.contentTy != "text/csv" || len(call.inputs) != 2 {
 			t.Fatalf("ingest call did not preserve raw FED-01 artifact: %#v", call)
 		}
-		if call.input.MappingVersion != cgu.CandidateMappingVersion || call.input.Coverage == nil || call.input.Locator == nil {
-			t.Fatalf("candidate observation metadata missing: %#v", call.input)
+		for _, input := range call.inputs {
+			if input.MappingVersion != cgu.CandidateMappingVersion || input.Coverage == nil || input.Locator == nil {
+				t.Fatalf("candidate observation metadata missing: %#v", input)
+			}
+		}
+	}
+}
+
+func TestImportAPIBatchesEachPageAndPersistsFilterHash(t *testing.T) {
+	const page = `[{"exercise":2025,"amendment_code":"000001","amount_brl":"100.00","amendment_author_label":"Autoria","amendment_type":"individual"},{"exercise":2025,"amendment_code":"000002","amount_brl":"200.00","amendment_author_label":"Autoria","amendment_type":"individual"}]`
+	client, err := cgu.NewAPIClient(cgu.APIConfig{
+		APIKeyHeader: "x-api-key", APIKey: "test-token", Transport: responseTransport(func(request *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(page)), Request: request}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := url.Values{"exercise": {"2025"}, "region": {"south"}}
+	ingestor := &fakeIngestor{}
+	importer := Importer{Source: ingestor, TenantID: testTenantID}
+	result, err := importer.ImportAPI(context.Background(), client, cgu.DatasetAmendments, "/configured", query, cgu.JSONOptions{})
+	if err != nil {
+		t.Fatalf("ImportAPI() error = %v", err)
+	}
+	if result.Rows != 2 || result.Published != 2 || len(ingestor.calls) != 1 {
+		t.Fatalf("ImportAPI() = %#v calls=%d", result, len(ingestor.calls))
+	}
+	call := ingestor.calls[0]
+	if len(call.inputs) != 2 || call.contentTy != "application/json" || call.content != page {
+		t.Fatalf("API page was not stored once per page: %#v", call)
+	}
+	wantHash := requestFilterHash(query)
+	for _, input := range call.inputs {
+		var coverage map[string]any
+		if err := json.Unmarshal(input.Coverage, &coverage); err != nil || coverage["request_filter_sha256"] != wantHash {
+			t.Fatalf("request filter provenance missing: coverage=%s err=%v", input.Coverage, err)
 		}
 	}
 }

@@ -43,6 +43,7 @@ func TestFED01WorkerRegistersAllDatasetsOnlyWithExplicitConfiguration(t *testing
 	t.Setenv("FED01_API_KEY_HEADER", "X-Api-Key")
 	t.Setenv("FED01_API_KEY", "test-secret")
 	t.Setenv("FED01_API_EXERCISE_PARAMETER", "year")
+	t.Setenv("FED01_AUTOMATION_TENANT_ID", "00000000-0000-4000-8000-000000000001")
 	t.Setenv("FED01_API_PATH_AMENDMENTS", "/confirmed/amendments")
 	t.Setenv("FED01_API_PATH_BENEFICIARIES", "/confirmed/beneficiaries")
 	t.Setenv("FED01_API_PATH_DOCUMENTS", "/confirmed/documents")
@@ -60,5 +61,32 @@ func TestFED01WorkerRegistersAllDatasetsOnlyWithExplicitConfiguration(t *testing
 	keys := registry.Keys()
 	if len(keys) != 3 {
 		t.Fatalf("registered FED-01 dataset handlers = %#v, want 3", keys)
+	}
+}
+
+func TestFED01ExerciseQueryHandlesSchedulerAllPartition(t *testing.T) {
+	query, err := fed01ExerciseQuery("year", "all")
+	if err != nil || len(query) != 0 {
+		t.Fatalf("all partition query=%v err=%v; want no exercise filter", query, err)
+	}
+	query, err = fed01ExerciseQuery("year", "2025")
+	if err != nil || query.Get("year") != "2025" {
+		t.Fatalf("year partition query=%v err=%v", query, err)
+	}
+	if _, err := fed01ExerciseQuery("year", "bad"); err == nil {
+		t.Fatal("invalid partition accepted")
+	}
+}
+
+func TestFED01TenantFallbackForPublicSchedulerClaims(t *testing.T) {
+	const fallback = "00000000-0000-4000-8000-000000000001"
+	if got := fed01TenantID("", fallback); got != fallback {
+		t.Fatalf("empty claim tenant fallback=%q", got)
+	}
+	if got := fed01TenantID("00000000-0000-4000-8000-000000000002", fallback); got != "00000000-0000-4000-8000-000000000002" {
+		t.Fatalf("claim tenant=%q", got)
+	}
+	if got := fed01TenantID("invalid", "invalid"); got != "" {
+		t.Fatalf("invalid tenant fallback=%q", got)
 	}
 }

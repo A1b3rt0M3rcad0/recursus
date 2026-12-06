@@ -239,6 +239,7 @@ func (repository *fakeRepository) CommitManualImport(_ context.Context, id strin
 type fakeBlobStore struct {
 	maxBytes  int64
 	content   map[string][]byte
+	putCalls  int
 	openCalls int
 }
 
@@ -249,6 +250,7 @@ func (store *fakeBlobStore) Put(ctx context.Context, reader io.Reader) (domainso
 }
 
 func (store *fakeBlobStore) PutValidated(_ context.Context, reader io.Reader, validate func(io.Reader) error) (domainsources.StoredBlob, error) {
+	store.putCalls++
 	content, err := io.ReadAll(io.LimitReader(reader, store.maxBytes+1))
 	if err != nil {
 		return domainsources.StoredBlob{}, err
@@ -268,6 +270,36 @@ func (store *fakeBlobStore) PutValidated(_ context.Context, reader io.Reader, va
 	sha := hex.EncodeToString(digest[:])
 	store.content[domainsources.StorageKey(sha)] = content
 	return domainsources.StoredBlob{SHA256: sha, StorageKey: domainsources.StorageKey(sha), SizeBytes: int64(len(content))}, nil
+}
+
+func TestIngestBatchStoresSharedRawContentOnce(t *testing.T) {
+	repository := newFakeRepository()
+	blobs := &fakeBlobStore{maxBytes: 1024, content: make(map[string][]byte)}
+	service := NewService(repository, blobs)
+	serviceAccount := authorization.Principal{
+		Subject: "fed01-worker", ClientID: "fed01-worker", ActorType: authorization.ActorServiceAccount,
+		TenantIDs: []string{tenantA}, Roles: []authorization.Role{authorization.RoleSourceOperator},
+		Scopes: []string{authorization.ScopeSourceSync, authorization.ScopeTenantRead},
+	}
+	first := uploadInput()
+	first.ExternalKey = "batch-2025-1"
+	first.Fields = []byte(`{"name":"first"}`)
+	second := first
+	second.ExternalKey = "batch-2025-2"
+	second.Fields = []byte(`{"name":"second"}`)
+	results, err := service.IngestBatch(context.Background(), serviceAccount, tenantA, "SYNTHETIC", "public",
+		[]domainsources.UploadInput{first, second}, "application/json", strings.NewReader(`{"rows":[1,2]}`), audit.Event{
+			Transport: "worker", ActorType: string(authorization.ActorServiceAccount),
+		})
+	if err != nil {
+		t.Fatalf("IngestBatch() error = %v", err)
+	}
+	if len(results) != 2 || blobs.putCalls != 1 || repository.storeCalls != 2 {
+		t.Fatalf("batch should store one raw blob and two observations: results=%d blob_writes=%d observations=%d", len(results), blobs.putCalls, repository.storeCalls)
+	}
+	if results[0].Artifact.StorageKey != results[1].Artifact.StorageKey || results[0].Observation.ContentSHA256 != results[1].Observation.ContentSHA256 {
+		t.Fatalf("batch observations did not share raw content: %#v", results)
+	}
 }
 
 func (store *fakeBlobStore) Open(_ context.Context, key string) (io.ReadCloser, error) {

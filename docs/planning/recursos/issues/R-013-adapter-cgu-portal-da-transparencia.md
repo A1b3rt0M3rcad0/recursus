@@ -58,7 +58,12 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 - [ ] **M03 —** Validação pós-merge na branch padrão (testes/smoke aplicáveis), resultado e evidência registrados.
 - [ ] **M04 —** Sub-issue encerrada, checkbox correspondente na issue principal marcado e card Kanban em Done, com readback.
 
-**Recibo local:** `go test ./...`, `go vet ./cmd/... ./internal/...`, builds Go, docs-check e migrations v1→v13 passaram. O `make ci` local não completou: o Docker esgotou o espaço ao extrair `golang:1.27.4-bookworm`; execução completa do GitHub CI no HEAD atualizado ainda é necessária. O teste de revisão Q01 existente é de um HEAD anterior e deve ser refeito para este código; Q02/S01 continuam pendentes.
+## Execução e evidências — 2026-12-06
+- Revisão independente Q01/Q02 no HEAD anterior `5a25d19f1338a85da0af828e1ce3b0ae6ad3e2f5`: Q01 encontrou auditoria `worker` incompatível, tenant ausente/partição `all` não suportada, payload raw repetido por linha, UTF-8 inválido aceito e links `rel=next` conflitantes não detectados; Q02 apontou perda de provenance dos filtros e CSV carregado integralmente em memória.
+- Correções nesta árvore: migração de auditoria aceita `worker` somente para `service_account`; worker usa `FED01_AUTOMATION_TENANT_ID` para claims sem tenant e não aplica filtro quando a partição é `all`; `IngestBatch` grava o raw uma vez e compartilha o blob entre registros; CSV é stageado em arquivo privado e analisado em fluxo; query inicial da API é preservada na cobertura por SHA-256; parser rejeita UTF-8 inválido e paginação rejeita destinos `rel=next` conflitantes. `R-014` recebeu o mesmo suporte à partição `all`.
+- Testes executados nesta árvore: `go test ./...` PASS e `go vet ./...` PASS em `golang:1.27.4-alpine`; os pacotes `sources`, `fed01`, `cgu`, `infra/postgres` e `cmd/worker` também passaram após as correções. `make schema-migration-test`, `make docs-check`, builds/compose e CI hospedado do HEAD final ainda precisam ser executados.
+- P02/P03 continuaram retornando CONNECT 403 antes de TLS. Endpoint, schema, licença, cobertura oficial e credencial não foram verificados; nenhum registro oficial foi importado. S01 e a parte oficial de I03 permanecem pendentes, sem evidência para fechar a issue.
+- A revisão Q01/Q02 deve ser repetida no HEAD final antes de considerar a PR pronta. O PR permanece aberto enquanto o smoke oficial e demais gates da issue estiverem sem evidência.
 
 **Regra:** o implementador não marca M01–M04, não faz merge e não fecha issue. Se o gate não passar, manter card aberto; comunicar bloqueio. Use `Refs #<child>` na PR, sem `Closes/Fixes` automático.
 

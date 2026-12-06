@@ -441,6 +441,20 @@ func TestStreamJSONRecordsUsesSameMappingAndPreservesNumericTokens(t *testing.T)
 	}
 }
 
+func TestStreamJSONRejectsInvalidUTF8BeforeEmitting(t *testing.T) {
+	input := []byte(`[{"exercise":2025,"amendment_code":"000001","amount_brl":"1.20","amendment_author_label":"`)
+	input = append(input, 0xff)
+	input = append(input, []byte(`","amendment_type":"individual"}]`)...)
+	emitted := 0
+	_, err := StreamJSONRecords(context.Background(), DatasetAmendments, bytes.NewReader(input), JSONOptions{}, func(Record) error {
+		emitted++
+		return nil
+	})
+	if !errors.Is(err, ErrInvalidInput) || emitted != 0 {
+		t.Fatalf("invalid UTF-8 error=%v emitted=%d", err, emitted)
+	}
+}
+
 func TestStreamJSONBoundsEachRecordBeforeMapping(t *testing.T) {
 	input := `[{"exercise":2025,"amendment_code":"000001","amount_brl":"1.20","amendment_author_label":"Autoria","amendment_type":"individual","extra":"` + strings.Repeat("x", 1<<20) + `"}]`
 	emitted := 0
@@ -637,6 +651,26 @@ func TestAPIClientRejectsCrossOriginPaginationBeforeForwardingCredential(t *test
 	_, err = client.FetchPages(context.Background(), "/api/ponto", nil, func(APIPage) error { return nil })
 	if !errors.Is(err, ErrInvalidPagination) || requests != 1 {
 		t.Fatalf("error=%v requests=%d; cross-origin next link must not be requested", err, requests)
+	}
+}
+
+func TestAPIClientRejectsConflictingNextLinks(t *testing.T) {
+	requests := 0
+	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Link": {"</api/ponto?page=2>; rel=\"next\", </api/ponto?page=3>; rel=\"next\""}},
+			Body:       io.NopCloser(strings.NewReader("[]")), Request: request,
+		}, nil
+	})
+	client, err := NewAPIClient(APIConfig{APIKeyHeader: "X-Source-Key", APIKey: "secret-value", Transport: transport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.FetchPages(context.Background(), "/api/ponto", nil, func(APIPage) error { return nil })
+	if !errors.Is(err, ErrInvalidPagination) || requests != 1 {
+		t.Fatalf("error=%v requests=%d; conflicting next links must be rejected", err, requests)
 	}
 }
 

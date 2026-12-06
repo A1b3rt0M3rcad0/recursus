@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/A1b3rt0M3rcad0/recursus/internal/ingest"
 )
@@ -42,7 +43,17 @@ func StreamJSONRecords(ctx context.Context, datasetID string, input io.Reader, o
 		observedAt = options.ObservedAt.UTC()
 	}
 
-	limited := &io.LimitedReader{R: input, N: maxBytes + 1}
+	payload, err := io.ReadAll(io.LimitReader(input, maxBytes+1))
+	if err != nil {
+		return ImportSummary{}, ErrInvalidInput
+	}
+	if int64(len(payload)) > maxBytes {
+		return ImportSummary{}, ErrResponseTooLarge
+	}
+	if !utf8.Valid(payload) {
+		return ImportSummary{}, ErrInvalidInput
+	}
+	limited := &io.LimitedReader{R: bytes.NewReader(payload), N: maxBytes + 1}
 	reader := bufio.NewReader(limited)
 	rows := 0
 	exercises := make(map[string]struct{})

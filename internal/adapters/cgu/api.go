@@ -304,6 +304,7 @@ func credentialQueryName(normalized string) bool {
 }
 
 func nextPageURL(headers []string, current *url.URL) (*url.URL, bool, error) {
+	var selected *url.URL
 	for _, header := range headers {
 		for _, value := range splitLinkHeader(header) {
 			parts := strings.Split(value, ";")
@@ -336,10 +337,16 @@ func nextPageURL(headers []string, current *url.URL) (*url.URL, bool, error) {
 			if next.Scheme != "https" || next.Host != OfficialAPIHost || next.User != nil || next.Fragment != "" || validateQuery(next.Query()) != nil {
 				return nil, false, ErrInvalidPagination
 			}
-			return next, true, nil
+			if selected != nil && selected.String() != next.String() {
+				return nil, false, ErrInvalidPagination
+			}
+			selected = next
 		}
 	}
-	return nil, false, nil
+	if selected == nil {
+		return nil, false, nil
+	}
+	return selected, true, nil
 }
 
 func splitLinkHeader(header string) []string {

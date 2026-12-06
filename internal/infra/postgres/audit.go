@@ -59,8 +59,12 @@ func recordAuditInTx(ctx context.Context, tx pgx.Tx, event audit.Event) error {
 }
 
 func validAuditEvent(event audit.Event) bool {
-	if !auditRequestID.MatchString(event.RequestID) || (event.Transport != "rest" && event.Transport != "mcp") ||
+	if !auditRequestID.MatchString(event.RequestID) ||
+		(event.Transport != "rest" && event.Transport != "mcp" && event.Transport != "worker") ||
 		!auditCode.MatchString(event.Action) || !auditCode.MatchString(event.ReasonCode) {
+		return false
+	}
+	if event.Transport == "worker" && event.ActorType != string(authorization.ActorServiceAccount) {
 		return false
 	}
 	if event.ActorSubject != "" && (len(event.ActorSubject) > 255 || strings.TrimSpace(event.ActorSubject) != event.ActorSubject || hasControlCharacter(event.ActorSubject)) {
