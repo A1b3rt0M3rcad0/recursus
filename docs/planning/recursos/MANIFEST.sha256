@@ -9,8 +9,8 @@ fb0e88ae2c9f0302f7d6af6eb00e543f2547c64801e75d1ee361c06e95d568e6  ./contracts/ca
 33d13e56940f8f79e9b8b90efa7f8047896bc256ba7884187337e7f108e340ff  ./contracts/mcp-tools.json
 655d64f60e8c21f71ff4f6653efd7e7220855e75032945edff2f229f37f51899  ./contracts/observation.schema.json
 fcf7e50836ca860214be870cfe8bf7794243d59474532d4110cb987206a610ce  ./contracts/openapi.initial.json
-0323d6cdfc24c3e19cf2429152ce5d20fb49f578b886fe51f8a0d79d0c38ffc6  ./contracts/openapi.v1.json
-3dc06e7b69bee0f166bc2c3427798a2a0b240a4490f445d2ecb74500bc4407bc  ./contracts/reconciliation.md
+feafed82e513102eb4af68d90dc176b4d1c36d53812149a56c55a34d0f211a90  ./contracts/openapi.v1.json
+13a835850cc064264f1787ab6e3b36ee4bc61983e2e6ae59cd034cb825a7e0bb  ./contracts/reconciliation.md
 c1c8f5b80f8588f544b6bdc1f27b2216320f912a32472da6a989abc208f327c4  ./contracts/schema-reference.sql
 90bc21490747d27a28b6b252cb52a6e535c7836690cfbf6e78f966ae5b505a07  ./contracts/security.md
 a514fcaa0d3f518988da54c7751ce610c0e4c4d95f03610c139e3d504589a6dd  ./execution/00-publicacao-github.md
@@ -55,7 +55,7 @@ e8a8f4cdfa319faf8d28e48e2bc304bfd351475a36218562162c4478589d8e14  ./issues/R-015
 e14e99077408ec0c03d872f41a5324e0cc5a204cf6bb9a8e5911fb1bb9134868  ./issues/R-019-adapter-sheets-convenios-somente-leitura.md
 fcdd1feb476e21c5391573a531e61bc9d80571f8467aa9a9986d621bf33d265d  ./issues/R-020-busca-filtros-e-metricas-consolidadas.md
 b98581d1b39bfa8f4a705a9a92c99cadd47058eb6d75b4bffc8287d33911d598  ./issues/R-021-rest-api-de-consulta-e-fontes.md
-090223709e3cb002d07037ec3efa01e88d6636752733f54e5179964fd64eccf3  ./issues/R-022-dominio-de-conciliacao-e-vinculos-externos.md
+39db2df6537ab40b6cd409c9466040c7d482f76570fd2ca9d93ff00a759fbc53  ./issues/R-022-dominio-de-conciliacao-e-vinculos-externos.md
 bd702c0e123832355dde9c58f210de783bc4319a3ebc613279941cc2c855e335  ./issues/R-023-mcp-streamable-http-de-leitura.md
 63a9a2c5ad7649553226ad920437713edadf0f90fd8c000fcde6b62a68243610  ./issues/R-024-mcp-de-conciliacao-e-sincronizacao.md
 0a9ce82d96f1c8e18b0d31a5961b24bc8fb72996c3c180884d41fb338d4719df  ./issues/R-025-dashboard-base-e-visao-geral.md
@@ -69,9 +69,9 @@ d01a4bdbb02426bda5c81479f3e144f5540ebcbeb1202266e25b202972deff0b  ./issues/R-028
 7a1b2a19d2e922eab63c999c42b7fd4128e226d294d573991a5b6210ed695ab4  ./specs/02-arquitetura.md
 619698006c9e8dce4060a86634c0e55a389cb7ab24fa348d7bb081d9dbfe75c2  ./specs/03-fontes.md
 39cee0061e1acadbf521936bf193761743e421b3d7cecde9d97bffed129cfe60  ./specs/04-ingestao.md
-08dfdb6a08eb6b692ade6f29bd4888ebb504aeb87741736259586d667f338e06  ./specs/05-dominio.md
+33a11e700c9ff7077b958a5a83e39d2910347d53c3d8bf292f4eb7a045968607  ./specs/05-dominio.md
 8d52ec7b1cfa4d22dfc7d6dcc7214420e0e1e1ab014d53534ca78f95e6e3d62f  ./specs/06-qualidade-e-metricas.md
-799beb6c7445cd417040ee12dd5fa613dee4d2e82da430b8b63ea0e3a10a8e02  ./specs/07-api-mcp.md
+56e008596194b91c53d5fbb67dcb0cc15da78220ef91da7c15ec2d38f87f841c  ./specs/07-api-mcp.md
 12ac46f0d48d181aa139c3dcbc26a9b1c26c6ee0bfd6957671950578a89a4f3e  ./specs/08-dashboard.md
-93bb6cb94b8adfa0fd7361ab523025fead95024c9d742e9e5a311ba2d4b44606  ./specs/09-agente-congres.md
+e2ebf7cc569e7718d3566e3554f69028df83a238a3da87994d40dee50ef1dd26  ./specs/09-agente-congres.md
 8dc726ee3590d1dff28a8055442914586ab5fb5aad5c541202ec8136a9930b2c  ./specs/10-operacao-testes.md

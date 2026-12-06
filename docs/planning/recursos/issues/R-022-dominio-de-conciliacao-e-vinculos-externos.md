@@ -18,7 +18,7 @@ Estados, evidências, proposta, revisão humana, vínculos, versões, readback e
 ## Implementação
 - [x] **I01 — Preparação:** base `ca38f001a80373224de1ebfbe275bcca3e8b36df`, dependências #8/#14/#22 fechadas, worktree exclusiva `/workspace/recursos-wt-R-022`, branch `feat/R-022-reconciliation-external-links`; contrato e escopo revisados. Issue #24 registrada como In Progress; Project v2 continua sem acesso/readback.
 - [x] **I02 —** Modelados estados/versionamento para reconciliação, evidência, proposta, decisão, divergência e vínculo externo; contrato em `contracts/reconciliation.md` e migration 11.
-- [x] **I03 —** Aprovação humana separada do proponente, invalidação por evidência/snapshot, idempotência, isolamento por tenant, teto global concorrente e revogação com readback de reversão.
+- [x] **I03 —** Aprovação humana separada do proponente; evidência, proposta e decisão vinculadas ao hash externo; atualização do snapshot invalida propostas/aprovações relacionadas; vínculos pendentes bloqueiam mutações concorrentes; falha após aplicação é rejeitada; teto global e redução da alocação protegidos no banco.
 - [x] **I04 —** Rotas REST de criação/atualização/leitura de conciliação e vínculo implementadas com scopes; consumidor registra aplicação/readback, sem cliente ou escrita direta ao CONGRES.
 
 **Fronteira indicativa de escrita:** reconciliation, external_links, migrations/reconciliation. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
@@ -29,13 +29,13 @@ Estados, evidências, proposta, revisão humana, vínculos, versões, readback e
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [x] **T01 —** `make GO_BUILD_CACHE=/tmp/recursus-r022-go-build GO_MOD_CACHE=/workspace/recursos-wt-R-020/.cache/go-mod NPM_CACHE=/tmp/recursus-r022-npm ci` passou: lint, `go test -race ./cmd/... ./internal/...`, web tests/build, audit, docs, migração v1→v11 e todos os smokes. Testes específicos incluem unidade de domínio/aplicação/HTTP e smoke Postgres.
-- [x] **T02 —** Cobertos proposta ≠ aprovação, snapshot stale, idempotência/replay, teto concorrente, cross-tenant, falha parcial, readback divergente/verificado, reversão confirmada, ator humano e trilha de auditoria. O smoke usa fixtures sintéticas; nenhuma origem externa foi chamada.
+- [ ] **T01 —** A rodada completa `make ci` precisa passar no HEAD final da PR. A rodada anterior à última regressão passou; após as correções finais, `go build ./cmd/reconciliation-smoke`, o smoke Postgres específico e o `app-smoke.sh` com readiness local passaram. O CI hospedado ainda precisa repetir todos os checks no HEAD final.
+- [x] **T02 —** Smoke cobre proposta ≠ aprovação, snapshot stale/compartilhado, invalidação de aprovações irmãs, bloqueio de mutação/reversão enquanto há vínculo pendente, falha após aplicação, redução abaixo da reserva, idempotência/replay, teto concorrente, cross-tenant, readback divergente/verificado e reversão confirmada. Fixtures são sintéticas; nenhuma origem externa foi chamada.
 
 Proposta ≠ aprovação, stale, teto, idempotência, cross-tenant, falha parcial, revoke.
 
 ## Smoke e evidência
-- [x] **S01 —** Smoke Postgres sintético passou no `make ci`: `PASS: reconciliation proposal, human approval, stale snapshot, idempotency, partial failure, readback, reversal, tenant isolation and concurrent allocation ceiling`. CI hospedado deve repetir no HEAD final da PR.
+- [x] **S01 —** Smoke Postgres sintético do HEAD candidato passou, cobrindo invalidação de aprovações compartilhadas, race de reversão irmã, proteção de vínculo pendente, teto de alocação, idempotência, readback, reversão e isolamento: `PASS: reconciliation proposal, shared-snapshot approval invalidation, pending-link protection, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling`. `scripts/app-smoke.sh` também passou com `/readyz` retornando `{"status":"ready"}`.
 
 Criar proposta sintética, aprovar como humano, registrar vínculo e readback.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.

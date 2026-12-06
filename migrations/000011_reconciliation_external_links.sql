@@ -53,6 +53,7 @@ CREATE TABLE reconciliation_evidence (
     reconciliation_id uuid NOT NULL,
     observation_id uuid REFERENCES observation(id) ON DELETE RESTRICT,
     external_locator jsonb CHECK (external_locator IS NULL OR jsonb_typeof(external_locator) = 'object'),
+    snapshot_hash text NOT NULL CHECK (snapshot_hash ~ '^[a-f0-9]{64}$'),
     rationale text NOT NULL CHECK (rationale = btrim(rationale) AND rationale <> '' AND length(rationale) <= 4000),
     created_by text NOT NULL CHECK (created_by = btrim(created_by) AND created_by <> '' AND length(created_by) <= 255),
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -66,6 +67,7 @@ CREATE TABLE reconciliation_proposal (
     reconciliation_id uuid NOT NULL,
     version bigint NOT NULL CHECK (version > 0),
     evidence_version bigint NOT NULL CHECK (evidence_version > 0),
+    snapshot_hash text NOT NULL CHECK (snapshot_hash ~ '^[a-f0-9]{64}$'),
     amount numeric(20,2) CHECK (amount IS NULL OR amount >= 0),
     rationale text NOT NULL CHECK (rationale = btrim(rationale) AND rationale <> '' AND length(rationale) <= 4000),
     evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) > 0 AND cardinality(evidence_ids) <= 100),
@@ -82,6 +84,7 @@ CREATE TABLE reconciliation_decision (
     reconciliation_id uuid NOT NULL,
     version bigint NOT NULL CHECK (version > 0),
     decision text NOT NULL CHECK (decision IN ('approve','reject')),
+    snapshot_hash text NOT NULL CHECK (snapshot_hash ~ '^[a-f0-9]{64}$'),
     rationale text NOT NULL CHECK (rationale = btrim(rationale) AND rationale <> '' AND length(rationale) <= 4000),
     actor text NOT NULL CHECK (actor = btrim(actor) AND actor <> '' AND length(actor) <= 255),
     actor_type text NOT NULL CHECK (actor_type = 'user'),
@@ -125,6 +128,9 @@ CREATE TABLE funding_project_link (
     FOREIGN KEY (tenant_id, reconciliation_id) REFERENCES reconciliation(tenant_id, id) ON DELETE RESTRICT
 );
 CREATE INDEX idx_funding_project_link_allocation ON funding_project_link(allocation_id, state);
+CREATE UNIQUE INDEX uq_funding_project_link_pending_external_reference
+    ON funding_project_link(tenant_id, external_reference_id)
+    WHERE state IN ('pending_external','external_applied_pending_record');
 
 CREATE TABLE external_link_event (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -280,7 +286,7 @@ BEGIN
     INSERT INTO public.allocation_link_totals(allocation_id, active_amount)
     VALUES (NEW.allocation_id, 0)
     ON CONFLICT (allocation_id) DO NOTHING;
-    SELECT active_amount INTO reserved_amount
+    SELECT COALESCE(active_amount,0) INTO reserved_amount
       FROM public.allocation_link_totals
      WHERE allocation_id = NEW.allocation_id
      FOR UPDATE;
@@ -309,8 +315,8 @@ CREATE FUNCTION validate_funding_project_link_transition() RETURNS trigger
 LANGUAGE plpgsql AS $function$
 BEGIN
     IF TG_OP = 'UPDATE' AND NOT (
-        (OLD.state = 'pending_external' AND NEW.state IN ('pending_external','external_applied_pending_record','verified','failed','revoked')) OR
-        (OLD.state = 'external_applied_pending_record' AND NEW.state IN ('external_applied_pending_record','verified','failed','revoked')) OR
+        (OLD.state = 'pending_external' AND NEW.state IN ('pending_external','external_applied_pending_record','verified','failed')) OR
+        (OLD.state = 'external_applied_pending_record' AND NEW.state IN ('external_applied_pending_record','verified','revoked')) OR
         (OLD.state = 'verified' AND NEW.state = 'revoked') OR
         (OLD.state = 'failed' AND NEW.state = 'revoked')
     ) THEN
@@ -331,6 +337,31 @@ CREATE TRIGGER funding_project_link_transition_guard
 CREATE TRIGGER funding_project_link_ceiling_guard
     BEFORE INSERT OR UPDATE ON funding_project_link
     FOR EACH ROW EXECUTE FUNCTION enforce_funding_project_link_ceiling();
+
+CREATE FUNCTION enforce_reserved_allocation_ceiling() RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+    reserved_amount numeric(20,2) := 0;
+BEGIN
+    SELECT COALESCE(active_amount,0) INTO reserved_amount
+      FROM public.allocation_link_totals
+     WHERE allocation_id = NEW.id
+     FOR UPDATE;
+    IF reserved_amount > 0 AND (NEW.allocated_amount IS NULL OR reserved_amount > NEW.allocated_amount) THEN
+        RAISE EXCEPTION 'allocation amount is below active external link reservations'
+            USING ERRCODE = '23514', CONSTRAINT = 'allocation_link_ceiling';
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+ALTER FUNCTION enforce_reserved_allocation_ceiling() OWNER TO recursos_reconciliation_guard;
+REVOKE ALL ON FUNCTION enforce_reserved_allocation_ceiling() FROM PUBLIC;
+CREATE TRIGGER allocation_link_ceiling_guard
+    BEFORE UPDATE OF allocated_amount ON allocation
+    FOR EACH ROW EXECUTE FUNCTION enforce_reserved_allocation_ceiling();
 
 INSERT INTO schema_migrations(version) VALUES (11);
 

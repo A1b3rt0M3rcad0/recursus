@@ -14,6 +14,7 @@ import (
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
 	domain "github.com/A1b3rt0M3rcad0/recursus/internal/domain/reconciliation"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -95,6 +96,11 @@ func run() error {
 	if err != nil || approved.State != string(domain.StateApproved) {
 		return fmt.Errorf("human approval = %+v, err=%w", approved, err)
 	}
+	siblingRecord, siblingApproval, err := createApprovedLinkForReference(ctx, service, analystA, approverA,
+		tenantA, "shared-sibling", allocation, "project-main", initialHash, "20.00")
+	if err != nil {
+		return fmt.Errorf("prepare sibling approval on shared external reference: %w", err)
+	}
 
 	refreshedHash := hash("updated external project snapshot")
 	if _, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-stale-0001", domain.CreateExternalLinkRequest{
@@ -106,19 +112,72 @@ func run() error {
 		ReconciliationID: record.ID, ExpectedVersion: approved.Version, SnapshotHash: refreshedHash,
 		Rationale: "Synthetic pre-apply revalidation",
 	})
-	if err != nil || refreshed.State != string(domain.StateProposed) {
+	if err != nil || refreshed.State != string(domain.StateInvestigating) {
 		return fmt.Errorf("refresh snapshot did not invalidate approval: %+v, err=%w", refreshed, err)
+	}
+	siblingAfterRefresh, err := service.Get(ctx, analystA, tenantA, siblingRecord.ID)
+	if err != nil || siblingAfterRefresh.State != domain.StateInvestigating || siblingAfterRefresh.ApprovedBy != "" || siblingAfterRefresh.Proposal != nil {
+		return fmt.Errorf("shared snapshot did not invalidate sibling approval: %+v err=%w", siblingAfterRefresh, err)
+	}
+	if _, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-sibling-stale-01", domain.CreateExternalLinkRequest{
+		ReconciliationID: siblingRecord.ID, ExpectedVersion: siblingApproval.Version,
+		Amount: "20.00", ExpectedSnapshotHash: refreshedHash,
+	}); !errors.Is(err, domain.ErrStale) {
+		return fmt.Errorf("stale sibling approval error = %v, want ErrStale", err)
+	}
+	if _, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-sibling-invalid-01", domain.CreateExternalLinkRequest{
+		ReconciliationID: siblingRecord.ID, ExpectedVersion: siblingAfterRefresh.Version,
+		Amount: "20.00", ExpectedSnapshotHash: refreshedHash,
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("invalidated sibling approval error = %v, want ErrConflict", err)
 	}
 	current, err := service.Get(ctx, analystA, tenantA, record.ID)
 	if err != nil || current.ApprovedBy != "" {
 		return fmt.Errorf("approval remained after snapshot change: approved_by=%q err=%w", current.ApprovedBy, err)
 	}
+	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-main-002", domain.AddEvidenceRequest{
+		ReconciliationID: record.ID, ExpectedVersion: refreshed.Version,
+		ExternalLocator: []byte(`{"source":"synthetic","record":"project-main","snapshot":"updated"}`),
+		Rationale:       "Synthetic evidence captured against refreshed snapshot",
+	}); err != nil {
+		return fmt.Errorf("add evidence against refreshed snapshot: %w", err)
+	}
+	current, err = service.Get(ctx, analystA, tenantA, record.ID)
+	if err != nil || len(current.Evidence) != 2 {
+		return fmt.Errorf("read refreshed evidence: count=%d err=%w", len(current.Evidence), err)
+	}
+	proposal, err = service.Propose(ctx, analystA, tenantA, "r022-proposal-main-02", domain.ProposeRequest{
+		ReconciliationID: record.ID, ExpectedVersion: current.Version, Amount: "60.00", Rationale: "Revalidated amount",
+		EvidenceIDs: []string{current.Evidence[1].ID},
+	})
+	if err != nil {
+		return fmt.Errorf("re-propose refreshed evidence: %w", err)
+	}
 	approved, err = service.Decide(ctx, approverA, tenantA, "r022-approval-main-02", domain.DecideRequest{
-		ReconciliationID: record.ID, ExpectedVersion: refreshed.Version, Decision: "approve",
+		ReconciliationID: record.ID, ExpectedVersion: proposal.Version, Decision: "approve",
 		Rationale: "Independent re-approval after snapshot revalidation",
 	})
 	if err != nil {
 		return fmt.Errorf("re-approve refreshed proposal: %w", err)
+	}
+	siblingFreshRecord, siblingFreshApproval, err := createApprovedLinkForReference(ctx, service, analystA, approverA,
+		tenantA, "shared-sibling-fresh", allocation, "project-main", refreshedHash, "20.00")
+	if err != nil {
+		return fmt.Errorf("prepare verified sibling link on refreshed snapshot: %w", err)
+	}
+	siblingLink, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-sibling-fresh-01", domain.CreateExternalLinkRequest{
+		ReconciliationID: siblingFreshRecord.ID, ExpectedVersion: siblingFreshApproval.Version,
+		Amount: "20.00", ExpectedSnapshotHash: refreshedHash,
+	})
+	if err != nil {
+		return fmt.Errorf("create verified sibling link: %w", err)
+	}
+	siblingVerified, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-sibling-ver-01", domain.RecordExternalResultRequest{
+		LinkID: siblingLink.ID, ExpectedVersion: siblingLink.Version, Outcome: "applied", SnapshotHash: refreshedHash,
+		ReadbackAmount: "20.00", Rationale: "Synthetic sibling readback matches the approved amount",
+	})
+	if err != nil || siblingVerified.State != string(domain.LinkVerified) {
+		return fmt.Errorf("verify sibling link: result=%+v err=%w", siblingVerified, err)
 	}
 	linkRequest := domain.CreateExternalLinkRequest{
 		ReconciliationID: record.ID, ExpectedVersion: approved.Version, Amount: "60.00", ExpectedSnapshotHash: refreshedHash,
@@ -126,6 +185,34 @@ func run() error {
 	link, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-main-0001", linkRequest)
 	if err != nil {
 		return fmt.Errorf("create approved external link: %w", err)
+	}
+	pendingRecord, err := service.Get(ctx, analystA, tenantA, record.ID)
+	if err != nil {
+		return fmt.Errorf("read pending external link reconciliation: %w", err)
+	}
+	if _, err := service.RefreshExternalSnapshot(ctx, analystA, tenantA, "r022-refresh-pending-01", domain.RefreshExternalSnapshotRequest{
+		ReconciliationID: record.ID, ExpectedVersion: pendingRecord.Version, SnapshotHash: hash("forbidden pending refresh"),
+		Rationale: "Must not invalidate a pending external action",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("refresh with pending link error = %v, want ErrConflict", err)
+	}
+	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-pending-01", domain.AddEvidenceRequest{
+		ReconciliationID: record.ID, ExpectedVersion: pendingRecord.Version, ExternalLocator: []byte(`{"source":"synthetic"}`),
+		Rationale: "Must not invalidate a pending external action",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("add evidence with pending link error = %v, want ErrConflict", err)
+	}
+	if _, err := service.RevokeExternalLink(ctx, analystA, tenantA, "r022-revoke-pending-01", domain.RevokeExternalLinkRequest{
+		LinkID: link.ID, ExpectedVersion: link.Version, Rationale: "Pending external action may already be in flight",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("revoke pending link error = %v, want ErrConflict", err)
+	}
+	if _, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-sibling-rev-pend-01", domain.RecordExternalResultRequest{
+		LinkID: siblingLink.ID, ExpectedVersion: siblingVerified.Version, Outcome: "reversed",
+		SnapshotHash: hash("concurrent sibling reversal"), ReadbackAmount: "0.00",
+		Rationale: "Must not change a shared snapshot while another link is pending",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("sibling reversal with pending link error = %v, want ErrConflict", err)
 	}
 	linkReplay, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-main-0001", linkRequest)
 	if err != nil || linkReplay.ID != link.ID {
@@ -136,6 +223,22 @@ func run() error {
 	})
 	if err != nil || partial.State != string(domain.LinkExternalAppliedPendingRecord) {
 		return fmt.Errorf("partial result = %+v, err=%w", partial, err)
+	}
+	if _, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-failed-after-applied-01", domain.RecordExternalResultRequest{
+		LinkID: link.ID, ExpectedVersion: partial.Version, Outcome: "failed",
+		Rationale: "A confirmed external side effect cannot be downgraded to failure",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("failed result after confirmed apply error = %v, want ErrConflict", err)
+	}
+	if _, err := service.RevokeExternalLink(ctx, analystA, tenantA, "r022-revoke-applied-pending-01", domain.RevokeExternalLinkRequest{
+		LinkID: link.ID, ExpectedVersion: partial.Version, Rationale: "Applied external action requires reversal readback",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("local revoke after confirmed apply error = %v, want ErrConflict", err)
+	}
+	_, err = pool.Exec(ctx, `UPDATE allocation SET allocated_amount=50,version=version+1,updated_at=now() WHERE id=$1`, allocation)
+	var ceilingError *pgconn.PgError
+	if !errors.As(err, &ceilingError) || ceilingError.ConstraintName != "allocation_link_ceiling" {
+		return fmt.Errorf("lower allocation below active reservation error = %v, want allocation_link_ceiling", err)
 	}
 	verified, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-readback-01", domain.RecordExternalResultRequest{
 		LinkID: link.ID, ExpectedVersion: partial.Version, Outcome: "applied", SnapshotHash: hash("applied snapshot"),
@@ -155,6 +258,14 @@ func run() error {
 	})
 	if err != nil || reversed.State != string(domain.LinkRevoked) {
 		return fmt.Errorf("confirmed external reversal = %+v, err=%w", reversed, err)
+	}
+	siblingReversed, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-sibling-rev-01", domain.RecordExternalResultRequest{
+		LinkID: siblingLink.ID, ExpectedVersion: siblingVerified.Version, Outcome: "reversed",
+		SnapshotHash: hash("sibling reversal confirmed"), ReadbackAmount: "0.00",
+		Rationale: "Synthetic sibling compensation confirmed after the other link completed",
+	})
+	if err != nil || siblingReversed.State != string(domain.LinkRevoked) {
+		return fmt.Errorf("confirmed sibling reversal = %+v, err=%w", siblingReversed, err)
 	}
 	reversedReplay, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-reversed-01", domain.RecordExternalResultRequest{
 		LinkID: link.ID, ExpectedVersion: verified.Version, Outcome: "reversed", SnapshotHash: hash("reversed snapshot"),
@@ -252,14 +363,20 @@ func run() error {
 		return fmt.Errorf("concurrent allocation results: %d success, %d ceiling rejection; want one each", successes, ceilingFailures)
 	}
 
-	fmt.Println("PASS: reconciliation proposal, human approval, stale snapshot, idempotency, partial failure, readback, reversal, tenant isolation and concurrent allocation ceiling")
+	fmt.Println("PASS: reconciliation proposal, shared-snapshot approval invalidation, pending-link protection, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling")
 	return nil
 }
 
 func createApprovedLink(ctx context.Context, service application.Service, proposer, reviewer authorization.Principal, tenantID, suffix, allocationID, amount string) (domain.Reconciliation, domain.CommandResult, error) {
+	return createApprovedLinkForReference(ctx, service, proposer, reviewer, tenantID, suffix, allocationID,
+		"project-"+suffix, hash(suffix+" initial"), amount)
+}
+
+func createApprovedLinkForReference(ctx context.Context, service application.Service, proposer, reviewer authorization.Principal,
+	tenantID, suffix, allocationID, externalEntityID, snapshotHash, amount string) (domain.Reconciliation, domain.CommandResult, error) {
 	create, err := service.Create(ctx, proposer, tenantID, "r022-create-"+suffix+"-0001", domain.CreateRequest{
-		AllocationID: allocationID, ExternalSystem: "congres", ExternalEntityID: "project-" + suffix,
-		ExternalSnapshotHash: hash(suffix + " initial"), Rationale: "Synthetic candidate for " + suffix,
+		AllocationID: allocationID, ExternalSystem: "congres", ExternalEntityID: externalEntityID,
+		ExternalSnapshotHash: snapshotHash, Rationale: "Synthetic candidate for " + suffix,
 	})
 	if err != nil {
 		return domain.Reconciliation{}, domain.CommandResult{}, err

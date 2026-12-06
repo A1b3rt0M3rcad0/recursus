@@ -29,6 +29,26 @@ BEGIN
        NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=guard_owner AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls) THEN
         RAISE EXCEPTION 'allocation ceiling trigger is not owned by its restricted guard role';
     END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_proc
+         WHERE oid='enforce_reserved_allocation_ceiling()'::regprocedure
+           AND prosecdef
+           AND pg_get_userbyid(proowner)='recursos_reconciliation_guard'
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_roles
+         WHERE rolname='recursos_reconciliation_guard'
+           AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls
+    ) OR NOT EXISTS (
+        SELECT 1 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+         WHERE t.tgname='allocation_link_ceiling_guard'
+           AND p.proname='enforce_reserved_allocation_ceiling'
+           AND NOT t.tgisinternal
+    ) THEN
+        RAISE EXCEPTION 'allocation reduction guard is missing or not owned by its restricted role';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='uq_funding_project_link_pending_external_reference') THEN
+        RAISE EXCEPTION 'pending external reference links are not unique';
+    END IF;
 END
 $assert$;
 
@@ -40,6 +60,23 @@ VALUES ('f0220000-0000-4000-8000-000000000010','state','SC',2025,'r022-migration
 INSERT INTO allocation(id,amendment_id,identity_namespace,external_key,territory_role,allocated_amount,status)
 VALUES ('f0220000-0000-4000-8000-000000000020','f0220000-0000-4000-8000-000000000010',
         'r022-migration','allocation-a','beneficiary',100,'allocated');
+INSERT INTO allocation_link_totals(allocation_id,active_amount)
+VALUES ('f0220000-0000-4000-8000-000000000020',80);
+DO $assert$
+DECLARE constraint_name text;
+BEGIN
+    BEGIN
+        UPDATE allocation SET allocated_amount=50
+         WHERE id='f0220000-0000-4000-8000-000000000020';
+        RAISE EXCEPTION 'allocation below active reservations was accepted';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS constraint_name = CONSTRAINT_NAME;
+        IF constraint_name <> 'allocation_link_ceiling' THEN
+            RAISE EXCEPTION 'unexpected allocation reduction constraint: %', constraint_name;
+        END IF;
+    END;
+END
+$assert$;
 INSERT INTO external_reference(id,tenant_id,system,entity_type,external_id,created_by) VALUES
  ('f0220000-0000-4000-8000-000000000030','f0220000-0000-4000-8000-000000000001','congres','project','project-a','migration-test'),
  ('f0220000-0000-4000-8000-000000000031','f0220000-0000-4000-8000-000000000002','congres','project','project-b','migration-test');

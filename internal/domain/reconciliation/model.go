@@ -81,6 +81,7 @@ type Reconciliation struct {
 type Evidence struct {
 	ID              string          "json:\"id\""
 	ObservationID   string          "json:\"observation_id,omitempty\""
+	SnapshotHash    string          "json:\"snapshot_hash\""
 	ExternalLocator json.RawMessage "json:\"external_locator,omitempty\""
 	Rationale       string          "json:\"rationale\""
 	CreatedBy       string          "json:\"created_by\""
@@ -90,6 +91,7 @@ type Evidence struct {
 type Proposal struct {
 	Version         int64        "json:\"version\""
 	EvidenceVersion int64        "json:\"evidence_version\""
+	SnapshotHash    string       "json:\"snapshot_hash\""
 	Amount          string       "json:\"amount,omitempty\""
 	Rationale       string       "json:\"rationale\""
 	EvidenceIDs     []string     "json:\"evidence_ids\""
@@ -99,11 +101,12 @@ type Proposal struct {
 }
 
 type Decision struct {
-	Version   int64     "json:\"version\""
-	Decision  string    "json:\"decision\""
-	Rationale string    "json:\"rationale\""
-	Actor     string    "json:\"actor\""
-	CreatedAt time.Time "json:\"created_at\""
+	Version      int64     "json:\"version\""
+	Decision     string    "json:\"decision\""
+	SnapshotHash string    "json:\"snapshot_hash\""
+	Rationale    string    "json:\"rationale\""
+	Actor        string    "json:\"actor\""
+	CreatedAt    time.Time "json:\"created_at\""
 }
 
 type Divergence struct {
