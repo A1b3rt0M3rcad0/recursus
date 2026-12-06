@@ -70,12 +70,18 @@ func TestRefreshSnapshotRequiresExpectedCurrentHash(t *testing.T) {
 func TestEvidenceRequiresVerifiableLocator(t *testing.T) {
 	request := AddEvidenceRequest{
 		TenantID: testTenantID, ReconciliationID: testRecordID, ExpectedVersion: 1,
-		Rationale: "synthetic evidence", Actor: "analyst", IdempotencyKey: "r022-add-evidence-01",
+		ExpectedCurrentSnapshotHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		Rationale:                   "synthetic evidence", Actor: "analyst", IdempotencyKey: "r022-add-evidence-01",
 	}
 	if !errors.Is(request.Validate(), ErrInvalid) {
 		t.Fatal("evidence without observation or locator was accepted")
 	}
-	request.ExternalLocator = json.RawMessage("{\"source\":\"synthetic\"}")
+	request.ExternalLocator = json.RawMessage(`{"source":"synthetic"}`)
+	request.ExpectedCurrentSnapshotHash = ""
+	if !errors.Is(request.Validate(), ErrInvalid) {
+		t.Fatal("evidence without expected current snapshot hash was accepted")
+	}
+	request.ExpectedCurrentSnapshotHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	if err := request.Validate(); err != nil {
 		t.Fatalf("object locator rejected: %v", err)
 	}

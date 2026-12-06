@@ -180,14 +180,15 @@ type RefreshExternalSnapshotRequest struct {
 }
 
 type AddEvidenceRequest struct {
-	TenantID         string
-	ReconciliationID string
-	ExpectedVersion  int64
-	ObservationID    string
-	ExternalLocator  json.RawMessage
-	Rationale        string
-	Actor            string
-	IdempotencyKey   string
+	TenantID                    string
+	ReconciliationID            string
+	ExpectedVersion             int64
+	ExpectedCurrentSnapshotHash string
+	ObservationID               string
+	ExternalLocator             json.RawMessage
+	Rationale                   string
+	Actor                       string
+	IdempotencyKey              string
 }
 
 type ProposeRequest struct {
@@ -265,6 +266,7 @@ func (request RefreshExternalSnapshotRequest) Validate() error {
 
 func (request AddEvidenceRequest) Validate() error {
 	if !validUUID(request.TenantID) || !validUUID(request.ReconciliationID) || request.ExpectedVersion < 1 ||
+		!hashPattern.MatchString(request.ExpectedCurrentSnapshotHash) ||
 		(request.ObservationID != "" && !validUUID(request.ObservationID)) ||
 		(request.ObservationID == "" && len(request.ExternalLocator) == 0) ||
 		!validExternalLocator(request.ExternalLocator) || !validText(request.Rationale, 4000) ||

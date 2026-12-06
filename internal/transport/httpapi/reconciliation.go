@@ -111,10 +111,11 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 			return
 		}
 		var input struct {
-			ExpectedVersion int64           `json:"expected_version"`
-			ObservationID   string          `json:"observation_id"`
-			ExternalLocator json.RawMessage `json:"external_locator"`
-			Rationale       string          `json:"rationale"`
+			ExpectedVersion             int64           `json:"expected_version"`
+			ExpectedCurrentSnapshotHash string          `json:"expected_current_snapshot_hash"`
+			ObservationID               string          `json:"observation_id"`
+			ExternalLocator             json.RawMessage `json:"external_locator"`
+			Rationale                   string          `json:"rationale"`
 		}
 		if decodeJSON(c, &input, maxMetadataBytes) != nil {
 			writeReconciliationError(c, auditSink, action, reconciliationID, tenantID, domain.ErrInvalid)
@@ -122,7 +123,8 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 		}
 		result, err := service.AddEvidence(c.Request.Context(), principalFromContext(c), tenantID, key, domain.AddEvidenceRequest{
 			ReconciliationID: reconciliationID, ExpectedVersion: input.ExpectedVersion,
-			ObservationID: input.ObservationID, ExternalLocator: input.ExternalLocator, Rationale: input.Rationale,
+			ExpectedCurrentSnapshotHash: input.ExpectedCurrentSnapshotHash,
+			ObservationID:               input.ObservationID, ExternalLocator: input.ExternalLocator, Rationale: input.Rationale,
 		})
 		if err != nil {
 			writeReconciliationError(c, auditSink, action, reconciliationID, tenantID, err)

@@ -1333,12 +1333,18 @@
           "additionalProperties": false,
           "required": [
             "expected_version",
+            "expected_current_snapshot_hash",
             "rationale"
           ],
           "properties": {
             "expected_version": {
               "type": "integer",
               "minimum": 1
+            },
+            "expected_current_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Hash do snapshot corrente em que a evidência foi coletada; comparado sob lock da referência compartilhada."
             },
             "observation_id": {
               "type": "string",

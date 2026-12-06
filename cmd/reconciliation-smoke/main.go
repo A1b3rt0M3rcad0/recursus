@@ -67,14 +67,16 @@ func run() error {
 		return fmt.Errorf("reused idempotency key error = %v, want ErrIdempotencyConflict", err)
 	}
 	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-stale-001", domain.AddEvidenceRequest{
-		ReconciliationID: record.ID, ExpectedVersion: 99, ExternalLocator: []byte(`{"source":"synthetic"}`),
-		Rationale: "stale version probe",
+		ReconciliationID: record.ID, ExpectedVersion: 99, ExpectedCurrentSnapshotHash: initialHash,
+		ExternalLocator: []byte(`{"source":"synthetic"}`),
+		Rationale:       "stale version probe",
 	}); !errors.Is(err, domain.ErrStale) {
 		return fmt.Errorf("stale evidence error = %v, want ErrStale", err)
 	}
 	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-main-001", domain.AddEvidenceRequest{
-		ReconciliationID: record.ID, ExpectedVersion: 1, ExternalLocator: []byte(`{"source":"synthetic","record":"project-main"}`),
-		Rationale: "Synthetic external project details",
+		ReconciliationID: record.ID, ExpectedVersion: 1, ExpectedCurrentSnapshotHash: initialHash,
+		ExternalLocator: []byte(`{"source":"synthetic","record":"project-main"}`),
+		Rationale:       "Synthetic external project details",
 	}); err != nil {
 		return fmt.Errorf("add evidence: %w", err)
 	}
@@ -127,6 +129,13 @@ func run() error {
 	}); !errors.Is(err, domain.ErrStale) {
 		return fmt.Errorf("stale sibling snapshot refresh error = %v, want ErrStale", err)
 	}
+	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-sibling-stale-01", domain.AddEvidenceRequest{
+		ReconciliationID: siblingRecord.ID, ExpectedVersion: siblingAfterRefresh.Version,
+		ExpectedCurrentSnapshotHash: initialHash, ExternalLocator: []byte(`{"source":"synthetic","record":"project-main","snapshot":"old"}`),
+		Rationale: "Evidence collected before a shared snapshot advance must be rejected",
+	}); !errors.Is(err, domain.ErrStale) {
+		return fmt.Errorf("stale sibling evidence error = %v, want ErrStale", err)
+	}
 	if _, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-sibling-stale-01", domain.CreateExternalLinkRequest{
 		ReconciliationID: siblingRecord.ID, ExpectedVersion: siblingApproval.Version,
 		Amount: "20.00", ExpectedSnapshotHash: refreshedHash,
@@ -144,7 +153,7 @@ func run() error {
 		return fmt.Errorf("approval remained after snapshot change: approved_by=%q err=%w", current.ApprovedBy, err)
 	}
 	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-main-002", domain.AddEvidenceRequest{
-		ReconciliationID: record.ID, ExpectedVersion: refreshed.Version,
+		ReconciliationID: record.ID, ExpectedVersion: refreshed.Version, ExpectedCurrentSnapshotHash: refreshedHash,
 		ExternalLocator: []byte(`{"source":"synthetic","record":"project-main","snapshot":"updated"}`),
 		Rationale:       "Synthetic evidence captured against refreshed snapshot",
 	}); err != nil {
@@ -214,7 +223,8 @@ func run() error {
 		return fmt.Errorf("refresh with pending link error = %v, want ErrConflict", err)
 	}
 	if _, err := service.AddEvidence(ctx, analystA, tenantA, "r022-evidence-pending-01", domain.AddEvidenceRequest{
-		ReconciliationID: record.ID, ExpectedVersion: pendingRecord.Version, ExternalLocator: []byte(`{"source":"synthetic"}`),
+		ReconciliationID: record.ID, ExpectedVersion: pendingRecord.Version,
+		ExpectedCurrentSnapshotHash: refreshedHash, ExternalLocator: []byte(`{"source":"synthetic"}`),
 		Rationale: "Must not invalidate a pending external action",
 	}); !errors.Is(err, domain.ErrConflict) {
 		return fmt.Errorf("add evidence with pending link error = %v, want ErrConflict", err)
@@ -405,7 +415,7 @@ func run() error {
 		return fmt.Errorf("concurrent allocation results: %d success, %d ceiling rejection; want one each", successes, ceilingFailures)
 	}
 
-	fmt.Println("PASS: reconciliation proposal, shared-snapshot refresh/result CAS, approval invalidation, pending-link protection, fresh reversal snapshots, stale-result reservation protection, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling")
+	fmt.Println("PASS: reconciliation proposal, shared-snapshot refresh/result/evidence CAS, stale sibling evidence rejection, approval invalidation, pending-link protection, fresh reversal snapshots, stale-result reservation protection, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling")
 	return nil
 }
 
@@ -424,7 +434,7 @@ func createApprovedLinkForReference(ctx context.Context, service application.Ser
 		return domain.Reconciliation{}, domain.CommandResult{}, err
 	}
 	if _, err := service.AddEvidence(ctx, proposer, tenantID, "r022-evidence-"+suffix+"-001", domain.AddEvidenceRequest{
-		ReconciliationID: create.ID, ExpectedVersion: create.Version,
+		ReconciliationID: create.ID, ExpectedVersion: create.Version, ExpectedCurrentSnapshotHash: snapshotHash,
 		ExternalLocator: []byte(`{"source":"synthetic","case":"` + suffix + `"}`),
 		Rationale:       "Synthetic evidence for " + suffix,
 	}); err != nil {

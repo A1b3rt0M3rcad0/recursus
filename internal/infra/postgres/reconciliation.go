@@ -148,6 +148,9 @@ func (store ReconciliationStore) AddEvidence(ctx context.Context, access authori
 	if err != nil {
 		return domain.CommandResult{}, err
 	}
+	if snapshotHash != request.ExpectedCurrentSnapshotHash {
+		return domain.CommandResult{}, domain.ErrStale
+	}
 	current, err := loadReconciliationForUpdate(ctx, tx, request.TenantID, request.ReconciliationID)
 	if err != nil {
 		return domain.CommandResult{}, err

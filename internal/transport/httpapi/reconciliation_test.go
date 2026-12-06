@@ -15,13 +15,15 @@ import (
 
 type reconciliationServiceStub struct {
 	ReconciliationService
-	createCalls  int
-	refreshCalls int
-	resultCalls  int
-	tenantID     string
-	idempotency  string
-	refreshInput domain.RefreshExternalSnapshotRequest
-	resultInput  domain.RecordExternalResultRequest
+	createCalls   int
+	refreshCalls  int
+	evidenceCalls int
+	resultCalls   int
+	tenantID      string
+	idempotency   string
+	refreshInput  domain.RefreshExternalSnapshotRequest
+	evidenceInput domain.AddEvidenceRequest
+	resultInput   domain.RecordExternalResultRequest
 }
 
 func (service *reconciliationServiceStub) Create(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, _ domain.CreateRequest) (domain.CommandResult, error) {
@@ -33,6 +35,12 @@ func (service *reconciliationServiceStub) Create(_ context.Context, _ authorizat
 func (service *reconciliationServiceStub) RefreshExternalSnapshot(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, input domain.RefreshExternalSnapshotRequest) (domain.CommandResult, error) {
 	service.refreshCalls++
 	service.tenantID, service.idempotency, service.refreshInput = tenantID, idempotencyKey, input
+	return domain.CommandResult{ID: input.ReconciliationID, Version: input.ExpectedVersion + 1, State: string(domain.StateInvestigating)}, nil
+}
+
+func (service *reconciliationServiceStub) AddEvidence(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, input domain.AddEvidenceRequest) (domain.CommandResult, error) {
+	service.evidenceCalls++
+	service.tenantID, service.idempotency, service.evidenceInput = tenantID, idempotencyKey, input
 	return domain.CommandResult{ID: input.ReconciliationID, Version: input.ExpectedVersion + 1, State: string(domain.StateInvestigating)}, nil
 }
 
@@ -135,6 +143,41 @@ func TestReconciliationSnapshotRefreshForwardsCompareAndSwapHash(t *testing.T) {
 	if service.refreshInput.ExpectedCurrentSnapshotHash != currentSnapshotHash || service.refreshInput.SnapshotHash != newSnapshotHash ||
 		service.refreshInput.ExpectedVersion != 3 || service.tenantID != httpTenantA || service.idempotency != "reconciliation-refresh-0001" {
 		t.Fatalf("snapshot refresh service input = %+v tenant=%q idempotency=%q", service.refreshInput, service.tenantID, service.idempotency)
+	}
+}
+
+func TestReconciliationEvidenceForwardsSnapshotHash(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "analyst-9", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"analyst"}, "scope": "reconciliation:propose",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	service := &reconciliationServiceStub{}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog,
+		nil, nil, nil, nil, nil, nil, service)
+	reconciliationID := "33333333-3333-4333-8333-333333333333"
+	currentSnapshotHash := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	body := `{"expected_version":3,"expected_current_snapshot_hash":"` + currentSnapshotHash +
+		`","external_locator":{"source":"synthetic"},"rationale":"synthetic evidence"}`
+	request := httptest.NewRequest(http.MethodPost, "/v1/reconciliations/"+reconciliationID+"/evidence", strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "r022-r022-r022-r022")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || service.evidenceCalls != 1 {
+		t.Fatalf("evidence response = %d %q, service calls=%d", response.Code, response.Body.String(), service.evidenceCalls)
+	}
+	if service.evidenceInput.ExpectedCurrentSnapshotHash != currentSnapshotHash ||
+		service.evidenceInput.ExpectedVersion != 3 || service.evidenceInput.ReconciliationID != reconciliationID ||
+		service.tenantID != httpTenantA || service.idempotency != "r022-r022-r022-r022" {
+		t.Fatalf("evidence service input = %+v tenant=%q idempotency=%q", service.evidenceInput, service.tenantID, service.idempotency)
 	}
 }
 

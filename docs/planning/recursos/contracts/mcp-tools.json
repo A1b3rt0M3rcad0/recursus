@@ -1237,6 +1237,11 @@
             "type": "integer",
             "minimum": 1
           },
+          "expected_current_snapshot_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Hash do snapshot corrente em que a evidência foi coletada; comparado sob lock da referência compartilhada."
+          },
           "idempotency_key": {
             "type": "string",
             "minLength": 16,
@@ -1258,6 +1263,7 @@
         "required": [
           "id",
           "expected_version",
+          "expected_current_snapshot_hash",
           "idempotency_key",
           "rationale"
         ]
