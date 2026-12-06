@@ -19,13 +19,17 @@ FINANCIAL_SMOKE_PROJECT_NAME ?= recursos-financial-smoke
 FINANCIAL_SMOKE_POSTGRES_PORT ?= 15437
 IDENTITY_SMOKE_PROJECT_NAME ?= recursos-identity-smoke
 IDENTITY_SMOKE_POSTGRES_PORT ?= 15438
+RECONCILIATION_SMOKE_PROJECT_NAME ?= recursos-reconciliation-smoke
+RECONCILIATION_SMOKE_POSTGRES_PORT ?= 15440
 QUERY_SMOKE_PROJECT_NAME ?= recursos-query-smoke
 QUERY_SMOKE_POSTGRES_PORT ?= 15439
 ENV_FILE ?= $(if $(wildcard .env),.env,.env.example)
 GO_MOD_CACHE ?= $(CURDIR)/.cache/go-mod
 GO_BUILD_CACHE ?= $(CURDIR)/.cache/go-build
+QUERY_SMOKE_BINARY ?= $(GO_BUILD_CACHE)/recursus-query-smoke
 GO_DOCKER_ARGS ?=
 NPM_CACHE := $(CURDIR)/.cache/npm
+export GO_MOD_CACHE GO_BUILD_CACHE QUERY_SMOKE_BINARY
 GO_RUN = docker run --rm $(GO_DOCKER_ARGS) --user "$$(id -u):$$(id -g)" -e GOPATH=/tmp/go -e GOMODCACHE=/go/pkg/mod -e GOCACHE=/go/cache -v "$(CURDIR):/workspace" -v "$(GO_MOD_CACHE):/go/pkg/mod" -v "$(GO_BUILD_CACHE):/go/cache" -w /workspace $(GO_IMAGE)
 QUERY_GO_RUN = docker run --rm $(GO_DOCKER_ARGS) --user "$$(id -u):$$(id -g)" -e GOPATH=/tmp/go -e GOMODCACHE=/go/pkg/mod -e GOCACHE=/go/cache -e CGO_ENABLED=0 -v "$(CURDIR):/workspace" -v "$(GO_MOD_CACHE):/go/pkg/mod" -v "$(GO_BUILD_CACHE):/go/cache" -w /workspace golang:1.27.4-alpine
 COMPOSE = docker compose --env-file $(ENV_FILE) -f compose.yaml
@@ -34,7 +38,7 @@ SOURCE_SMOKE_COMPOSE = $(COMPOSE) -f compose.source-smoke.yaml
 export API_PORT WEB_PORT POSTGRES_PORT
 export SOURCE_SMOKE_PROJECT_NAME SOURCE_SMOKE_OIDC_PORT SOURCE_SMOKE_MAX_BYTES
 
-.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke financial-smoke identity-smoke query-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
+.PHONY: dev down smoke health-smoke source-smoke scheduler-smoke canonical-smoke financial-smoke identity-smoke reconciliation-smoke query-smoke geography-migration-test schema-migration-test go-deps go-lint go-test go-build web-deps web-lint web-test web-build web-audit docs-check lint test build ci
 
 dev:
 	$(COMPOSE) --project-name $(PROJECT_NAME) up --build
@@ -83,15 +87,22 @@ identity-smoke:
 	POSTGRES_PORT=$(IDENTITY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(IDENTITY_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/identity-smoke-seed.sql; \
 	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) POSTGRES_PORT=$(IDENTITY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(IDENTITY_SMOKE_PROJECT_NAME) --profile test run --rm --no-deps identity-smoke
 
-query-smoke: go-deps
-	$(QUERY_GO_RUN) go build -trimpath -ldflags="-s -w" -o .cache/recursus-query-smoke ./cmd/query-smoke
+reconciliation-smoke: go-deps
 	@set -eu; \
-	trap 'POSTGRES_PORT=$(QUERY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(QUERY_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans; rm -f .cache/recursus-query-smoke' EXIT; \
+	trap 'POSTGRES_PORT=$(RECONCILIATION_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(RECONCILIATION_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans' EXIT; \
+	POSTGRES_PORT=$(RECONCILIATION_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(RECONCILIATION_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
+	POSTGRES_PORT=$(RECONCILIATION_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(RECONCILIATION_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/reconciliation-smoke-seed.sql; \
+	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) POSTGRES_PORT=$(RECONCILIATION_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(RECONCILIATION_SMOKE_PROJECT_NAME) --profile test run --rm --no-deps reconciliation-smoke
+
+query-smoke: go-deps
+	$(QUERY_GO_RUN) go build -trimpath -ldflags="-s -w" -o /go/cache/recursus-query-smoke ./cmd/query-smoke
+	@set -eu; \
+	trap 'POSTGRES_PORT=$(QUERY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(QUERY_SMOKE_PROJECT_NAME) --profile test down --volumes --remove-orphans; rm -f "$(QUERY_SMOKE_BINARY)"' EXIT; \
 	POSTGRES_PORT=$(QUERY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(QUERY_SMOKE_PROJECT_NAME) --profile test up --detach --build --wait --wait-timeout 120 postgres; \
 	POSTGRES_PORT=$(QUERY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(QUERY_SMOKE_PROJECT_NAME) exec -T postgres psql --no-psqlrc -v ON_ERROR_STOP=1 -U recursos_admin -d recursos < scripts/query-smoke-seed.sql; \
 	SMOKE_UID=$$(id -u) SMOKE_GID=$$(id -g) POSTGRES_PORT=$(QUERY_SMOKE_POSTGRES_PORT) $(COMPOSE) --project-name $(QUERY_SMOKE_PROJECT_NAME) --profile test run --rm --no-deps query-smoke
 
-smoke: health-smoke source-smoke canonical-smoke financial-smoke query-smoke
+smoke: health-smoke source-smoke canonical-smoke financial-smoke reconciliation-smoke query-smoke
 
 geography-migration-test:
 	sh ./scripts/geography-migration-test.sh
@@ -116,10 +127,11 @@ go-build: go-deps
 	$(GO_RUN) go build -o /tmp/recursus-canonical-smoke ./cmd/canonical-smoke
 	$(GO_RUN) go build -o /tmp/recursus-financial-smoke ./cmd/financial-smoke
 	$(GO_RUN) go build -o /tmp/recursus-identity-smoke ./cmd/identity-smoke
+	$(GO_RUN) go build -o /tmp/recursus-reconciliation-smoke ./cmd/reconciliation-smoke
 	$(GO_RUN) go build -o /tmp/recursus-query-smoke ./cmd/query-smoke
 
 web-deps:
-	@mkdir -p .cache/npm
+	@mkdir -p "$(NPM_CACHE)"
 	npm --cache "$(NPM_CACHE)" --prefix web ci --no-audit --no-fund
 
 web-lint: web-deps
@@ -144,4 +156,4 @@ test: go-test web-test
 
 build: go-build web-build
 
-ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke financial-smoke identity-smoke query-smoke
+ci: lint test build web-audit docs-check schema-migration-test scheduler-smoke canonical-smoke financial-smoke identity-smoke reconciliation-smoke query-smoke

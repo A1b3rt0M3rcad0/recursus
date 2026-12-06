@@ -16,10 +16,10 @@ Domínio de conciliação e vínculos externos. Implementar apenas a capacidade 
 Estados, evidências, proposta, revisão humana, vínculos, versões, readback e auditoria; REST de comandos.
 
 ## Implementação
-- [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
-- [ ] **I02 —** Modelar proposta, evidência, decisão, divergência e vínculo externo com estados e versão.
-- [ ] **I03 —** Aplicar aprovação humana, idempotência, teto monetário, concorrência e operações reversíveis.
-- [ ] **I04 —** Expor comandos REST com autorização; registrar resultado e readback externo sem dependência estrutural do CONGRES.
+- [x] **I01 — Preparação:** base `ca38f001a80373224de1ebfbe275bcca3e8b36df`, dependências #8/#14/#22 fechadas, worktree exclusiva `/workspace/recursos-wt-R-022`, branch `feat/R-022-reconciliation-external-links`; contrato e escopo revisados. Issue #24 registrada como In Progress; Project v2 continua sem acesso/readback.
+- [x] **I02 —** Modelados estados/versionamento para reconciliação, evidência, proposta, decisão, divergência e vínculo externo; contrato em `contracts/reconciliation.md` e migration 11.
+- [x] **I03 —** Aprovação humana separada do proponente; evidência, proposta e decisão vinculadas ao hash externo; anexar evidência, atualizar snapshot e registrar readback comparam o hash corrente esperado sob lock; vínculos pendentes bloqueiam mutações e reversões irmãs; reversão exige hash novo; falha após aplicação é rejeitada; teto global e redução da alocação protegidos no banco.
+- [x] **I04 —** Rotas REST de criação/atualização/leitura de conciliação e vínculo implementadas com scopes; consumidor registra aplicação/readback, sem cliente ou escrita direta ao CONGRES.
 
 **Fronteira indicativa de escrita:** reconciliation, external_links, migrations/reconciliation. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 
@@ -29,13 +29,13 @@ Estados, evidências, proposta, revisão humana, vínculos, versões, readback e
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [ ] **T01 —** Testes de contrato/unitários/integração pertinentes: executar os casos abaixo, registrar comandos e resultados.
-- [ ] **T02 —** Testes negativos, fronteiras de autorização e regressão dos fluxos afetados; justificar N/A com evidência, não marcar teste não executado como verde.
+- [ ] **T01 —** O run #47602044084 passou em `ae5191ec4fa8a081ae4e83b751fbae0a53642d7b`, incluindo `application` e `secrets`; não cobre a nova comparação CAS na inclusão de evidência. A rodada hospedada no HEAD final desta correção ainda está pendente.
+- [x] **T02 —** `go test ./internal/domain/reconciliation ./internal/transport/httpapi ./internal/infra/postgres`, `go vet` nos mesmos pacotes e `go build -o /tmp/recursus-r022-smoke ./cmd/reconciliation-smoke` passaram. Smoke Postgres passou com CAS para refresh, resultado e evidência, rejeição de evidência irmã atrasada, proteção de reserva, reversão, concorrência, idempotência e isolamento. Fixtures sintéticas; nenhuma origem externa foi chamada.
 
 Proposta ≠ aprovação, stale, teto, idempotência, cross-tenant, falha parcial, revoke.
 
 ## Smoke e evidência
-- [ ] **S01 —** Executar o smoke descrito abaixo, no HEAD da PR, com resultado observável e evidência sanitizada.
+- [x] **S01 —** Smoke Postgres sintético passou: `PASS: reconciliation proposal, shared-snapshot refresh/result/evidence CAS, stale sibling evidence rejection, approval invalidation, pending-link protection, fresh reversal snapshots, stale-result reservation protection, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling`. Nenhuma origem externa foi chamada.
 
 Criar proposta sintética, aprovar como humano, registrar vínculo e readback.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.
