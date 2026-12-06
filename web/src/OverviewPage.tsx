@@ -299,5 +299,3 @@ export function OverviewPage({ accessToken, onSignIn }: { accessToken: string; o
 }
 
 export type AmendmentListResource = Resource<Awaited<ReturnType<typeof getAmendments>>>;
-
-
