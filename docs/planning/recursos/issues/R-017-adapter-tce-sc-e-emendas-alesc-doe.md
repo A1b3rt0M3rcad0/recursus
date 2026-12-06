@@ -43,13 +43,13 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 ## Critérios de aceite
 - [ ] Evidência TCE/atos rastreável; nenhum scraping não autorizado. Origem continua sem acesso no proxy; nenhum scraping foi habilitado.
 - [x] Testes específicos executados localmente e registrados acima, sem regressões na suíte Go.
-- [ ] Lint/build/CI hospedados aprovados no HEAD atual; documentação e contratos atualizados.
+- [x] Lint/build/CI hospedados aprovados em código `2f659a88f5d0a0fc52da0e6049253d094da5b83e`, HEAD `07a5dab63d8717d839421cd91bdc8345078442db`; Application CI `47642184537` passou em `application` e `secrets`. O recibo atualiza apenas documentação/manifesto.
 - [x] **Q01 —** Standards PASS no commit `2f659a88f5d0a0fc52da0e6049253d094da5b83e`; achados resolvidos com regressões e `amendment_code`/`external_key` preservados.
 - [x] **Q02 —** PASS no escopo candidato no commit `2f659a88f5d0a0fc52da0e6049253d094da5b83e`; I02 e S01 oficiais permanecem bloqueados por ausência de exports/atos verificáveis e smoke real.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
 
 ## Integração e encerramento (exclusivo do orquestrador)
-- [ ] **M01 —** Autorização humana explícita para esta PR e HEAD SHA registrada; base conferida e nenhum check/review obsoleto.
+- [x] **M01 —** O usuário autorizou o merge após CI verde; autorização registrada para PR #50 no HEAD `07a5dab63d8717d839421cd91bdc8345078442db`, base `3414e4e123b0f0d705f02fcf41f45f59d3f0c5a1`. CI `47642184537`, Q01 e Q02 verificados; a PR será rechecado no HEAD final após o commit documental.
 - [ ] **M02 —** Merge commit confirmado na branch padrão; registrar PR, merge SHA e horário.
 - [ ] **M03 —** Validação pós-merge na branch padrão (testes/smoke aplicáveis), resultado e evidência registrados.
 - [ ] **M04 —** Sub-issue encerrada, checkbox correspondente na issue principal marcado e card Kanban em Done, com readback.
@@ -65,6 +65,6 @@ Tickets posteriores, alterações em sistemas externos não autorizadas e qualqu
 - Implementação candidata agora entra pelos fluxos `PreviewManualImport`/`CommitManualImport` de SC-03/05 com mapa exato de campos e guarda contra ingestão/reprocessamento genérico. SC-04 recebe PDF original somente como evidência hashada e não extraída; upload genérico não-PDF e CSV manual sem vínculo de artefato permanecem bloqueados.
 - A primeira execução completa de `go test ./...` detectou que `X-Amz-Signature` era aceito em URL de evidência. Revisões independentes também identificaram chaves de OAuth, sessão, JWT e API brasileira que poderiam ser armazenadas em filtros/metadata. O helper compartilhado bloqueia esses nomes sem rejeitar `amendment_code` ou `external_key`; testes negativos cobrem URLs, metadata e filtros.
 - `go vet ./...`, `go build ./...`, `gofmt -l cmd internal` e `git diff --check` passaram. `make docs-check` passou com 13 manifests, 39 datasets candidatos, 117 fixtures sintéticas e 20 testes Python.
-- Não executar race localmente: o container local usa `CGO_ENABLED=0` e a instalação de toolchain nativa foi bloqueada por 403 nos endpoints APK. O check remoto de Application CI deve executar o fluxo completo no novo HEAD.
+- Race não foi executado localmente porque o container usa `CGO_ENABLED=0` e a instalação de toolchain nativa foi bloqueada por 403 nos endpoints APK. Application CI executou o fluxo completo e passou nos jobs `application` e `secrets` no run `47642184537`, HEAD `07a5dab63d8717d839421cd91bdc8345078442db`.
 - P12–P18 continuam bloqueados em CONNECT 403 antes de TLS. Endpoints, layouts, licenças, cobertura, exportações oficiais e smoke S01 seguem sem verificação. I02, S01 e o aceite de fonte ficam abertos; fixtures sintéticas não os substituem.
-- Q01 e Q02 PASS no código candidato `2f659a88f5d0a0fc52da0e6049253d094da5b83e`, base `3414e4e123b0f0d705f02fcf41f45f59d3f0c5a1`. CI hospedada, recibo Q03, merge e validação pós-merge serão registrados depois. I02/S01 continuam bloqueados; issue continua aberta.
+- Q01 e Q02 PASS no código candidato `2f659a88f5d0a0fc52da0e6049253d094da5b83e`; base `3414e4e123b0f0d705f02fcf41f45f59d3f0c5a1`. Application CI `47642184537` PASS em ambos os jobs no HEAD `07a5dab63d8717d839421cd91bdc8345078442db`; esta atualização é somente o recibo. Q03 readback, merge e validação pós-merge seguem pendentes. I02/S01 continuam bloqueados; issue continua aberta.
