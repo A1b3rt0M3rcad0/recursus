@@ -42,6 +42,8 @@ Scopes e papéis são ambos obrigatórios. A política compartilhada em `interna
 
 O acesso de plataforma é explícito no papel `platform_admin`. Outros atores precisam de atribuição do UUID tenant no claim. Políticas negam por padrão scopes desconhecidos, papel ausente, tenant não atribuído e identificadores malformados.
 
+Uma conta de serviço com `source_operator` e `source:sync` pode publicar observações em datasets públicos. A permissão aplica-se somente à ingestão de `raw_artifact` e `observation`; RLS exige o sinal transacional `app.public_source_ingestor`, derivado dos claims validados. Essa conta não pode cadastrar fonte/dataset, usar papel `platform_admin` ou contornar os limites de tenant e município.
+
 ## REST e persistência
 
 `GET /v1/tenants/{tenant_id}` exige `tenant:read` e um papel permitido. Retorna somente `id`, `name` e `municipality_ibge`. Respostas de erro privadas contêm `code`, `message` e `request_id`; nenhuma resposta expõe claims, token, SQL ou dados de outro tenant.
@@ -54,4 +56,4 @@ O MCP ainda não tem servidor neste estágio; R-023 implementará a superfície 
 
 Cada chamada privada gera um `request_id` aleatório de 128 bits. O evento persistido contém transporte, ator, tenant solicitado, ação, recurso, resultado e código de motivo. Não contém bearer token, cabeçalho de autorização, corpo, query string, claims integrais ou mensagem de erro interna. O papel da API não tem `SELECT`, `UPDATE` ou `DELETE` em `audit_event`. Se a auditoria não puder ser persistida, a API não retorna o dado privado.
 
-Eventos REST usam `transport=rest`; o contrato admite `transport=mcp` para o adaptador futuro. O endpoint de leitura de auditoria será definido em issue próprio.
+Eventos REST usam `transport=rest`, MCP usa `transport=mcp` e trabalhos de sincronização usam `transport=worker`. O endpoint de leitura de auditoria será definido em issue próprio.

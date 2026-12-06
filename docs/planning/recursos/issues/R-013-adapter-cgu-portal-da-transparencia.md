@@ -16,10 +16,12 @@ Adapter CGU Portal da Transparência. Implementar apenas a capacidade deste tick
 Implementar FED-01, CSV histórico e API pontual quando autorizada; mapear emenda/favorecido/documento, recortes e cobertura.
 
 ## Implementação
-- [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
-- [ ] **I02 —** Implementar importador FED-01 por CSV e consulta pontual autorizada de API, seguindo discovery R-002.
+- [x] **I01 — Preparação:** base `08d682fbe92e831fb8af8af3f0fd0c4e09834dad`; dependências #4, #10 e #14 fechadas; worktree `/workspace/recursos-wt-R-013`, branch `feat/R-013-adapter-cgu`; contrato e limitações FED-01 registrados na issue/PR. Project v2 continua inacessível à integração.
+- [x] **I02 —** Importador CSV, cliente API pontual e `SyncHandler` integrados ao serviço core; o worker requer autorização/schema/licença/cobertura verificados, endpoints confirmados e credencial configurada antes do registro.
 - [ ] **I03 —** Mapear emenda, favorecido, documento e eventos com IDs/recortes, preservando original e cobertura.
-- [ ] **I04 —** Tratar paginação/retificação, deduplicar no core e impedir multiplicação por junção.
+- [x] **I04 —** Paginação `Link` same-origin, locators por página/linha, retificações por chave estável e deduplicação pelo core; testes sintéticos confirmam datasets independentes sem multiplicação por junção.
+
+**Limitação I03:** não há amostra, schema nem endpoint oficial observável. O adapter preserva autoria como rótulo de origem e não infere `financial_event`, estágio de pagamento, mandato ou identidade canônica. Cobertura permanece `unknown`.
 
 **Fronteira indicativa de escrita:** adapters/cgu. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 
@@ -29,8 +31,8 @@ Implementar FED-01, CSV histórico e API pontual quando autorizada; mapear emend
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [ ] **T01 —** Testes de contrato/unitários/integração pertinentes: executar os casos abaixo, registrar comandos e resultados.
-- [ ] **T02 —** Testes negativos, fronteiras de autorização e regressão dos fluxos afetados; justificar N/A com evidência, não marcar teste não executado como verde.
+- [x] **T01 —** `go test ./...`, `go vet ./cmd/... ./internal/...`, `go build` dos comandos e `make schema-migration-test`: PASS no HEAD local. `make docs-check` (13 manifests, 18 testes) e `sha256sum -c MANIFEST.sha256`: PASS. CI hospedado executará também race/web/smokes.
+- [x] **T02 —** Testes negativos de página posterior, autorização da service account, limites do staging e capability RLS; migração confirma publicação autorizada e rejeita publicação pública sem o sinal transacional.
 
 Contract fixtures, paginação, retificação, joins sem duplicidade.
 
@@ -39,6 +41,8 @@ Contract fixtures, paginação, retificação, joins sem duplicidade.
 
 Importar recorte oficial autorizado e conferir 3 registros.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.
+
+**Bloqueio S01:** P02/P03 receberam CONNECT 403 antes de TLS; schema, licença, endpoints e credencial permanecem indisponíveis neste ambiente. Nenhum registro oficial foi importado ou apresentado como fixture.
 
 ## Critérios de aceite
 - [ ] Cobertura registrada, dados federais e documentos pesquisáveis; fallback marcado.
@@ -53,6 +57,8 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 - [ ] **M02 —** Merge commit confirmado na branch padrão; registrar PR, merge SHA e horário.
 - [ ] **M03 —** Validação pós-merge na branch padrão (testes/smoke aplicáveis), resultado e evidência registrados.
 - [ ] **M04 —** Sub-issue encerrada, checkbox correspondente na issue principal marcado e card Kanban em Done, com readback.
+
+**Recibo local:** `go test ./...`, `go vet ./cmd/... ./internal/...`, builds Go, docs-check e migrations v1→v13 passaram. O `make ci` local não completou: o Docker esgotou o espaço ao extrair `golang:1.27.4-bookworm`; execução completa do GitHub CI no HEAD atualizado ainda é necessária. O teste de revisão Q01 existente é de um HEAD anterior e deve ser refeito para este código; Q02/S01 continuam pendentes.
 
 **Regra:** o implementador não marca M01–M04, não faz merge e não fecha issue. Se o gate não passar, manter card aberto; comunicar bloqueio. Use `Refs #<child>` na PR, sem `Closes/Fixes` automático.
 

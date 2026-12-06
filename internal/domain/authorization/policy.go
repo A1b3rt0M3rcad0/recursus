@@ -87,5 +87,7 @@ func (principal Principal) TenantAccess() TenantAccess {
 		TenantIDs:        ids,
 		MunicipalityIBGE: principal.MunicipalityIBGE,
 		PlatformAdmin:    principal.HasRole(RolePlatformAdmin),
+		PublicSourceIngestor: principal.ActorType == ActorServiceAccount &&
+			principal.HasRole(RoleSourceOperator) && principal.HasScope(ScopeSourceSync),
 	}
 }

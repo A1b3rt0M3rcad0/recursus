@@ -126,14 +126,22 @@ func TestSyncHandlerPublishesThroughCoreAndReturnsSchedulerCounts(t *testing.T) 
 	ingestor := &fakeIngestor{}
 	var requestPartition string
 	handler := SyncHandler{
-		Client: client, Importer: Importer{Source: ingestor, TenantID: testTenantID},
+		Client: client,
+		ImporterForJob: func(_ context.Context, claim domainsync.Claim) (Importer, error) {
+			if claim.TenantID != testTenantID {
+				return Importer{}, authorization.ErrDenied
+			}
+			return Importer{Source: ingestor, TenantID: claim.TenantID}, nil
+		},
 		Request: func(_ context.Context, claim domainsync.Claim) (APIRequest, error) {
 			requestPartition = claim.PartitionKey
 			return APIRequest{DatasetID: claim.DatasetID, Path: "/confirmed-by-deployment", Query: url.Values{"year": []string{claim.PartitionKey}}}, nil
 		},
 	}
 	var _ applicationsync.Handler = handler
-	result, err := handler.Process(context.Background(), domainsync.Claim{SourceID: cgu.SourceID, DatasetID: cgu.DatasetAmendments, PartitionKey: "2025"})
+	result, err := handler.Process(context.Background(), domainsync.Claim{
+		SourceID: cgu.SourceID, DatasetID: cgu.DatasetAmendments, TenantID: testTenantID, PartitionKey: "2025",
+	})
 	if err != nil {
 		t.Fatalf("Process() error = %v", err)
 	}
@@ -161,6 +169,33 @@ func TestSyncHandlerSanitizesUpstreamRetryStatus(t *testing.T) {
 	var attempt domainsync.AttemptError
 	if !errors.As(err, &attempt) || attempt.HTTPStatus != http.StatusTooManyRequests || attempt.RetryAfter != 30*time.Second || strings.Contains(err.Error(), "private upstream body") {
 		t.Fatalf("Process() error = %v; want sanitized retryable upstream error", err)
+	}
+}
+
+func TestSyncHandlerMarksCoreStoreFailuresRetryable(t *testing.T) {
+	const payload = `[{"exercise":2025,"amendment_code":"000001","amount_brl":"100.00","amendment_author_label":"Autoria","amendment_type":"individual"}]`
+	client, err := cgu.NewAPIClient(cgu.APIConfig{
+		APIKeyHeader: "x-api-key", APIKey: "test-token", Transport: responseTransport(func(request *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(payload)), Request: request}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ingestor := &fakeIngestor{errOnKey: "2025:000001"}
+	handler := SyncHandler{
+		Client: client,
+		ImporterForJob: func(context.Context, domainsync.Claim) (Importer, error) {
+			return Importer{Source: ingestor, TenantID: testTenantID}, nil
+		},
+		Request: func(_ context.Context, claim domainsync.Claim) (APIRequest, error) {
+			return APIRequest{DatasetID: claim.DatasetID, Path: "/configured"}, nil
+		},
+	}
+	_, err = handler.Process(context.Background(), domainsync.Claim{SourceID: cgu.SourceID, DatasetID: cgu.DatasetAmendments, TenantID: testTenantID})
+	var attempt domainsync.AttemptError
+	if !errors.As(err, &attempt) || attempt.HTTPStatus != http.StatusServiceUnavailable || attempt.Code != "core_publish_failed" {
+		t.Fatalf("Process() error = %v; want retryable sanitized core publish failure", err)
 	}
 }
 

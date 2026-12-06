@@ -65,6 +65,9 @@ func run() error {
 		hostname = "worker"
 	}
 	registry := applicationsync.NewRegistry()
+	if err := registerFED01Worker(context.Background(), pool, registry); err != nil {
+		return err
+	}
 	worker := applicationsync.Worker{
 		Store: postgres.NewSyncStoreWithAdmissionLimits(pool, syncjobs.AdmissionLimits{
 			MaxActivePartitionsPerSource: maxQueuedPerSource,

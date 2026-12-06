@@ -140,7 +140,7 @@ func (service Service) AuthorizeIngest(ctx context.Context, principal authorizat
 	if err != nil {
 		return err
 	}
-	if dataset.Visibility == domainsources.VisibilityPublic && !principal.HasRole(authorization.RolePlatformAdmin) {
+	if dataset.Visibility == domainsources.VisibilityPublic && !canIngestPublicDataset(principal) {
 		return authorization.ErrDenied
 	}
 	return nil
@@ -251,7 +251,7 @@ func (service Service) Ingest(ctx context.Context, principal authorization.Princ
 	if err != nil {
 		return domainsources.IngestResult{}, err
 	}
-	if dataset.Visibility == domainsources.VisibilityPublic && !principal.HasRole(authorization.RolePlatformAdmin) {
+	if dataset.Visibility == domainsources.VisibilityPublic && !canIngestPublicDataset(principal) {
 		return domainsources.IngestResult{}, authorization.ErrDenied
 	}
 	if input.Validate(tenantID) != nil || !validContentType(contentType) || content == nil {
@@ -706,6 +706,12 @@ func (service Service) authorizeSync(principal authorization.Principal, tenantID
 	return service.policy.Authorize(principal, authorization.Permission{
 		Scope: authorization.ScopeSourceSync, TenantID: strings.ToLower(tenantID),
 	})
+}
+
+func canIngestPublicDataset(principal authorization.Principal) bool {
+	return principal.HasRole(authorization.RolePlatformAdmin) ||
+		(principal.ActorType == authorization.ActorServiceAccount &&
+			principal.HasRole(authorization.RoleSourceOperator) && principal.HasScope(authorization.ScopeSourceSync))
 }
 
 func (service Service) authorizeRead(principal authorization.Principal, tenantID string) error {

@@ -16,6 +16,8 @@ import (
 	domainsources "github.com/A1b3rt0M3rcad0/recursus/internal/domain/sources"
 )
 
+var ErrCorePublishFailed = errors.New("FED-01 core publication failed")
+
 type SourceIngestor interface {
 	Ingest(context.Context, authorization.Principal, string, string, string, domainsources.UploadInput, string, io.Reader, audit.Event) (domainsources.IngestResult, error)
 }
@@ -166,7 +168,7 @@ func (importer Importer) publish(ctx context.Context, datasetID string, staged [
 			if errors.Is(err, domainsources.ErrInvalid) {
 				return result, domainsources.ErrInvalid
 			}
-			return result, errors.New("FED-01 candidate row could not be published")
+			return result, ErrCorePublishFailed
 		}
 		if stored.Duplicate {
 			result.Duplicate++

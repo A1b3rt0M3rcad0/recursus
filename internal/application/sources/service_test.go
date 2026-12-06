@@ -600,8 +600,9 @@ func TestGetArtifactAuthorizesBeforeRepositoryLookup(t *testing.T) {
 	}
 }
 
-func TestPublicDatasetWritesRequirePlatformAdmin(t *testing.T) {
-	service := newService(newFakeRepository())
+func TestPublicDatasetWritesRequireAdminOrScopedSourceIngestor(t *testing.T) {
+	repository := newFakeRepository()
+	service := newService(repository)
 	input := uploadInput()
 	input.Fields = []byte(`{}`)
 	operator := principal(authorization.RoleSourceOperator, tenantA)
@@ -615,6 +616,21 @@ func TestPublicDatasetWritesRequirePlatformAdmin(t *testing.T) {
 	}
 	if result.Artifact.TenantID != "" || result.Observation.TenantID != "" {
 		t.Fatalf("public data was attached to a tenant: artifact=%q observation=%q", result.Artifact.TenantID, result.Observation.TenantID)
+	}
+	serviceAccount := authorization.Principal{
+		Subject: "fed01-worker", ClientID: "fed01-worker", ActorType: authorization.ActorServiceAccount,
+		TenantIDs: []string{tenantA}, Roles: []authorization.Role{authorization.RoleSourceOperator},
+		Scopes: []string{authorization.ScopeSourceSync, authorization.ScopeTenantRead},
+	}
+	workerInput := input
+	workerInput.ExternalKey = "worker-2025-record"
+	workerResult, err := service.Ingest(context.Background(), serviceAccount, tenantA, "SYNTHETIC", "public", workerInput,
+		"application/octet-stream", strings.NewReader("public source row"), audit.Event{})
+	if err != nil {
+		t.Fatalf("scoped source ingestion service account public Ingest() error = %v", err)
+	}
+	if workerResult.Artifact.TenantID != "" || workerResult.Observation.TenantID != "" || !repository.access.PublicSourceIngestor {
+		t.Fatalf("service-account public ingestion had incorrect scope: result=%#v access=%#v", workerResult, repository.access)
 	}
 	if _, err := service.GetArtifact(context.Background(), principal(authorization.RoleTenantReader, tenantB), result.Artifact.ID); err != nil {
 		t.Fatalf("public artifact was not visible to another authorized tenant: %v", err)

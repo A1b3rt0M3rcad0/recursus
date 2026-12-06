@@ -465,8 +465,8 @@ func setTenantAccess(ctx context.Context, tx pgx.Tx, access authorization.Tenant
 		return err
 	}
 	_, err = tx.Exec(ctx,
-		"SELECT set_config('app.tenant_ids', $1, true), set_config('app.platform_admin', $2, true), set_config('app.municipality_ibge', $3, true)",
-		strings.Join(access.TenantIDs, ","), boolSetting(access.PlatformAdmin), access.MunicipalityIBGE,
+		"SELECT set_config('app.tenant_ids', $1, true), set_config('app.platform_admin', $2, true), set_config('app.municipality_ibge', $3, true), set_config('app.public_source_ingestor', $4, true)",
+		strings.Join(access.TenantIDs, ","), boolSetting(access.PlatformAdmin), access.MunicipalityIBGE, boolSetting(access.PublicSourceIngestor),
 	)
 	return err
 }

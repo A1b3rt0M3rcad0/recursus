@@ -21,14 +21,16 @@ type APIRequest struct {
 // authorized for the deployment. It receives the scheduled partition so a
 // caller can map it to a confirmed source filter without guessing here.
 type RequestFactory func(context.Context, domainsync.Claim) (APIRequest, error)
+type ImporterFactory func(context.Context, domainsync.Claim) (Importer, error)
 
 // SyncHandler connects the FED-01 importer to the scheduler's handler
 // contract. It is deliberately inert until a deployment supplies an API
 // client and a request factory based on authorized source discovery.
 type SyncHandler struct {
-	Importer Importer
-	Client   *cgu.APIClient
-	Request  RequestFactory
+	Importer       Importer
+	ImporterForJob ImporterFactory
+	Client         *cgu.APIClient
+	Request        RequestFactory
 }
 
 func (handler SyncHandler) Process(ctx context.Context, claim domainsync.Claim) (domainsync.Result, error) {
@@ -43,7 +45,14 @@ func (handler SyncHandler) Process(ctx context.Context, claim domainsync.Claim) 
 	if request.DatasetID != claim.DatasetID || request.Path == "" {
 		return domainsync.Result{}, domainsync.AttemptError{Code: "source_request_configuration_failed"}
 	}
-	imported, err := handler.Importer.ImportAPI(ctx, handler.Client, request.DatasetID, request.Path, request.Query, request.Options)
+	importer := handler.Importer
+	if handler.ImporterForJob != nil {
+		importer, err = handler.ImporterForJob(ctx, claim)
+		if err != nil {
+			return domainsync.Result{}, domainsync.AttemptError{Code: "source_import_configuration_failed"}
+		}
+	}
+	imported, err := importer.ImportAPI(ctx, handler.Client, request.DatasetID, request.Path, request.Query, request.Options)
 	if err != nil {
 		var upstream cgu.UpstreamError
 		attempt := domainsync.AttemptError{Code: "candidate_import_failed"}
@@ -51,6 +60,9 @@ func (handler SyncHandler) Process(ctx context.Context, claim domainsync.Claim) 
 			attempt.HTTPStatus = upstream.StatusCode
 			attempt.RetryAfter = upstream.RetryAfter
 			attempt.Code = "upstream_status"
+		} else if errors.Is(err, ErrCorePublishFailed) {
+			attempt.HTTPStatus = 503
+			attempt.Code = "core_publish_failed"
 		}
 		return domainsync.Result{}, attempt
 	}
