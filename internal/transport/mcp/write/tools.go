@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/url"
 	"strings"
+	"unicode"
 
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/audit"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
@@ -376,6 +377,9 @@ func safeLocatorValue(value any) bool {
 			}
 		}
 	case string:
+		if strings.IndexFunc(current, unicode.IsControl) >= 0 {
+			return false
+		}
 		if strings.Contains(strings.ToLower(current), "bearer ") {
 			return false
 		}
