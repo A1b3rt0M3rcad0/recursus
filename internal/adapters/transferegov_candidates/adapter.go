@@ -100,6 +100,9 @@ func StreamJSON(ctx context.Context, contract Contract, input io.Reader, options
 	if !utf8.Valid(trimmed) {
 		return Summary{}, ErrInvalidInput
 	}
+	if bytes.IndexByte(trimmed, 0) >= 0 || !validJSONUnicodeEscapes(trimmed) {
+		return Summary{}, ErrInvalidInput
+	}
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
 	decoder.UseNumber()
 	rows, fingerprint := 0, ""
@@ -189,7 +192,7 @@ func StreamCSV(ctx context.Context, contract Contract, input io.Reader, options 
 		return Summary{}, err
 	}
 	text, err := decodeText(payload, options.Encoding)
-	if err != nil {
+	if err != nil || strings.IndexByte(text, 0) >= 0 {
 		return Summary{}, ErrInvalidInput
 	}
 	reader := csv.NewReader(strings.NewReader(text))
@@ -247,6 +250,9 @@ func StreamCSV(ctx context.Context, contract Contract, input io.Reader, options 
 }
 
 func mapRecord(contract Contract, sourceFields map[string]string, row int, options Options, fingerprint string) (Record, error) {
+	if hasNULField(sourceFields) {
+		return Record{}, ErrInvalidRecord
+	}
 	for _, name := range contract.CandidateFields {
 		if strings.TrimSpace(sourceFields[name]) == "" {
 			return Record{}, ErrInvalidRecord
@@ -294,6 +300,15 @@ func mapRecord(contract Contract, sourceFields map[string]string, row int, optio
 		CandidateEntityType: contract.CandidateEntityType, ObservedAt: observedAt,
 		SourceFields: cloneFields(sourceFields), Fields: fields, Locator: locator, SchemaFingerprint: fingerprint,
 	}, nil
+}
+
+func hasNULField(fields map[string]string) bool {
+	for name, value := range fields {
+		if strings.IndexByte(name, 0) >= 0 || strings.IndexByte(value, 0) >= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 type Orphan struct {
@@ -488,6 +503,9 @@ func decodeText(payload []byte, encoding string) (string, error) {
 }
 
 func decodeObject(raw json.RawMessage) (map[string]string, map[string]string, error) {
+	if !validJSONUnicodeEscapes(raw) || bytes.IndexByte(raw, 0) >= 0 {
+		return nil, nil, ErrInvalidRecord
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	token, err := decoder.Token()
@@ -538,6 +556,63 @@ func decodeObject(raw json.RawMessage) (map[string]string, map[string]string, er
 		return nil, nil, ErrInvalidRecord
 	}
 	return fields, actualTypes, nil
+}
+
+// validJSONUnicodeEscapes rejects U+0000 and unpaired UTF-16 surrogate
+// escapes before encoding/json can replace malformed surrogates with U+FFFD.
+func validJSONUnicodeEscapes(raw []byte) bool {
+	inString := false
+	for index := 0; index < len(raw); index++ {
+		if !inString {
+			if raw[index] == '"' {
+				inString = true
+			}
+			continue
+		}
+		switch raw[index] {
+		case '"':
+			inString = false
+		case '\\':
+			if index+1 >= len(raw) {
+				return false
+			}
+			if raw[index+1] != 'u' {
+				index++
+				continue
+			}
+			codeUnit, ok := parseJSONCodeUnit(raw, index+2)
+			if !ok {
+				return false
+			}
+			switch {
+			case codeUnit == 0:
+				return false
+			case codeUnit >= 0xD800 && codeUnit <= 0xDBFF:
+				lowStart := index + 6
+				if lowStart+6 > len(raw) || raw[lowStart] != '\\' || raw[lowStart+1] != 'u' {
+					return false
+				}
+				low, valid := parseJSONCodeUnit(raw, lowStart+2)
+				if !valid || low < 0xDC00 || low > 0xDFFF {
+					return false
+				}
+				index += 11
+			case codeUnit >= 0xDC00 && codeUnit <= 0xDFFF:
+				return false
+			default:
+				index += 5
+			}
+		}
+	}
+	return !inString
+}
+
+func parseJSONCodeUnit(raw []byte, start int) (uint16, bool) {
+	if start+4 > len(raw) {
+		return 0, false
+	}
+	value, err := strconv.ParseUint(string(raw[start:start+4]), 16, 16)
+	return uint16(value), err == nil
 }
 
 func validJSONTypes(contract Contract, fields, actualTypes map[string]string) bool {

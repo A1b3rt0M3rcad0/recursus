@@ -166,6 +166,61 @@ func TestStreamJSONRejectsInvalidUTF8WithoutRewritingIdentifiers(t *testing.T) {
 	}
 }
 
+func TestStreamJSONRejectsNULAndUnpairedSurrogatesBeforeEmitting(t *testing.T) {
+	contract := Contract{
+		SourceID: "FED-03", DatasetID: "programas_parcerias", CandidateEntityType: "program",
+		KeyFields: []string{"program_id"}, CandidateFields: []string{"program_id", "program_name", "agency_code"},
+		CandidateTypes: map[string]string{"program_id": "string", "program_name": "string", "agency_code": "string"},
+	}
+	inputs := []string{
+		`[{"program_id":"1","program_name":"A","agency_code":"X"},{"program_id":"2","program_name":"A\u0000B","agency_code":"X"}]`,
+		`[{"program_id":"\uD800","program_name":"A","agency_code":"X"}]`,
+		`[{"program_id":"\uDC00","program_name":"A","agency_code":"X"}]`,
+	}
+	for _, input := range inputs {
+		emitted := 0
+		if _, err := StreamJSON(context.Background(), contract, strings.NewReader(input), Options{}, func(Record) error {
+			emitted++
+			return nil
+		}); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("input %q error=%v, want invalid input", input, err)
+		}
+		if emitted != 0 {
+			t.Errorf("input %q emitted %d records before validation", input, emitted)
+		}
+	}
+	validPair := `[{"program_id":"3","program_name":"\uD83D\uDE00","agency_code":"X"}]`
+	var records []Record
+	if _, err := StreamJSON(context.Background(), contract, strings.NewReader(validPair), Options{}, func(record Record) error {
+		records = append(records, record)
+		return nil
+	}); err != nil {
+		t.Fatalf("valid surrogate pair must be accepted: %v", err)
+	}
+	if len(records) != 1 || records[0].SourceFields["program_name"] != "😀" {
+		t.Fatalf("valid surrogate pair was not decoded faithfully: %#v", records)
+	}
+}
+
+func TestStreamCSVRejectsNULBeforeEmitting(t *testing.T) {
+	contract := Contract{
+		SourceID: "FED-03", DatasetID: "programas_parcerias", CandidateEntityType: "program",
+		KeyFields: []string{"program_id"}, CandidateFields: []string{"program_id", "program_name", "agency_code"},
+		CandidateTypes: map[string]string{"program_id": "string", "program_name": "string", "agency_code": "string"},
+	}
+	input := "program_id;program_name;agency_code\n1;A;X\n2;A\x00B;X\n"
+	emitted := 0
+	if _, err := StreamCSV(context.Background(), contract, strings.NewReader(input), Options{Encoding: "utf-8", Delimiter: ';'}, func(Record) error {
+		emitted++
+		return nil
+	}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("CSV NUL error=%v, want invalid input", err)
+	}
+	if emitted != 0 {
+		t.Fatalf("CSV with NUL emitted %d records before validation", emitted)
+	}
+}
+
 func TestStreamCSVValidatesCandidateTypesAndEscapedKeyLength(t *testing.T) {
 	contract := Contract{
 		SourceID: "FED-04", DatasetID: "instrumentos_discricionarias", CandidateEntityType: "instrument",
