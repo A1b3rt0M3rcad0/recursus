@@ -1,15 +1,5 @@
 # syntax=docker/dockerfile:1.7
 FROM postgres:18.1-alpine
 
-COPY --chmod=0444 migrations/000001_bootstrap.sql /docker-entrypoint-initdb.d/000001_bootstrap.sql
-COPY --chmod=0444 migrations/000002_geography_tenancy.sql /docker-entrypoint-initdb.d/000002_geography_tenancy.sql
-COPY --chmod=0444 migrations/000003_auth_audit.sql /docker-entrypoint-initdb.d/000003_auth_audit.sql
-COPY --chmod=0444 migrations/000004_sources_artifacts.sql /docker-entrypoint-initdb.d/000004_sources_artifacts.sql
-COPY --chmod=0444 migrations/000005_sync_jobs.sql /docker-entrypoint-initdb.d/000005_sync_jobs.sql
-COPY --chmod=0444 migrations/000006_canonical_amendments.sql /docker-entrypoint-initdb.d/000006_canonical_amendments.sql
-COPY --chmod=0444 migrations/000007_financial_events.sql /docker-entrypoint-initdb.d/000007_financial_events.sql
-COPY --chmod=0444 migrations/000008_manual_imports.sql /docker-entrypoint-initdb.d/000008_manual_imports.sql
-COPY --chmod=0444 migrations/000009_identity_resolution.sql /docker-entrypoint-initdb.d/000009_identity_resolution.sql
-COPY --chmod=0444 migrations/000010_canonical_query_permissions.sql /docker-entrypoint-initdb.d/000010_canonical_query_permissions.sql
-COPY --chmod=0444 migrations/000011_reconciliation_external_links.sql /docker-entrypoint-initdb.d/000011_reconciliation_external_links.sql
+COPY --chmod=0444 migrations/*.sql /docker-entrypoint-initdb.d/
 COPY --chmod=0555 scripts/create-api-role.sh /docker-entrypoint-initdb.d/000010_create-api-role.sh

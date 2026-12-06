@@ -22,6 +22,8 @@ import (
 type CanonicalAmendmentQuery interface {
 	Search(context.Context, queries.Request) (queries.Result, error)
 	Series(context.Context, queries.Filters) (queries.SeriesResult, error)
+	Trace(context.Context, string, string) (queries.AmendmentTrace, error)
+	TraceCatalog(context.Context, queries.TraceCatalogRequest) (queries.TraceCatalogResult, error)
 }
 
 type SourceCatalogReader interface {
@@ -172,17 +174,67 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 				writeReadAPIError(c, auditSink, "amendment.read", "amendment", c.Param("amendmentID"), domainsources.ErrNotFound)
 				return
 			}
+			traceValue, traceErr := amendmentQuery.Trace(c.Request.Context(), c.Param("amendmentID"), filters.Municipality)
+			if traceErr != nil {
+				writeReadAPIError(c, auditSink, "amendment.read", "amendment", c.Param("amendmentID"), traceErr)
+				return
+			}
+			trace := &traceValue
 			if !recordResourceEvent(c, auditSink, "amendment.read", "amendment", "", c.Param("amendmentID"), audit.OutcomeAllowed, "success") {
 				writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 				return
 			}
 			c.JSON(http.StatusOK, struct {
-				Item     queries.Amendment `json:"item"`
-				AsOf     time.Time         `json:"as_of"`
-				Metrics  queries.Metrics   `json:"metrics"`
-				Coverage queries.Coverage  `json:"coverage"`
-			}{Item: result.Items[0], AsOf: result.AsOf, Metrics: result.Metrics, Coverage: result.Coverage})
+				Item     queries.Amendment       `json:"item"`
+				AsOf     time.Time               `json:"as_of"`
+				Metrics  queries.Metrics         `json:"metrics"`
+				Coverage queries.Coverage        `json:"coverage"`
+				Trace    *queries.AmendmentTrace `json:"trace,omitempty"`
+			}{Item: result.Items[0], AsOf: result.AsOf, Metrics: result.Metrics, Coverage: result.Coverage, Trace: trace})
 		})
+
+		catalogHandler := func(c *gin.Context) {
+			kind, ok := traceCatalogKind(c.Param("kind"))
+			if !ok {
+				writeReadAPIError(c, auditSink, "trace.catalog", "catalog", c.Param("resourceID"), queries.ErrInvalidRequest)
+				return
+			}
+			values := c.Request.URL.Query().Clone()
+			status := ""
+			if values.Has("status") {
+				if len(values["status"]) != 1 {
+					writeReadAPIError(c, auditSink, "trace.catalog", string(kind), c.Param("resourceID"), queries.ErrInvalidRequest)
+					return
+				}
+				status = values.Get("status")
+				values.Del("status")
+			}
+			filters, limit, cursor, err := parseReadQuery(values, true)
+			if err != nil {
+				writeReadAPIError(c, auditSink, "trace.catalog", string(kind), c.Param("resourceID"), err)
+				return
+			}
+			filters = queries.ApplyPrincipalTerritory(filters, principalFromContext(c))
+			result, err := amendmentQuery.TraceCatalog(c.Request.Context(), queries.TraceCatalogRequest{
+				Kind: kind, ResourceID: c.Param("resourceID"), ResourceStatus: status,
+				Filters: filters, Limit: limit, Cursor: cursor,
+			})
+			if err != nil {
+				writeReadAPIError(c, auditSink, "trace.catalog", string(kind), c.Param("resourceID"), err)
+				return
+			}
+			if c.Param("resourceID") != "" && len(result.Items) == 0 {
+				writeReadAPIError(c, auditSink, "trace.catalog", string(kind), c.Param("resourceID"), domainsources.ErrNotFound)
+				return
+			}
+			if !recordResourceEvent(c, auditSink, "trace.catalog", string(kind), "", c.Param("resourceID"), audit.OutcomeAllowed, "success") {
+				writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
+				return
+			}
+			c.JSON(http.StatusOK, result)
+		}
+		router.GET("/v1/catalog/:kind", authenticatedRequest(verifier, auditSink, "trace.catalog", "catalog"), requireFundingRead(auditSink, "trace.catalog", "catalog"), catalogHandler)
+		router.GET("/v1/catalog/:kind/:resourceID", authenticatedRequest(verifier, auditSink, "trace.catalog", "catalog"), requireFundingRead(auditSink, "trace.catalog", "catalog"), catalogHandler)
 	}
 
 	if sourceCatalog != nil {
@@ -214,6 +266,16 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 			}
 			c.JSON(http.StatusOK, page)
 		})
+	}
+}
+
+func traceCatalogKind(value string) (queries.TraceCatalogKind, bool) {
+	kind := queries.TraceCatalogKind(value)
+	switch kind {
+	case queries.TraceCatalogInstruments, queries.TraceCatalogAuthors, queries.TraceCatalogTransfers, queries.TraceCatalogEvents:
+		return kind, true
+	default:
+		return "", false
 	}
 }
 

@@ -198,7 +198,7 @@ func run() error {
 		zero.Metrics.EstimatedBalance.Value == nil || *zero.Metrics.EstimatedBalance.Value != "0.00" {
 		return fmt.Errorf("complete zero-valued financial totals were confused with missing values: metrics=%#v err=%v", zero.Metrics, err)
 	}
-	if err := smokeReadAPI(ctx, pool, read, filters); err != nil {
+	if err := smokeReadAPI(ctx, pool, read, filters, fixture); err != nil {
 		return err
 	}
 	if err := smokeUpdatedSinceIncludesAllocations(ctx, pool, read, filters); err != nil {
@@ -213,11 +213,121 @@ func run() error {
 	return nil
 }
 
-func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service, filters queries.Filters) error {
+func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service, filters queries.Filters, fixture seededFixture) error {
 	sourceStore := postgres.NewSourceStore(pool)
-	amendmentID, err := seedQuerySmokeProvenance(ctx, pool, sourceStore, read, filters)
+	amendmentID, err := seedQuerySmokeProvenance(ctx, pool, sourceStore, read, filters, fixture.firstAmendmentID)
 	if err != nil {
 		return err
+	}
+	catalogFilters := filters
+	catalogFilters.Query, catalogFilters.SourceID = "", ""
+	for _, kind := range []queries.TraceCatalogKind{
+		queries.TraceCatalogInstruments, queries.TraceCatalogAuthors, queries.TraceCatalogTransfers, queries.TraceCatalogEvents,
+	} {
+		catalog, catalogErr := read.TraceCatalog(ctx, queries.TraceCatalogRequest{Kind: kind, Filters: catalogFilters, Limit: queries.MaxPageSize})
+		if catalogErr != nil || catalog.Kind != kind || len(catalog.Items) == 0 || catalog.AsOf.IsZero() {
+			return fmt.Errorf("%s catalog query returned no scoped rows: items=%d err=%v", kind, len(catalog.Items), catalogErr)
+		}
+	}
+	instrumentFilter := catalogFilters
+	instrumentFilter.Query = "R020-INSTRUMENT-1"
+	filteredInstruments, err := read.TraceCatalog(ctx, queries.TraceCatalogRequest{Kind: queries.TraceCatalogInstruments, Filters: instrumentFilter})
+	if err != nil || len(filteredInstruments.Items) == 0 || filteredInstruments.Items[0].Label != "R020-INSTRUMENT-1" {
+		return fmt.Errorf("instrument catalog did not apply resource search: items=%#v err=%v", filteredInstruments.Items, err)
+	}
+	noInstrumentMatch := instrumentFilter
+	noInstrumentMatch.Query = "R020-INSTRUMENT-NOT-FOUND"
+	filteredInstruments, err = read.TraceCatalog(ctx, queries.TraceCatalogRequest{Kind: queries.TraceCatalogInstruments, Filters: noInstrumentMatch})
+	if err != nil || len(filteredInstruments.Items) != 0 {
+		return fmt.Errorf("instrument catalog ignored its resource search: items=%#v err=%v", filteredInstruments.Items, err)
+	}
+	scopedTrace, err := read.Trace(ctx, amendmentID, filters.Municipality)
+	if err != nil {
+		return fmt.Errorf("canonical amendment trace query failed: %w", err)
+	}
+	if len(scopedTrace.Instruments) != 1 || len(scopedTrace.Instruments[0].Funding) != 2 ||
+		len(scopedTrace.Transfers) != 1 || len(scopedTrace.Events) != 5 || len(scopedTrace.Documents) != 3 {
+		return fmt.Errorf("municipality-scoped trace exposed records outside its authorized territory: %#v", scopedTrace)
+	}
+	if scopedTrace.Instruments[0].TotalAmount != nil || scopedTrace.Instruments[0].PlannedTransfer != nil ||
+		scopedTrace.Instruments[0].DocumentedCounterpart != nil || len(scopedTrace.Instruments[0].Accountability) != 0 {
+		return fmt.Errorf("municipality-scoped trace exposed totals or accountability for a shared instrument: %#v", scopedTrace.Instruments[0])
+	}
+	for _, funding := range scopedTrace.Instruments[0].Funding {
+		if funding.MunicipalityIBGE == nil || *funding.MunicipalityIBGE != filters.Municipality {
+			return fmt.Errorf("trace exposed funding outside authorized municipality %s: %#v", filters.Municipality, funding)
+		}
+	}
+	for _, event := range scopedTrace.Events {
+		if event.Amount == "900.00" || event.Amount == "902.00" {
+			return fmt.Errorf("trace exposed out-of-scope or unclassified financial event %s", event.Amount)
+		}
+	}
+	outsideObservationID, err := seedCrossMunicipalityObservation(ctx, sourceStore, filters.Municipality)
+	if err != nil {
+		return err
+	}
+	var inScopeEventID string
+	for _, event := range scopedTrace.Events {
+		if event.TransferID != nil {
+			inScopeEventID = event.ID
+			break
+		}
+	}
+	if inScopeEventID == "" {
+		return errors.New("query smoke did not find an in-scope event for provenance scoping regression")
+	}
+	write := application.NewService(postgres.NewAmendmentStore(pool))
+	document, err := write.SaveDocument(ctx, amendmentDomain.Document{
+		OriginNamespace: "r026-smoke:document", OfficialID: stringPointer("R026-OUTSIDE-SOURCE-DOC"),
+		Title: "Documento com origem fora do município de teste", Type: "receipt", Visibility: "public",
+		SourceObservationID: &outsideObservationID,
+	})
+	if err != nil {
+		return fmt.Errorf("save cross-municipality source document: %w", err)
+	}
+	if _, err := write.SaveDocumentLink(ctx, amendmentDomain.DocumentLink{
+		EntityType: "financial_event", EntityID: inScopeEventID, DocumentID: document.ID, Role: "receipt",
+	}); err != nil {
+		return fmt.Errorf("link cross-municipality source document: %w", err)
+	}
+	scopedTrace, err = read.Trace(ctx, amendmentID, filters.Municipality)
+	if err != nil {
+		return fmt.Errorf("re-read trace after provenance scoping regression: %w", err)
+	}
+	if len(scopedTrace.Documents) != 4 {
+		return fmt.Errorf("trace omitted the in-scope event document or included out-of-scope data: documents=%d", len(scopedTrace.Documents))
+	}
+	visibleObservation := func(id *string) bool { return id != nil && *id == outsideObservationID }
+	for _, author := range scopedTrace.Authors {
+		if visibleObservation(author.SourceObservationID) {
+			return errors.New("municipality-scoped trace exposed a cross-municipality author provenance ID")
+		}
+	}
+	for _, instrument := range scopedTrace.Instruments {
+		if visibleObservation(instrument.SourceObservationID) {
+			return errors.New("municipality-scoped trace exposed a cross-municipality instrument provenance ID")
+		}
+		for _, funding := range instrument.Funding {
+			if visibleObservation(funding.SourceObservationID) {
+				return errors.New("municipality-scoped trace exposed a cross-municipality funding provenance ID")
+			}
+		}
+	}
+	for _, document := range scopedTrace.Documents {
+		if visibleObservation(document.LinkSourceID) || visibleObservation(document.DocumentSourceID) {
+			return errors.New("municipality-scoped trace exposed a cross-municipality document provenance ID")
+		}
+	}
+	for _, revision := range scopedTrace.History {
+		if visibleObservation(revision.SourceObservationID) {
+			return errors.New("municipality-scoped trace exposed a cross-municipality revision provenance ID")
+		}
+	}
+	for _, source := range scopedTrace.Sources {
+		if source.ObservationID == outsideObservationID {
+			return errors.New("municipality-scoped trace exposed source metadata from another municipality")
+		}
 	}
 	sourceFilter := filters
 	sourceFilter.SourceID = "R021-SYNTHETIC"
@@ -258,11 +368,48 @@ func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service,
 
 	detailResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/amendments/"+page.Items[0].ID, token)
 	var detail struct {
-		Item    queries.Amendment `json:"item"`
-		Metrics queries.Metrics   `json:"metrics"`
+		Item    queries.Amendment      `json:"item"`
+		Metrics queries.Metrics        `json:"metrics"`
+		Trace   queries.AmendmentTrace `json:"trace"`
 	}
 	if detailResponse.Code != http.StatusOK || json.Unmarshal(detailResponse.Body.Bytes(), &detail) != nil || detail.Item.ID != page.Items[0].ID {
-		return fmt.Errorf("REST amendment detail did not match its canonical list item: status=%d", detailResponse.Code)
+		return fmt.Errorf("REST amendment detail did not match its canonical list item: status=%d body=%s", detailResponse.Code, detailResponse.Body.String())
+	}
+	if len(detail.Trace.Instruments) == 0 {
+		return errors.New("REST amendment detail omitted linked canonical instruments")
+	}
+	for _, allocation := range detail.Item.Allocations {
+		if allocation.MunicipalityIBGE == nil || *allocation.MunicipalityIBGE != filters.Municipality {
+			return fmt.Errorf("REST amendment detail returned allocation outside principal territory: %#v", allocation)
+		}
+	}
+	traceResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/amendments/"+amendmentID, token)
+	var traced struct {
+		Trace queries.AmendmentTrace `json:"trace"`
+	}
+	if traceResponse.Code != http.StatusOK || json.Unmarshal(traceResponse.Body.Bytes(), &traced) != nil ||
+		len(traced.Trace.Authors) != 2 || len(traced.Trace.Instruments) != 1 || len(traced.Trace.Instruments[0].Funding) != 2 ||
+		len(traced.Trace.Transfers) != 1 || len(traced.Trace.Events) != 5 || len(traced.Trace.Documents) != 4 ||
+		len(traced.Trace.History) < 1 || len(traced.Trace.Sources) < 1 || traced.Trace.Sources[0].SourceID != "R021-SYNTHETIC" {
+		return fmt.Errorf("REST amendment trace did not return instrument, transfer, event, document and source history: status=%d trace=%#v", traceResponse.Code, traced.Trace)
+	}
+	linkedEventDocument, linkedTransferDocument := false, false
+	for _, document := range traced.Trace.Documents {
+		linkedEventDocument = linkedEventDocument || document.EntityType == "financial_event"
+		linkedTransferDocument = linkedTransferDocument || document.EntityType == "transfer"
+	}
+	if !linkedEventDocument || !linkedTransferDocument {
+		return errors.New("REST amendment trace omitted event or transfer documents")
+	}
+	for _, funding := range traced.Trace.Instruments[0].Funding {
+		if funding.MunicipalityIBGE == nil || *funding.MunicipalityIBGE != filters.Municipality {
+			return fmt.Errorf("REST amendment trace returned funding outside principal territory: %#v", funding)
+		}
+	}
+	for _, source := range traced.Trace.Sources {
+		if source.ObservationID == outsideObservationID || source.MunicipalityIBGE != filters.Municipality {
+			return fmt.Errorf("REST trace exposed source metadata outside principal territory: %#v", source)
+		}
 	}
 
 	summaryValues := url.Values{}
@@ -343,6 +490,51 @@ func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service,
 	return nil
 }
 
+func seedCrossMunicipalityObservation(ctx context.Context, sourceStore postgres.SourceStore, inScopeMunicipality string) (string, error) {
+	municipality := "4207305"
+	if municipality == inScopeMunicipality {
+		municipality = "4207306"
+	}
+	content := []byte(`{"fixture":"R-026 out-of-scope provenance"}`)
+	digest := sha256.Sum256(content)
+	digestHex := hex.EncodeToString(digest[:])
+	observedAt := time.Now().UTC()
+	fields, err := json.Marshal(map[string]string{"municipality_ibge": municipality})
+	if err != nil {
+		return "", fmt.Errorf("encode out-of-scope synthetic observation: %w", err)
+	}
+	artifact := domainsources.RawArtifact{
+		ID: uuidFor("r026-outside-source-artifact"), SourceID: "R021-SYNTHETIC", DatasetID: "amendments",
+		Visibility: domainsources.VisibilityPublic, MunicipalityIBGE: municipality,
+		ExternalKey: "r026-outside-source", ContentSHA256: digestHex,
+		StorageKey: domainsources.StorageKey(digestHex), ContentType: "application/json", SizeBytes: int64(len(content)),
+		SourceURL: "https://example.invalid/r021/outside", Version: 1, FetchedAt: observedAt, Metadata: json.RawMessage(`{}`),
+	}
+	observation := domainsources.Observation{
+		ID: uuidFor("r026-outside-source-observation"), ArtifactID: artifact.ID,
+		SourceID: artifact.SourceID, DatasetID: artifact.DatasetID, Visibility: domainsources.VisibilityPublic,
+		MunicipalityIBGE: municipality, ExternalKey: artifact.ExternalKey, ObservedAt: observedAt,
+		ContentSHA256: digestHex, SchemaVersion: "v1", MappingVersion: "query-smoke-v1", EntityType: "financial_event",
+		Metadata: json.RawMessage(`{}`), Coverage: json.RawMessage(`{}`), Fields: fields, Locator: json.RawMessage(`{}`), Version: 1,
+	}
+	if err := artifact.Validate(); err != nil {
+		return "", fmt.Errorf("validate out-of-scope synthetic artifact: %w", err)
+	}
+	if err := observation.Validate(); err != nil {
+		return "", fmt.Errorf("validate out-of-scope synthetic observation: %w", err)
+	}
+	stored, err := sourceStore.StoreArtifact(ctx, artifact, observation,
+		authorization.TenantAccess{PlatformAdmin: true, MunicipalityIBGE: municipality}, audit.Event{
+			RequestID: "00000000000000000000000000000024", Transport: "rest", ActorSubject: "query-smoke",
+			ActorType: string(authorization.ActorUser), Action: "artifact.ingest", ResourceType: "artifact",
+			Outcome: audit.OutcomeAllowed, ReasonCode: "success",
+		})
+	if err != nil {
+		return "", fmt.Errorf("seed out-of-scope synthetic observation: %w", err)
+	}
+	return stored.Observation.ID, nil
+}
+
 func smokeUpdatedSinceIncludesAllocations(ctx context.Context, pool *pgxpool.Pool, read queries.Service, filters queries.Filters) error {
 	page, err := read.Search(ctx, queries.Request{Filters: filters, Limit: queries.MaxPageSize})
 	if err != nil || len(page.Items) == 0 || len(page.Items[0].Allocations) == 0 {
@@ -382,9 +574,10 @@ func smokeUpdatedSinceIncludesAllocations(ctx context.Context, pool *pgxpool.Poo
 	return nil
 }
 
-func seedQuerySmokeProvenance(ctx context.Context, pool *pgxpool.Pool, sourceStore postgres.SourceStore, read queries.Service, filters queries.Filters) (string, error) {
+func seedQuerySmokeProvenance(ctx context.Context, pool *pgxpool.Pool, sourceStore postgres.SourceStore, read queries.Service, filters queries.Filters, amendmentID string) (string, error) {
+	filters.AmendmentID = amendmentID
 	page, err := read.Search(ctx, queries.Request{Filters: filters, Limit: 1})
-	if err != nil || len(page.Items) != 1 {
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != amendmentID {
 		return "", fmt.Errorf("select synthetic amendment for provenance: items=%d err=%v", len(page.Items), err)
 	}
 	if err := sourceStore.RegisterSource(ctx, domainsources.DataSource{
@@ -468,14 +661,14 @@ func seedQuerySmokeProvenance(ctx context.Context, pool *pgxpool.Pool, sourceSto
 	_, err = tx.Exec(ctx, `INSERT INTO canonical_revision (entity_type,entity_id,version,change_kind,source_observation_id,snapshot)
 		SELECT 'amendment',$1::uuid,COALESCE(MAX(version),0)+1,'updated',$2::uuid,$3::jsonb
 		FROM canonical_revision WHERE entity_type='amendment' AND entity_id=$1::uuid`,
-		page.Items[0].ID, stored.Observation.ID, snapshot)
+		amendmentID, stored.Observation.ID, snapshot)
 	if err != nil {
 		return "", fmt.Errorf("seed synthetic canonical provenance: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return "", fmt.Errorf("commit synthetic canonical provenance: %w", err)
 	}
-	return page.Items[0].ID, nil
+	return amendmentID, nil
 }
 
 type querySmokeVerifier struct{ principal authorization.Principal }
@@ -496,7 +689,10 @@ func performSmokeHTTPRequest(router http.Handler, method, path, token string) *h
 	return response
 }
 
-type seededFixture struct{ authorIDs []string }
+type seededFixture struct {
+	authorIDs        []string
+	firstAmendmentID string
+}
 
 func seed(ctx context.Context, write application.Service, finance postgres.FinancialStore) (seededFixture, error) {
 	beneficiary, err := write.SavePublicEntity(ctx, amendmentDomain.PublicEntity{
@@ -525,10 +721,17 @@ func seed(ctx context.Context, write application.Service, finance postgres.Finan
 	}
 	instrument, err := write.SaveInstrument(ctx, amendmentDomain.Instrument{
 		Namespace: "r020-smoke:instrument", Code: "R020-INSTRUMENT-1", Kind: "agreement",
-		GrantorEntityID: &grantor.ID, GranteeEntityID: &beneficiary.ID, Status: "active",
+		GrantorEntityID: &grantor.ID, GranteeEntityID: &beneficiary.ID, TotalAmount: stringPointer("5000.00"),
+		PlannedTransfer: stringPointer("4000.00"), DocumentedCounterpart: stringPointer("1000.00"), Status: "active",
 	})
 	if err != nil {
 		return seededFixture{}, fmt.Errorf("save synthetic query instrument: %w", err)
+	}
+	if _, err := write.SaveAccountability(ctx, amendmentDomain.Accountability{
+		ID: uuidFor("r026-shared-instrument-accountability"), InstrumentID: instrument.ID,
+		CycleKey: "2025", DueAt: stringPointer("2025-12-31"), Status: "due",
+	}); err != nil {
+		return seededFixture{}, fmt.Errorf("save shared synthetic instrument accountability: %w", err)
 	}
 	partialBeneficiary, err := write.SavePublicEntity(ctx, amendmentDomain.PublicEntity{
 		IdentityNamespace: "r020-smoke:entity", ExternalKey: "partial-beneficiary", Jurisdiction: "SC", Name: "Synthetic Sports Facility",
@@ -548,6 +751,72 @@ func seed(ctx context.Context, write application.Service, finance postgres.Finan
 		"R020-001", "Escola Municipal São José", "1000.00", []string{"700.00", "300.00"})
 	if err != nil {
 		return seededFixture{}, err
+	}
+	outsideAllocation, err := write.SaveAllocation(ctx, amendmentDomain.Allocation{
+		ID: uuidFor("r026-outside-allocation"), AmendmentID: first.amendmentID,
+		IdentityNamespace: "r020-smoke:allocation", ExternalKey: "R020-001-outside",
+		BeneficiaryEntityID: &beneficiary.ID, MunicipalityIBGE: stringPointer("4207305"),
+		TerritoryRole: "beneficiary", ObjectOriginal: stringPointer("Outside authorized municipality"),
+		AllocatedAmount: stringPointer("900.00"), Status: "allocated",
+	})
+	if err != nil {
+		return seededFixture{}, fmt.Errorf("save out-of-scope synthetic allocation: %w", err)
+	}
+	if _, err := write.SaveInstrumentFunding(ctx, amendmentDomain.InstrumentFunding{
+		ID: uuidFor("r026-outside-funding"), InstrumentID: instrument.ID, AllocationID: outsideAllocation.ID,
+		AttributedAmount: stringPointer("900.00"), Status: "confirmed",
+	}); err != nil {
+		return seededFixture{}, fmt.Errorf("link out-of-scope synthetic instrument funding: %w", err)
+	}
+	unclassifiedAllocation, err := write.SaveAllocation(ctx, amendmentDomain.Allocation{
+		ID: uuidFor("r026-unclassified-allocation"), AmendmentID: first.amendmentID,
+		IdentityNamespace: "r020-smoke:allocation", ExternalKey: "R020-001-unclassified",
+		TerritoryRole: "unknown", ObjectOriginal: stringPointer("Unclassified territory"),
+		AllocatedAmount: stringPointer("901.00"), Status: "allocated",
+	})
+	if err != nil {
+		return seededFixture{}, fmt.Errorf("save unclassified synthetic allocation: %w", err)
+	}
+	if _, err := write.SaveInstrumentFunding(ctx, amendmentDomain.InstrumentFunding{
+		ID: uuidFor("r026-unclassified-funding"), InstrumentID: instrument.ID, AllocationID: unclassifiedAllocation.ID,
+		AttributedAmount: stringPointer("901.00"), Status: "confirmed",
+	}); err != nil {
+		return seededFixture{}, fmt.Errorf("link unclassified synthetic instrument funding: %w", err)
+	}
+	outsideEvent := financialDomain.Event{
+		ID: uuidFor("r026-outside-event"), Namespace: "r020-smoke:event", ExternalKey: "outside-scope-hidden",
+		Stage: financialDomain.StageCommitted, Phase: financialDomain.PhaseOrigin, InstrumentID: &instrument.ID,
+		EventDate: timePointer(time.Date(2025, time.May, 16, 0, 0, 0, 0, time.UTC)), Amount: financialDomain.Amount("900.00"),
+	}
+	if err := finance.SaveEvent(ctx, outsideEvent); err != nil {
+		return seededFixture{}, fmt.Errorf("save out-of-scope financial event: %w", err)
+	}
+	if err := finance.SaveAttribution(ctx, financialDomain.Attribution{
+		EventID: outsideEvent.ID, AllocationID: outsideAllocation.ID, Amount: outsideEvent.Amount,
+	}); err != nil {
+		return seededFixture{}, fmt.Errorf("attribute out-of-scope financial event: %w", err)
+	}
+	crossScopeTransfer := financialDomain.Transfer{
+		ID: uuidFor("r026-cross-scope-transfer"), Namespace: "r020-smoke:transfer", ExternalKey: "cross-scope-transfer",
+		InstrumentID: &instrument.ID, Amount: financialDomain.Amount("902.00"),
+	}
+	if err := finance.SaveTransfer(ctx, crossScopeTransfer); err != nil {
+		return seededFixture{}, fmt.Errorf("save cross-scope synthetic transfer: %w", err)
+	}
+	crossScopeEvent := financialDomain.Event{
+		ID: uuidFor("r026-cross-scope-event"), Namespace: "r020-smoke:event", ExternalKey: "cross-scope-hidden",
+		Stage: financialDomain.StageCommitted, Phase: financialDomain.PhaseOrigin, TransferID: &crossScopeTransfer.ID,
+		InstrumentID: &instrument.ID, Amount: crossScopeTransfer.Amount,
+	}
+	if err := finance.SaveEvent(ctx, crossScopeEvent); err != nil {
+		return seededFixture{}, fmt.Errorf("save cross-scope synthetic event: %w", err)
+	}
+	for _, allocationID := range []string{first.allocationIDs[0], unclassifiedAllocation.ID} {
+		if err := finance.SaveAttribution(ctx, financialDomain.Attribution{
+			EventID: crossScopeEvent.ID, AllocationID: allocationID, Amount: financialDomain.Amount("100.00"),
+		}); err != nil {
+			return seededFixture{}, fmt.Errorf("attribute cross-scope synthetic event: %w", err)
+		}
 	}
 	second, err := saveAmendment(ctx, write, authorOne, amendmentDomain.Author{}, instrument, beneficiary.ID,
 		"R020-002", "Escola São José - reforma", "800.00", []string{"500.00"})
@@ -577,10 +846,67 @@ func seed(ctx context.Context, write application.Service, finance postgres.Finan
 	if err := writeEvents(ctx, finance, instrument.ID, first.allocationIDs[0]); err != nil {
 		return seededFixture{}, err
 	}
-	return seededFixture{authorIDs: []string{authorOne.ID, authorTwo.ID}}, nil
+	document, err := write.SaveDocument(ctx, amendmentDomain.Document{
+		OriginNamespace: "r020-smoke:document", OfficialID: stringPointer("R020-DOC-1"), Title: "Ato de destinação sintético",
+		Type: "publication", Visibility: "public",
+	})
+	if err != nil {
+		return seededFixture{}, fmt.Errorf("save synthetic trace document: %w", err)
+	}
+	if _, err := write.SaveDocumentLink(ctx, amendmentDomain.DocumentLink{EntityType: "amendment", EntityID: first.amendmentID, DocumentID: document.ID, Role: "award"}); err != nil {
+		return seededFixture{}, fmt.Errorf("link synthetic trace document: %w", err)
+	}
+	transferDate := time.Date(2025, time.May, 15, 0, 0, 0, 0, time.UTC)
+	transfer := financialDomain.Transfer{
+		ID: "83000000-0000-4000-8000-000000000001", Namespace: "r020-smoke:transfer", ExternalKey: "transfer-1",
+		InstrumentID: &instrument.ID, SenderEntityID: &grantor.ID, ReceiverEntityID: &beneficiary.ID,
+		TransferDate: &transferDate, Amount: financialDomain.Amount("250.00"),
+	}
+	if err := finance.SaveTransfer(ctx, transfer); err != nil {
+		return seededFixture{}, fmt.Errorf("save synthetic trace transfer: %w", err)
+	}
+	transferEvent := financialDomain.Event{
+		ID: uuidFor("r026-in-scope-transfer-event"), Namespace: "r020-smoke:event", ExternalKey: "trace-transfer-event",
+		Stage: financialDomain.StageCommitted, Phase: financialDomain.PhaseOrigin, TransferID: &transfer.ID, InstrumentID: &instrument.ID,
+		EventDate: &transferDate, Amount: transfer.Amount,
+	}
+	if err := finance.SaveEvent(ctx, transferEvent); err != nil {
+		return seededFixture{}, fmt.Errorf("save synthetic transfer event: %w", err)
+	}
+	if err := finance.SaveAttribution(ctx, financialDomain.Attribution{
+		EventID: transferEvent.ID, AllocationID: first.allocationIDs[0], Amount: transfer.Amount,
+	}); err != nil {
+		return seededFixture{}, fmt.Errorf("attribute synthetic transfer event: %w", err)
+	}
+	for _, evidence := range []struct {
+		entityType string
+		entityID   string
+		key        string
+		title      string
+	}{
+		{entityType: "financial_event", entityID: transferEvent.ID, key: "R026-EVENT-1", title: "Comprovante de evento sintético"},
+		{entityType: "transfer", entityID: transfer.ID, key: "R026-TRANSFER-1", title: "Comprovante de transferência sintético"},
+	} {
+		document, err := write.SaveDocument(ctx, amendmentDomain.Document{
+			OriginNamespace: "r026-smoke:document", OfficialID: stringPointer(evidence.key), Title: evidence.title,
+			Type: "receipt", Visibility: "public",
+		})
+		if err != nil {
+			return seededFixture{}, fmt.Errorf("save synthetic %s evidence: %w", evidence.entityType, err)
+		}
+		if _, err := write.SaveDocumentLink(ctx, amendmentDomain.DocumentLink{
+			EntityType: evidence.entityType, EntityID: evidence.entityID, DocumentID: document.ID, Role: "receipt",
+		}); err != nil {
+			return seededFixture{}, fmt.Errorf("link synthetic %s evidence: %w", evidence.entityType, err)
+		}
+	}
+	return seededFixture{authorIDs: []string{authorOne.ID, authorTwo.ID}, firstAmendmentID: first.amendmentID}, nil
 }
 
-type savedAmendment struct{ allocationIDs []string }
+type savedAmendment struct {
+	amendmentID   string
+	allocationIDs []string
+}
 
 func saveAmendment(ctx context.Context, write application.Service, authorOne, authorTwo amendmentDomain.Author, instrument amendmentDomain.Instrument, beneficiaryID, code, object, amount string, allocationAmounts []string) (savedAmendment, error) {
 	amendment, err := write.SaveAmendment(ctx, amendmentDomain.Amendment{
@@ -601,7 +927,7 @@ func saveAmendment(ctx context.Context, write application.Service, authorOne, au
 			return savedAmendment{}, fmt.Errorf("link synthetic author to %s: %w", code, err)
 		}
 	}
-	result := savedAmendment{allocationIDs: make([]string, 0, len(allocationAmounts))}
+	result := savedAmendment{amendmentID: amendment.ID, allocationIDs: make([]string, 0, len(allocationAmounts))}
 	for index, allocationAmount := range allocationAmounts {
 		key := fmt.Sprintf("%s-%d", code, index+1)
 		allocation, err := write.SaveAllocation(ctx, amendmentDomain.Allocation{

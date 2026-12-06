@@ -382,6 +382,10 @@ func documentTargetExists(ctx context.Context, tx pgx.Tx, entityType, id string)
 		query = `SELECT EXISTS(SELECT 1 FROM instrument WHERE id=$1)`
 	case "accountability":
 		query = `SELECT EXISTS(SELECT 1 FROM accountability WHERE id=$1)`
+	case "transfer":
+		query = `SELECT EXISTS(SELECT 1 FROM financial_transfer WHERE id=$1)`
+	case "financial_event":
+		query = `SELECT EXISTS(SELECT 1 FROM financial_event WHERE id=$1)`
 	default:
 		return false, domain.ErrInvalid
 	}

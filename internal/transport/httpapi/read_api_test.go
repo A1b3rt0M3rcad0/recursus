@@ -25,11 +25,16 @@ import (
 const readAmendmentID = "123e4567-e89b-42d3-a456-426614174000"
 
 type readQueryStub struct {
-	requests      []queries.Request
-	seriesFilters []queries.Filters
-	result        queries.Result
-	seriesResult  queries.SeriesResult
-	err           error
+	requests            []queries.Request
+	seriesFilters       []queries.Filters
+	result              queries.Result
+	seriesResult        queries.SeriesResult
+	traceResult         queries.AmendmentTrace
+	traceIDs            []string
+	traceMunicipalities []string
+	catalogRequests     []queries.TraceCatalogRequest
+	catalogResult       queries.TraceCatalogResult
+	err                 error
 }
 
 func (stub *readQueryStub) Search(_ context.Context, request queries.Request) (queries.Result, error) {
@@ -40,6 +45,17 @@ func (stub *readQueryStub) Search(_ context.Context, request queries.Request) (q
 func (stub *readQueryStub) Series(_ context.Context, filters queries.Filters) (queries.SeriesResult, error) {
 	stub.seriesFilters = append(stub.seriesFilters, filters)
 	return stub.seriesResult, stub.err
+}
+
+func (stub *readQueryStub) Trace(_ context.Context, id, municipality string) (queries.AmendmentTrace, error) {
+	stub.traceIDs = append(stub.traceIDs, id)
+	stub.traceMunicipalities = append(stub.traceMunicipalities, municipality)
+	return stub.traceResult, stub.err
+}
+
+func (stub *readQueryStub) TraceCatalog(_ context.Context, request queries.TraceCatalogRequest) (queries.TraceCatalogResult, error) {
+	stub.catalogRequests = append(stub.catalogRequests, request)
+	return stub.catalogResult, stub.err
 }
 
 type sourceCatalogStub struct {
@@ -68,7 +84,8 @@ func TestReadAPIRoutesShareCanonicalFiltersAndPrincipalTerritory(t *testing.T) {
 		Items: []queries.Amendment{item}, Total: 1, AsOf: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
 		Metrics:  queries.Metrics{AmendmentCount: 1, Authorized: queries.AmountMetric{Value: readString("100.00"), Currency: "BRL", Completeness: "complete"}},
 		Coverage: queries.Coverage{EligibleAllocations: 1, SourceNamespaces: []string{"synthetic"}},
-	}, seriesResult: queries.SeriesResult{Items: []queries.SeriesPoint{{Dimension: "area", Key: "unknown", Label: "Área não classificada"}}}}
+	}, traceResult: queries.AmendmentTrace{Events: []queries.TraceEvent{{ID: "323e4567-e89b-42d3-a456-426614174000", Stage: "paid", Phase: "local", Amount: "25.00"}}},
+		seriesResult: queries.SeriesResult{Items: []queries.SeriesPoint{{Dimension: "area", Key: "unknown", Label: "Área não classificada"}}}}
 	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog, nil, nil, nil, nil, query, nil)
 
 	list := performReadRequest(router, http.MethodGet, "/v1/amendments?origin_sphere=municipal&uf=SC&municipality_ibge=3550308&budget_year=2025&amendment_type=transfer&status=authorized&beneficiary=Prefeitura&object=Hospital&source_id=SOURCE-A&updated_since=2026-01-02T03%3A04%3A05Z&limit=1", token)
@@ -86,7 +103,10 @@ func TestReadAPIRoutesShareCanonicalFiltersAndPrincipalTerritory(t *testing.T) {
 
 	detail := performReadRequest(router, http.MethodGet, "/v1/amendments/"+readAmendmentID, token)
 	if detail.Code != http.StatusOK || !strings.Contains(detail.Body.String(), `"item"`) ||
-		query.requests[1].Filters.AmendmentID != readAmendmentID || query.requests[1].Filters.Municipality != "4207304" {
+		!strings.Contains(detail.Body.String(), `"trace"`) || !strings.Contains(detail.Body.String(), `"stage":"paid"`) ||
+		query.requests[1].Filters.AmendmentID != readAmendmentID || query.requests[1].Filters.Municipality != "4207304" ||
+		len(query.traceIDs) != 1 || query.traceIDs[0] != readAmendmentID ||
+		len(query.traceMunicipalities) != 1 || query.traceMunicipalities[0] != "4207304" {
 		t.Fatalf("detail status/body or request filters mismatch: status=%d body=%q request=%#v", detail.Code, detail.Body.String(), query.requests[1])
 	}
 
@@ -138,7 +158,7 @@ func TestReadAPIRoutesRejectMissingScopeMalformedQueriesAndOutOfScopeDetail(t *t
 		t.Fatalf("invalid series filter status=%d search calls=%d series calls=%d", badSeriesFilter.Code, len(query.requests), len(query.seriesFilters))
 	}
 	notFound := performReadRequest(router, http.MethodGet, "/v1/amendments/"+readAmendmentID, publicToken)
-	if notFound.Code != http.StatusNotFound || len(query.requests) != 1 {
+	if notFound.Code != http.StatusNotFound || len(query.requests) != 1 || len(query.traceIDs) != 0 {
 		t.Fatalf("out-of-scope detail status=%d query calls=%d", notFound.Code, len(query.requests))
 	}
 	deniedSeries := performReadRequest(router, http.MethodGet, "/v1/summary/series", tenantToken)
@@ -147,6 +167,43 @@ func TestReadAPIRoutesRejectMissingScopeMalformedQueriesAndOutOfScopeDetail(t *t
 	}
 	if len(auditLog.events) != 7 || auditLog.events[0].Outcome != "denied" || auditLog.events[1].ReasonCode != "invalid_request" {
 		t.Fatalf("denials were not audited consistently: %#v", auditLog.events)
+	}
+}
+
+func TestTraceCatalogRoutesApplyPrincipalScopeStatusAndPaging(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	token := readAPIToken(t, key, []string{}, []string{"public_reader"}, "funding:read", "4207304")
+	auditLog := &memoryAudit{}
+	query := &readQueryStub{catalogResult: queries.TraceCatalogResult{
+		Kind:       queries.TraceCatalogInstruments,
+		Items:      []queries.TraceCatalogItem{{ID: readAmendmentID, RelationID: "223e4567-e89b-42d3-a456-426614174000", Label: "Acordo sintético", Kind: "agreement", AmendmentID: readAmendmentID}},
+		NextCursor: "next-catalog-page", AsOf: time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC),
+	}}
+	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog, nil, nil, nil, nil, query, nil)
+
+	response := performReadRequest(router, http.MethodGet, "/v1/catalog/instruments?municipality_ibge=4207305&query=Hospital&status=active&limit=1", token)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"next_cursor":"next-catalog-page"`) || len(query.catalogRequests) != 1 {
+		t.Fatalf("catalog response status/body/calls mismatch: status=%d body=%q calls=%d", response.Code, response.Body.String(), len(query.catalogRequests))
+	}
+	request := query.catalogRequests[0]
+	if request.Kind != queries.TraceCatalogInstruments || request.ResourceStatus != "active" || request.Filters.Municipality != "4207304" ||
+		request.Filters.Query != "hospital" || request.Limit != 1 {
+		t.Fatalf("catalog did not apply normalized filters and principal territory: %#v", request)
+	}
+
+	detail := performReadRequest(router, http.MethodGet, "/v1/catalog/instruments/"+readAmendmentID+"?limit=1", token)
+	if detail.Code != http.StatusOK || len(query.catalogRequests) != 2 || query.catalogRequests[1].ResourceID != readAmendmentID {
+		t.Fatalf("catalog detail route did not pass the requested resource: status=%d calls=%#v body=%q", detail.Code, query.catalogRequests, detail.Body.String())
+	}
+	invalidStatus := performReadRequest(router, http.MethodGet, "/v1/catalog/authors?status=active", token)
+	if invalidStatus.Code != http.StatusOK || len(query.catalogRequests) != 3 || query.catalogRequests[2].ResourceStatus != "active" {
+		t.Fatalf("catalog status filter was not passed to the application service: status=%d calls=%#v", invalidStatus.Code, query.catalogRequests)
+	}
+	unknownKind := performReadRequest(router, http.MethodGet, "/v1/catalog/private", token)
+	if unknownKind.Code != http.StatusBadRequest || len(query.catalogRequests) != 3 {
+		t.Fatalf("unknown catalog kind was accepted: status=%d calls=%d", unknownKind.Code, len(query.catalogRequests))
 	}
 }
 

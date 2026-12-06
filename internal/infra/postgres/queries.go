@@ -28,6 +28,12 @@ func (store CanonicalQueryStore) Search(ctx context.Context, filters queries.Fil
 		return queries.Snapshot{}, err
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SET LOCAL ROLE recursos_app"); err != nil {
+		return queries.Snapshot{}, err
+	}
+	if _, err := tx.Exec(ctx, "SELECT set_config('app.municipality_ibge', $1, true)", filters.Municipality); err != nil {
+		return queries.Snapshot{}, err
+	}
 
 	args := queryFilterArgs(filters)
 	pageArgs := append([]any(nil), args[:8]...)
@@ -63,6 +69,12 @@ func (store CanonicalQueryStore) Series(ctx context.Context, filters queries.Fil
 		return queries.SeriesSnapshot{}, err
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SET LOCAL ROLE recursos_app"); err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
+	if _, err := tx.Exec(ctx, "SELECT set_config('app.municipality_ibge', $1, true)", filters.Municipality); err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
 
 	snapshot := queries.SeriesSnapshot{Rows: []queries.SeriesRow{}}
 	if err := tx.QueryRow(ctx, `SELECT transaction_timestamp()`).Scan(&snapshot.AsOf); err != nil {
@@ -131,11 +143,11 @@ func readQueryPage(ctx context.Context, tx pgx.Tx, args []any, limit int) ([]que
 	for rows.Next() {
 		var item queries.Amendment
 		var officialCode, provisionalKey, amendmentType, objectOriginal, authorizedAmount string
-		var authorsJSON, allocationsJSON []byte
+		var authorsJSON, allocationsJSON, sourcesJSON []byte
 		var destinedAmount *string
 		if err := rows.Scan(&item.ID, &item.OriginSphere, &item.OriginJurisdiction, &item.BudgetYear,
 			&officialCode, &provisionalKey, &amendmentType, &objectOriginal, &item.Status,
-			&authorizedAmount, &item.Completeness, &authorsJSON, &allocationsJSON, &destinedAmount); err != nil {
+			&authorizedAmount, &item.Completeness, &authorsJSON, &allocationsJSON, &destinedAmount, &sourcesJSON); err != nil {
 			return nil, false, err
 		}
 		item.OfficialCode = optionalString(officialCode)
@@ -144,11 +156,15 @@ func readQueryPage(ctx context.Context, tx pgx.Tx, args []any, limit int) ([]que
 		item.ObjectOriginal = optionalString(objectOriginal)
 		item.AuthorizedAmount = optionalString(authorizedAmount)
 		item.DestinedAmount = destinedAmount
+		item.Sources = []string{}
 		if len(authorsJSON) == 0 || json.Unmarshal(authorsJSON, &item.Authors) != nil {
 			return nil, false, errors.New("canonical query returned invalid author projection")
 		}
 		if len(allocationsJSON) == 0 || json.Unmarshal(allocationsJSON, &item.Allocations) != nil {
 			return nil, false, errors.New("canonical query returned invalid allocation projection")
+		}
+		if len(sourcesJSON) == 0 || json.Unmarshal(sourcesJSON, &item.Sources) != nil {
+			return nil, false, errors.New("canonical query returned invalid source projection")
 		}
 		if len(items) == limit {
 			hasMore = true
@@ -246,9 +262,9 @@ func optionalString(value string) *string {
 
 const queryBaseCTE = `
 WITH scoped_allocations AS MATERIALIZED (
-    SELECT al.id, al.amendment_id, al.municipality_ibge,
+	SELECT al.id, al.amendment_id, al.municipality_ibge,
            COALESCE(al.municipality_ibge, beneficiary.municipality_ibge) AS scope_municipality,
-           municipality.name AS municipality_name, municipality.uf,
+	       municipality.name AS municipality_name, municipality.uf, beneficiary.name AS beneficiary_name,
            al.territory_role, al.object_original, al.allocated_amount, al.status, al.updated_at
     FROM allocation al
     LEFT JOIN public_entity beneficiary ON beneficiary.id=al.beneficiary_entity_id
@@ -371,7 +387,7 @@ SELECT page.id::text, page.origin_sphere, page.origin_jurisdiction, page.budget_
        ), '[]'::jsonb)::text,
        COALESCE((
            SELECT jsonb_agg(jsonb_build_object(
-               'id',sa.id::text, 'municipality_ibge',sa.scope_municipality,'municipality_name',sa.municipality_name,'uf',sa.uf,
+	               'id',sa.id::text, 'municipality_ibge',sa.scope_municipality,'municipality_name',sa.municipality_name,'beneficiary_name',sa.beneficiary_name,'uf',sa.uf,
                'territory_role',sa.territory_role,'object_original',sa.object_original,'allocated_amount',sa.allocated_amount::text,'status',sa.status
            ) ORDER BY sa.id)
            FROM scoped_allocations sa WHERE sa.amendment_id=page.id
@@ -385,7 +401,13 @@ SELECT page.id::text, page.origin_sphere, page.origin_jurisdiction, page.budget_
            END
            FROM eligible_allocations ea
            WHERE ea.amendment_id=page.id
-       ) AS destined_amount
+	       ) AS destined_amount,
+	       COALESCE((
+	           SELECT jsonb_agg(DISTINCT source_observation.source_id ORDER BY source_observation.source_id)
+	           FROM canonical_revision source_revision
+	           JOIN observation source_observation ON source_observation.id=source_revision.source_observation_id
+	           WHERE source_revision.entity_type='amendment' AND source_revision.entity_id=page.id
+	       ), '[]'::jsonb)::text AS sources
 FROM page
 ORDER BY page.budget_year DESC, page.id DESC`
 

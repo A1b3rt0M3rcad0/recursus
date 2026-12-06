@@ -67,6 +67,17 @@ func (stub *queryStub) Series(_ context.Context, _ queries.Filters) (queries.Ser
 	return queries.SeriesResult{Items: []queries.SeriesPoint{}}, stub.err
 }
 
+func (stub *queryStub) Trace(_ context.Context, _, _ string) (queries.AmendmentTrace, error) {
+	return queries.AmendmentTrace{
+		Authors: []queries.TraceAuthor{}, Instruments: []queries.TraceInstrument{}, Transfers: []queries.TraceTransfer{}, Events: []queries.TraceEvent{},
+		Documents: []queries.TraceDocument{}, History: []queries.TraceRevision{}, Sources: []queries.TraceSource{},
+	}, stub.err
+}
+
+func (stub *queryStub) TraceCatalog(_ context.Context, request queries.TraceCatalogRequest) (queries.TraceCatalogResult, error) {
+	return queries.TraceCatalogResult{Kind: request.Kind, Items: []queries.TraceCatalogItem{}, AsOf: time.Time{}}, stub.err
+}
+
 type sourceCatalogStub struct {
 	mu        sync.Mutex
 	page      sourceapplication.SourcePage

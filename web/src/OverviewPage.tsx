@@ -198,7 +198,7 @@ function ErrorPanel({ error, onRetry, onSignIn }: { error: unknown; onRetry: () 
   );
 }
 
-export function FilterBar({ filters, onChange, onClear }: { filters: DashboardFilters; onChange: (changes: DashboardFilters) => void; onClear: () => void }) {
+export function FilterBar({ filters, onChange, onClear, statusOptions }: { filters: DashboardFilters; onChange: (changes: DashboardFilters) => void; onClear: () => void; statusOptions?: { value: string; label: string }[] }) {
   const selectedExercise = filters.exercise_from && filters.exercise_from === filters.exercise_to ? filters.exercise_from : '';
   const [query, setQuery] = useState(filters.query ?? '');
   const [municipality, setMunicipality] = useState(filters.municipality_ibge ?? '');
@@ -242,6 +242,33 @@ export function FilterBar({ filters, onChange, onClear }: { filters: DashboardFi
             <option value="">Todas</option><option value="federal">Federal</option><option value="state">Estadual</option><option value="municipal">Municipal</option>
           </select>
         </label>
+        <details className="filter-advanced">
+          <summary>Mais filtros</summary>
+          <div className="filter-advanced-grid">
+            <label className="filter-field"><span>Exercício inicial</span><input type="number" min="1800" max="9999" value={filters.exercise_from ?? ''} onChange={(event) => onChange({ exercise_from: event.target.value })} /></label>
+            <label className="filter-field"><span>Exercício final</span><input type="number" min="1800" max="9999" value={filters.exercise_to ?? ''} onChange={(event) => onChange({ exercise_to: event.target.value })} /></label>
+            <label className="filter-field"><span>Status</span><select value={filters.status ?? ''} onChange={(event) => onChange({ status: event.target.value })}><option value="">Todos</option>{(statusOptions ?? [
+              { value: 'proposed', label: 'Proposta' }, { value: 'authorized', label: 'Autorizada' }, { value: 'blocked', label: 'Bloqueada' }, { value: 'cancelled', label: 'Cancelada' }, { value: 'unknown', label: 'Desconhecida' },
+            ]).map((status) => <option value={status.value} key={status.value}>{status.label}</option>)}</select></label>
+            <label className="filter-field"><span>Tipo de emenda</span><input value={filters.amendment_type ?? ''} onChange={(event) => onChange({ amendment_type: event.target.value })} /></label>
+            <label className="filter-field"><span>Beneficiário</span><input value={filters.beneficiary ?? ''} onChange={(event) => onChange({ beneficiary: event.target.value })} /></label>
+            <label className="filter-field"><span>Órgão</span><input value={filters.organization ?? ''} onChange={(event) => onChange({ organization: event.target.value })} /></label>
+            <label className="filter-field"><span>Objeto</span><input value={filters.object ?? ''} onChange={(event) => onChange({ object: event.target.value })} /></label>
+            <label className="filter-field"><span>ID do autor</span><input value={filters.author_id ?? ''} onChange={(event) => onChange({ author_id: event.target.value })} /></label>
+            <label className="filter-field"><span>Fonte</span><input value={filters.source_id ?? ''} onChange={(event) => onChange({ source_id: event.target.value })} /></label>
+            <label className="filter-field"><span>Período inicial</span><input type="date" value={filters.period_from ?? ''} onChange={(event) => {
+              const from = event.target.value;
+              const to = !from ? '' : filters.period_to && filters.period_to >= from ? filters.period_to : from;
+              onChange({ period_from: from, period_to: to });
+            }} /></label>
+            <label className="filter-field"><span>Período final</span><input type="date" value={filters.period_to ?? ''} onChange={(event) => {
+              const to = event.target.value;
+              const from = !to ? '' : filters.period_from && filters.period_from <= to ? filters.period_from : to;
+              onChange({ period_from: from, period_to: to });
+            }} /></label>
+            <label className="filter-field"><span>Atualizado desde</span><input type="date" value={filters.updated_since?.slice(0, 10) ?? ''} onChange={(event) => onChange({ updated_since: event.target.value ? new Date(`${event.target.value}T00:00:00.000Z`).toISOString() : '' })} /></label>
+          </div>
+        </details>
         <button className="button button--quiet filter-reset" type="button" onClick={() => { setMunicipality(''); onClear(); }}>Limpar filtros</button>
         <button className="button button--primary filter-submit" type="submit">Aplicar busca</button>
       </form>
@@ -268,12 +295,16 @@ export function RecentAmendments({ data, filters, onRetry, onSignIn }: { data: R
     <div className="table-wrap">
       <table className="amendment-table">
         <caption className="sr-only">Emendas encontradas para os filtros selecionados</caption>
-        <thead><tr><th scope="col">Emenda</th><th scope="col">Exercício</th><th scope="col">Origem</th><th scope="col">Autorizado</th><th scope="col">Destinado</th><th scope="col">Status</th></tr></thead>
+        <thead><tr><th scope="col">Emenda</th><th scope="col">Exercício</th><th scope="col">Origem</th><th scope="col">Autores</th><th scope="col">Beneficiários</th><th scope="col">Municípios</th><th scope="col">Autorizado</th><th scope="col">Destinado</th><th scope="col">Status</th><th scope="col">Fontes</th></tr></thead>
         <tbody>{data.value.items.map((item) => (
           <tr key={item.id}>
             <th scope="row"><a className="table-link" href={updateParams(filters, `/amendments/${encodeURIComponent(item.id)}`)}>{displayAmendmentCode(item)}<span className="sr-only">, abrir detalhes</span></a><small>{item.object_original || 'Objeto não informado'}</small></th>
             <td>{item.budget_year || 'Não informado'}</td><td>{item.origin_jurisdiction || item.origin_sphere || 'Não informada'}</td>
+            <td>{item.authors.length ? item.authors.map((author) => author.name).join(', ') : 'Não informado'}</td>
+            <td>{item.allocations.map((allocation) => allocation.beneficiary_name).filter((name): name is string => Boolean(name)).join(', ') || 'Não informado'}</td>
+            <td>{item.allocations.map((allocation) => allocation.municipality_name || allocation.municipality_ibge).filter((name): name is string => Boolean(name)).join(', ') || 'Não informado'}</td>
             <td>{formatAmount(item.authorized_amount, 'BRL')}</td><td>{formatAmount(item.destined_amount, 'BRL')}</td><td><span className="status-chip">{item.status || 'Não informado'}</span></td>
+            <td>{item.sources.length ? item.sources.join(', ') : 'Não informada'}</td>
           </tr>
         ))}</tbody>
       </table>

@@ -311,7 +311,7 @@ type DocumentLink struct {
 }
 
 func (link DocumentLink) Validate() error {
-	if !validUUID(link.ID) || !oneOf(link.EntityType, "amendment", "allocation", "instrument", "accountability") ||
+	if !validUUID(link.ID) || !oneOf(link.EntityType, "amendment", "allocation", "instrument", "accountability", "transfer", "financial_event") ||
 		!validUUID(link.EntityID) || !validUUID(link.DocumentID) || !validText(link.Role, 128) || !validVersion(link.Version) ||
 		!validOptionalObservation(link.SourceObservationID) {
 		return ErrInvalid

@@ -65,9 +65,11 @@ docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/public-source-ingestor-migration-assertions.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000013_worker_audit_transport.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/worker-audit-migration-assertions.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000014_financial_document_links.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/financial-document-link-migration-assertions.sql"
 schema_version=$(docker exec "$container_name" psql --no-psqlrc --tuples-only --no-align -U recursos -d recursos --command 'SELECT MAX(version) FROM schema_migrations')
-if [ "$schema_version" != "13" ]; then
-	echo "expected schema version 13 after FED-01 worker integration migrations; got $schema_version" >&2
+if [ "$schema_version" != "14" ]; then
+	echo "expected schema version 14 after financial document link migration; got $schema_version" >&2
 	exit 1
 fi
 docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env "DATABASE_PASSWORD=$test_password" "$container_name" /tmp/create-api-role.sh
@@ -80,4 +82,4 @@ if [ "$api_login" != "PASS" ]; then
 	echo "The recursos_api role could not authenticate as a member of recursos_app" >&2
 	exit 1
 fi
-echo "PASS: v1 database upgraded to v13; geography, tenant RLS, audit, source artifacts, sync queue, canonical domain, financial events, manual import, identity, query permissions, reconciliation/link ceiling, public source ingestor and worker audit assertions passed"
+echo "PASS: v1 database upgraded to v14; geography, tenant RLS, audit, source artifacts, sync queue, canonical domain, financial events, manual import, identity, query permissions, reconciliation/link ceiling, public source ingestor, worker audit and financial document link assertions passed"
