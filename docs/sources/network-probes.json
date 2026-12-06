@@ -2,7 +2,7 @@
   "evidence_version": 1,
   "observed_at_utc_date": "2026-12-05",
   "environment": "Cloud workspace with enforced restricted egress",
-  "probe_count": 24,
+  "probe_count": 27,
   "probes": [
     {
       "probe_id": "P01",
@@ -315,6 +315,45 @@
       "remote_ip_observed": null,
       "tls_established": false,
       "interpretation": "Reprobe do ambiente Cloud: proxy recusou o CONNECT antes de TLS; servidor Transferegov não foi observado."
+    },
+    {
+      "probe_id": "P25",
+      "source_id": "FED-03",
+      "url": "https://api-publica.transferegov.gestao.gov.br/parcerias/docs",
+      "attempted_at_utc_date": "2026-12-05",
+      "command": "curl --silent --show-error --verbose --max-time 15 --output /dev/null '<url>' 2><sanitized-stderr-file>",
+      "curl_exit_code": 56,
+      "error": "CONNECT tunnel failed, response 403",
+      "http_status": 0,
+      "remote_ip_observed": null,
+      "tls_established": false,
+      "interpretation": "Proxy do ambiente recusou CONNECT antes de TLS; servidor de origem não foi observado."
+    },
+    {
+      "probe_id": "P26",
+      "source_id": "FED-04",
+      "url": "https://api-publica.transferegov.gestao.gov.br/discricionarias/docs",
+      "attempted_at_utc_date": "2026-12-05",
+      "command": "curl --silent --show-error --verbose --max-time 15 --output /dev/null '<url>' 2><sanitized-stderr-file>",
+      "curl_exit_code": 56,
+      "error": "CONNECT tunnel failed, response 403",
+      "http_status": 0,
+      "remote_ip_observed": null,
+      "tls_established": false,
+      "interpretation": "Proxy do ambiente recusou CONNECT antes de TLS; servidor de origem não foi observado."
+    },
+    {
+      "probe_id": "P27",
+      "source_id": "FED-04",
+      "url": "https://api-publica.transferegov.gestao.gov.br/downloads",
+      "attempted_at_utc_date": "2026-12-05",
+      "command": "curl --silent --show-error --verbose --max-time 15 --output /dev/null '<url>' 2><sanitized-stderr-file>",
+      "curl_exit_code": 56,
+      "error": "CONNECT tunnel failed, response 403",
+      "http_status": 0,
+      "remote_ip_observed": null,
+      "tls_established": false,
+      "interpretation": "Proxy do ambiente recusou CONNECT antes de TLS; servidor de origem não foi observado."
     }
   ],
   "limitation": "HTTP 403 is the CONNECT proxy response; HTTP status 000 means no TLS/HTTP response was received from the origin."

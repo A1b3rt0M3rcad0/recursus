@@ -105,6 +105,26 @@ class DiscoveryFixtureRoundTripTests(unittest.TestCase):
             return value == "True"
         return value
 
+    def test_transferegov_api_and_csv_manifests_are_independent_unverified_candidates(self):
+        probes = validate_discovery.check_network_probe_catalog()
+        self.assertEqual(validate_discovery.check_transferegov_format_manifests(probes), 3)
+        fed03_api = self.sources_root / "FED-03/formats/api.json"
+        fed04_api = self.sources_root / "FED-04/formats/api.json"
+        fed04_csv = self.sources_root / "FED-04/formats/csv.json"
+        self.assertNotEqual(fed04_api, fed04_csv)
+        self.assertFalse(json.loads(fed03_api.read_text(encoding="utf-8"))["automatic_ingestion_enabled"])
+        self.assertFalse(json.loads(fed04_api.read_text(encoding="utf-8"))["automatic_ingestion_enabled"])
+        self.assertFalse(json.loads(fed04_csv.read_text(encoding="utf-8"))["automatic_ingestion_enabled"])
+
+    def test_transferegov_format_validator_rejects_enabled_ingestion(self):
+        path = self.sources_root / "FED-04/formats/csv.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["automatic_ingestion_enabled"] = True
+        source_manifest = json.loads((self.sources_root / "FED-04/manifest.json").read_text(encoding="utf-8"))
+        probes = validate_discovery.check_network_probe_catalog()
+        with self.assertRaisesRegex(ValueError, "cannot claim access or enable ingestion"):
+            validate_discovery.check_transferegov_format_manifest(manifest, path, source_manifest, probes)
+
     def test_each_candidate_fixture_round_trips_three_records_through_csv(self):
         manifests = sorted([
             *self.sources_root.glob("SC-*/manifest.json"),

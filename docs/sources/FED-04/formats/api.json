@@ -1,0 +1,40 @@
+{
+  "format_manifest_version": 1,
+  "source_id": "FED-04",
+  "format_id": "api",
+  "format_status": "UNVERIFIED_CANDIDATE",
+  "source_manifest": "../manifest.json",
+  "catalog_reference": {
+    "file": "docs/planning/recursos/contracts/fontes.json",
+    "entry_id": "FED-04",
+    "proposed_method": "api"
+  },
+  "documentation_urls": [
+    "https://api-publica.transferegov.gestao.gov.br/discricionarias/docs"
+  ],
+  "documentation_accessed_in_this_run": false,
+  "probe_ids": [
+    "P06",
+    "P26"
+  ],
+  "dataset_ids": [
+    "programas_discricionarias",
+    "propostas_discricionarias",
+    "metas_discricionarias",
+    "instrumentos_discricionarias"
+  ],
+  "request": {
+    "method": null,
+    "endpoint": null,
+    "filters": null,
+    "pagination": "UNKNOWN",
+    "authentication": "UNKNOWN",
+    "verified": false
+  },
+  "response": {
+    "payload_format": "UNKNOWN",
+    "schema_status": "UNVERIFIED",
+    "candidate_schema_source": "../manifest.json"
+  },
+  "automatic_ingestion_enabled": false
+}

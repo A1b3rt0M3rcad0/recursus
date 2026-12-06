@@ -11,6 +11,10 @@ EXPECTED = {
     "SC-01", "SC-02", "SC-03", "SC-04", "SC-05",
     "MUN-01", "MUN-02", "MUN-03",
 }
+EXPECTED_TRANSFEREGOV_FORMATS = {
+    "FED-03": {"api"},
+    "FED-04": {"api", "csv"},
+}
 REQUIRED_MANIFEST = {
     "manifest_version",
     "source_id",
@@ -221,6 +225,102 @@ def check_network_probe_catalog():
     return probes
 
 
+def check_transferegov_format_manifest(manifest, manifest_path, source_manifest, probes):
+    require_fields(manifest, {
+        "format_manifest_version", "source_id", "format_id", "format_status",
+        "source_manifest", "catalog_reference", "documentation_urls",
+        "documentation_accessed_in_this_run", "probe_ids", "dataset_ids",
+        "automatic_ingestion_enabled",
+    }, manifest_path)
+    source_id = manifest["source_id"]
+    format_id = manifest["format_id"]
+    if source_id not in EXPECTED_TRANSFEREGOV_FORMATS or format_id not in EXPECTED_TRANSFEREGOV_FORMATS[source_id]:
+        raise ValueError(f"{manifest_path}: unexpected Transferegov source/format pair")
+    if manifest_path.parent.name != "formats" or manifest_path.stem != format_id:
+        raise ValueError(f"{manifest_path}: each format needs its own named manifest")
+    if (manifest_path.parent / manifest["source_manifest"]).resolve() != (manifest_path.parent.parent / "manifest.json").resolve():
+        raise ValueError(f"{manifest_path}: source manifest reference must resolve to the source manifest")
+    if source_manifest["source_id"] != source_id:
+        raise ValueError(f"{manifest_path}: source manifest identity mismatch")
+    if manifest["format_status"] != "UNVERIFIED_CANDIDATE":
+        raise ValueError(f"{manifest_path}: source format must remain an unverified candidate")
+    if manifest["documentation_accessed_in_this_run"] is not False or manifest["automatic_ingestion_enabled"] is not False:
+        raise ValueError(f"{manifest_path}: unverified source formats cannot claim access or enable ingestion")
+
+    reference = manifest["catalog_reference"]
+    if reference.get("entry_id") != source_id or reference.get("proposed_method") != format_id:
+        raise ValueError(f"{manifest_path}: format catalog reference does not match its source/format")
+    catalog_method = source_manifest["catalog_reference"]["proposed_method"].split("/")
+    if format_id not in catalog_method:
+        raise ValueError(f"{manifest_path}: format is not proposed by the source catalog")
+
+    documentation_urls = manifest["documentation_urls"]
+    source_urls = {item["url"] for item in source_manifest["official_documentation"]}
+    if not documentation_urls or any(url not in source_urls for url in documentation_urls):
+        raise ValueError(f"{manifest_path}: format documentation must be listed in the source manifest")
+    dataset_methods = {
+        dataset["dataset_id"]: set(dataset["proposed_method"].split("/"))
+        for dataset in source_manifest["datasets"]
+    }
+    dataset_ids = manifest["dataset_ids"]
+    if not dataset_ids or len(set(dataset_ids)) != len(dataset_ids):
+        raise ValueError(f"{manifest_path}: format datasets must be a non-empty unique list")
+    if any(dataset_id not in dataset_methods or format_id not in dataset_methods[dataset_id] for dataset_id in dataset_ids):
+        raise ValueError(f"{manifest_path}: format datasets must support the declared source method")
+
+    if format_id == "api":
+        require_fields(manifest, {"request", "response"}, manifest_path)
+        require_fields(manifest["request"], {"endpoint", "filters", "pagination", "authentication", "verified"}, manifest_path)
+        require_fields(manifest["response"], {"payload_format", "schema_status", "candidate_schema_source"}, manifest_path)
+        if manifest["request"]["endpoint"] is not None or manifest["request"]["verified"] is not False:
+            raise ValueError(f"{manifest_path}: an unobserved API cannot claim a verified endpoint")
+        if manifest["request"]["pagination"] != "UNKNOWN" or manifest["request"]["authentication"] != "UNKNOWN":
+            raise ValueError(f"{manifest_path}: unobserved API requirements must remain unknown")
+        if manifest["response"]["payload_format"] != "UNKNOWN" or manifest["response"]["schema_status"] != "UNVERIFIED":
+            raise ValueError(f"{manifest_path}: unobserved API payload and schema must remain unknown")
+        schema_reference = manifest["response"]["candidate_schema_source"]
+    else:
+        require_fields(manifest, {"download", "candidate_schema_source", "candidate_schema_status"}, manifest_path)
+        require_fields(manifest["download"], {"url", "artifact_name", "header", "encoding", "delimiter", "verified"}, manifest_path)
+        download = manifest["download"]
+        if download["url"] is not None or download["verified"] is not False:
+            raise ValueError(f"{manifest_path}: an unobserved CSV download cannot claim a verified file")
+        if any(download[key] != "UNKNOWN" for key in ("header", "encoding", "delimiter")):
+            raise ValueError(f"{manifest_path}: unobserved CSV header/encoding/delimiter must remain unknown")
+        if manifest["candidate_schema_status"] != "UNVERIFIED":
+            raise ValueError(f"{manifest_path}: unobserved CSV schema must remain unverified")
+        schema_reference = manifest["candidate_schema_source"]
+    if (manifest_path.parent / schema_reference).resolve() != (manifest_path.parent.parent / "manifest.json").resolve():
+        raise ValueError(f"{manifest_path}: candidate schema must reference the source candidate manifest")
+
+    probe_ids = manifest["probe_ids"]
+    if not probe_ids:
+        raise ValueError(f"{manifest_path}: source format probes are required")
+    for probe_id in probe_ids:
+        probe = probes.get(probe_id)
+        if not probe or probe["source_id"] != source_id or probe["url"] not in documentation_urls:
+            raise ValueError(f"{manifest_path}: probe must match the source and documentation URL")
+        if probe["curl_exit_code"] != 56 or probe["http_status"] != 0 or probe["tls_established"] is not False:
+            raise ValueError(f"{manifest_path}: probe must record a proxy denial before origin TLS")
+    check_no_sensitive_keys(manifest, manifest_path)
+
+
+def check_transferegov_format_manifests(probes):
+    count = 0
+    for source_id, expected_formats in EXPECTED_TRANSFEREGOV_FORMATS.items():
+        source_path = ROOT / source_id / "manifest.json"
+        source_manifest = read_json(source_path)
+        format_dir = ROOT / source_id / "formats"
+        paths = sorted(format_dir.glob("*.json"))
+        found = {path.stem for path in paths}
+        if found != expected_formats:
+            raise ValueError(f"{format_dir}: expected independent format manifests {sorted(expected_formats)}, found {sorted(found)}")
+        for path in paths:
+            check_transferegov_format_manifest(read_json(path), path, source_manifest, probes)
+            count += 1
+    return count
+
+
 def check_private_sheet_manifest(manifest, manifest_path):
     if manifest["source_id"] != "MUN-03":
         return
@@ -317,9 +417,11 @@ def main():
 
     if seen != EXPECTED:
         raise ValueError(f"expected sources {sorted(EXPECTED)}, found {sorted(seen)}")
+    format_manifest_count = check_transferegov_format_manifests(probes)
     print(f"PASS: {len(seen)} manifests, {dataset_count} dataset candidates, {fixture_count} synthetic records")
     print("PASS: candidate field types match local fixtures; official schemas/endpoints remain unverified")
     print("PASS: every fixture is synthetic, has exactly 3 records, and contains no sensitive field keys")
+    print(f"PASS: {format_manifest_count} Transferegov API/CSV manifests remain independent, unverified candidates")
 
 
 if __name__ == "__main__":
