@@ -267,6 +267,9 @@ export function OverviewPage({ accessToken, onSignIn }: { accessToken: string; o
 
   if (summary.status === 'loading') return <LoadingPanel />;
   if (summary.status === 'error') return <ErrorPanel error={summary.error} onRetry={() => setRetry((value) => value + 1)} onSignIn={onSignIn} />;
+  if (amendments.status === 'error' && amendments.error instanceof ApiError && amendments.error.status === 401) {
+    return <ErrorPanel error={amendments.error} onRetry={() => setRetry((value) => value + 1)} onSignIn={onSignIn} />;
+  }
 
   const snapshot = summary.value;
   return (

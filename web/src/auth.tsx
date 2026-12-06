@@ -54,6 +54,7 @@ function createNonce(): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const manager = useMemo(configuredManager, []);
   const callbackUserPromise = useRef<Promise<User> | null>(null);
+  const signoutCallbackPromise = useRef<Promise<unknown> | null>(null);
   const [status, setStatus] = useState<AuthStatus>('checking');
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,7 +101,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         if (window.location.pathname === '/login' && window.location.search) {
-          await manager.signoutRedirectCallback();
+          signoutCallbackPromise.current ??= manager.signoutRedirectCallback();
+          await signoutCallbackPromise.current;
           window.history.replaceState({}, '', '/login');
           window.dispatchEvent(new PopStateEvent('popstate'));
         }

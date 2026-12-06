@@ -17,4 +17,9 @@ describe('dashboard filters in the URL', () => {
       municipality_ibge: '',
     })).toBe('?exercise_from=2025&exercise_to=2025&uf=SC');
   });
+
+  it('ignores malformed municipality codes already present in a URL', () => {
+    expect(filtersFromSearch('?uf=SC&municipality_ibge=42073')).toEqual({ uf: 'SC' });
+    expect(filtersFromSearch('?municipality_ibge=4207304')).toEqual({ municipality_ibge: '4207304' });
+  });
 });

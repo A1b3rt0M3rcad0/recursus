@@ -175,6 +175,23 @@ describe('OverviewPage', () => {
     expect(onSignIn).toHaveBeenCalledOnce();
   });
 
+  it('hides overview metrics if the amendment list returns 401', async () => {
+    const fetchStub = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), window.location.origin);
+      return url.pathname.endsWith('/summary')
+        ? new Response(JSON.stringify(summary), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : new Response('{}', { status: 401 });
+    });
+    vi.stubGlobal('fetch', fetchStub as unknown as typeof fetch);
+    const onSignIn = vi.fn();
+    render(<OverviewPage accessToken="expired-synthetic-token" onSignIn={onSignIn} />);
+
+    expect(await screen.findByRole('heading', { name: 'Não foi possível abrir o painel' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Indicadores financeiros' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar novamente' }));
+    expect(onSignIn).toHaveBeenCalledOnce();
+  });
+
   it('shows a permission-specific 403 without offering an ineffective retry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 403 })) as unknown as typeof fetch);
     render(<OverviewPage accessToken="synthetic-reader-token" onSignIn={vi.fn()} />);

@@ -32,6 +32,7 @@ export function filtersFromSearch(search: string): DashboardFilters {
 
     const value = values[0].trim();
     if (value !== '') filters[key] = value;
+    if (key === 'municipality_ibge' && !/^\d{7}$/.test(value)) delete filters[key];
   }
 
   return filters;

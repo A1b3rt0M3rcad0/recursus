@@ -186,9 +186,9 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
 .button:active:not(:disabled) { transform: translateY(1px); }
 .button--primary { color: #fffdf8; background: var(--rust-dark); }
 .button--primary:hover:not(:disabled) { background: #55220d; }
-.button--secondary { border-color: #b6956d; color: #572c14; background: #f6e8d5; }
+.button--secondary { border-color: #756049; color: #572c14; background: #f6e8d5; }
 .button--secondary:hover { border-color: var(--rust); background: #f1dcc2; }
-.button--quiet { border-color: #c7bba9; color: #493b2c; background: transparent; }
+.button--quiet { border-color: #756858; color: #493b2c; background: transparent; }
 .button--quiet:hover { border-color: #817361; background: #f2ede4; }
 .button:disabled { cursor: not-allowed; opacity: 0.55; }
 .filter-reset, .filter-submit { white-space: nowrap; }

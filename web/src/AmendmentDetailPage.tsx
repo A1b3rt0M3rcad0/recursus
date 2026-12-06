@@ -11,6 +11,7 @@ function showField(value: string | null | undefined): string {
 
 export function AmendmentDetailPage({ amendmentId, accessToken, onSignIn }: { amendmentId: string; accessToken: string; onSignIn: () => void }) {
   const [data, setData] = useState<Resource<AmendmentDetailResponse>>({ status: 'loading' });
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -19,13 +20,14 @@ export function AmendmentDetailPage({ amendmentId, accessToken, onSignIn }: { am
       .then((value) => setData({ status: 'ready', value }))
       .catch((error: unknown) => { if (!controller.signal.aborted) setData({ status: 'error', error }); });
     return () => controller.abort();
-  }, [accessToken, amendmentId]);
+  }, [accessToken, amendmentId, retry]);
 
   const backToList = `/amendments${filtersToSearch(filtersFromSearch(window.location.search))}`;
   if (data.status === 'loading') return <section className="state-panel" aria-busy="true" aria-live="polite"><span className="loading-dot" aria-hidden="true" />Carregando detalhes…</section>;
   if (data.status === 'error') {
     const status = data.error instanceof ApiError ? data.error.status : 0;
-    return <section className="state-panel state-panel--error" role="alert"><div><p className="section-kicker">Detalhe indisponível</p><h1>Não foi possível abrir esta emenda</h1><p>{status === 401 ? 'Sua sessão expirou. Entre novamente para consultar os dados.' : status === 403 ? 'Seu perfil não tem acesso a este recorte.' : 'O registro não está disponível ou a consulta falhou.'}</p></div>{status === 401 && <button className="button button--primary" onClick={onSignIn}>Entrar novamente</button>}<a className="text-link" href={backToList}>Voltar para a lista</a></section>;
+    const retryable = status === 0 || [408, 425, 429, 500, 502, 503, 504].includes(status);
+    return <section className="state-panel state-panel--error" role="alert"><div><p className="section-kicker">Detalhe indisponível</p><h1>Não foi possível abrir esta emenda</h1><p>{status === 401 ? 'Sua sessão expirou. Entre novamente para consultar os dados.' : status === 403 ? 'Seu perfil não tem acesso a este recorte.' : 'O registro não está disponível ou a consulta falhou.'}</p></div>{status === 401 && <button className="button button--primary" onClick={onSignIn}>Entrar novamente</button>}{retryable && <button className="button button--primary" onClick={() => setRetry((value) => value + 1)}>Tentar novamente</button>}<a className="text-link" href={backToList}>Voltar para a lista</a></section>;
   }
 
   const { item, as_of: asOf } = data.value;
