@@ -109,14 +109,14 @@ func TestSC02ActualValidatorManualImportPreviewAndCommit(t *testing.T) {
 		MappingVersion: "sc02-execution-candidate-v1", EntityType: "financial_event",
 		StateCandidate: &applicationSources.StateCandidateImportOptions{
 			Exercise: 2025, LayoutVersion: "candidate-v1", Encoding: "utf-8", Delimiter: ";", HeaderRow: 1,
-			DecimalSeparator: ",", ThousandsSeparator: ".", DateLayouts: []string{"2006-01-02"}, ObservedAt: observedAt,
+			DecimalSeparator: ",", ThousandsSeparator: ".", DateLayouts: []string{"02/01/2006"}, ObservedAt: observedAt,
 		},
 		Parser: ingest.Options{
 			Encoding: "utf-8", Delimiter: ";", HeaderRow: 1, ExternalKeyColumn: "execution_document_id", ObservedAt: observedAt,
 			Columns: map[string]ingest.FieldMapping{
 				"execution_document_id": {Target: "execution_document_id", Type: "identifier", Required: true},
 				"execution_stage":       {Target: "execution_stage", Type: "string", Required: true},
-				"event_date":            {Target: "event_date", Type: "date", Required: true, DateLayouts: []string{"2006-01-02"}},
+				"event_date":            {Target: "event_date", Type: "date", Required: true, DateLayouts: []string{"02/01/2006"}},
 				"amount_brl":            {Target: "amount_brl", Type: "money", Required: true},
 			},
 		},
@@ -125,9 +125,9 @@ func TestSC02ActualValidatorManualImportPreviewAndCommit(t *testing.T) {
 		ResponseMetadata: json.RawMessage(`{}`),
 	}
 	content := "exercise;execution_document_id;amendment_code;execution_stage;event_date;beneficiary_label;amount_brl\n" +
-		"2025;000042;000007;empenho;2025-02-01;Org;100,00\n" +
-		"2025;000042;000007;liquidação;2025-03-01;Org;90,00\n" +
-		"2025;000042;000007;pagamento;2025-04-01;Org;80,00\n"
+		"2025;000042;000007;empenho;03/04/2025;Org;100,00\n" +
+		"2025;000042;000007;liquidação;04/05/2025;Org;90,00\n" +
+		"2025;000042;000007;pagamento;05/06/2025;Org;80,00\n"
 	preview, err := service.PreviewManualImport(context.Background(), operator, tenantID, "SC-02", datasetID,
 		input, "text/csv", strings.NewReader(content), audit.Event{})
 	if err != nil {
@@ -143,8 +143,9 @@ func TestSC02ActualValidatorManualImportPreviewAndCommit(t *testing.T) {
 		if err := json.Unmarshal(rows[index].Fields, &fields); err != nil {
 			t.Fatal(err)
 		}
+		wantDate := []string{"2025-04-03", "2025-05-04", "2025-06-05"}[index]
 		if rows[index].Status != "accepted" || !rows[index].ObservedAt.Equal(observedAt) ||
-			!strings.HasPrefix(rows[index].ExternalKey, "2025:000042:") || fields["execution_stage"] != stage || fields["event_date"] == "" {
+			!strings.HasPrefix(rows[index].ExternalKey, "2025:000042:") || fields["execution_stage"] != stage || fields["event_date"] != wantDate {
 			t.Fatalf("actual SC-02 adapter output did not survive preview: row=%#v fields=%#v", rows[index], fields)
 		}
 		if _, exists := keys[rows[index].ExternalKey]; exists {
@@ -163,6 +164,57 @@ func TestSC02ActualValidatorManualImportPreviewAndCommit(t *testing.T) {
 	committed, err := service.CommitManualImport(context.Background(), operator, tenantID, preview.ID, audit.Event{})
 	if err != nil || committed.Status != "committed" || committed.PublishedCount != 3 {
 		t.Fatalf("actual SC-02 candidate preview commit = %#v, error = %v", committed, err)
+	}
+}
+
+func TestSC02ActualValidatorRejectsConflictingDateLayouts(t *testing.T) {
+	const tenantID = "11111111-1111-4111-8111-111111111111"
+	const datasetID = "execucao_orcamentaria"
+	manifest := domainsources.DatasetManifest{
+		SourceID: "SC-02", DatasetID: datasetID, AdapterVersion: "candidate-v1", SchemaVersion: "v1",
+		AuthRef: "none", Coverage: json.RawMessage(`{"status":"not_verified"}`), PaginationType: "manual",
+		Cadence: "manual", Keys: []string{"external_key"}, SourceTimezone: "UTC", License: "unknown",
+		Visibility: domainsources.VisibilityPrivate,
+	}
+	repository := &stateCandidateTestRepository{
+		datasets: map[string]domainsources.Dataset{"SC-02:" + datasetID: {DatasetManifest: manifest, Name: "SC-02 execution candidate"}},
+		imports:  make(map[string]domainsources.ManualImport),
+		rows:     make(map[string][]domainsources.ManualImportRow),
+	}
+	blobStore, err := filesystem.NewArtifactStore(filepath.Join(t.TempDir(), "raw"), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := applicationSources.NewServiceWithStateCandidateValidator(repository, blobStore, stateCandidateImportValidator{})
+	operator := authorization.Principal{
+		Subject: "r016-date-layout-mismatch-test", ActorType: authorization.ActorUser, TenantIDs: []string{tenantID},
+		Roles: []authorization.Role{authorization.RoleSourceOperator}, Scopes: []string{authorization.ScopeSourceSync},
+	}
+	observedAt := time.Date(2026, 12, 5, 15, 30, 0, 0, time.UTC)
+	input := applicationSources.ManualImportInput{
+		MappingVersion: "sc02-execution-candidate-v1", EntityType: "financial_event",
+		StateCandidate: &applicationSources.StateCandidateImportOptions{
+			Exercise: 2025, LayoutVersion: "candidate-v1", Encoding: "utf-8", Delimiter: ";", HeaderRow: 1,
+			DecimalSeparator: ",", ThousandsSeparator: ".", DateLayouts: []string{"02/01/2006"}, ObservedAt: observedAt,
+		},
+		Parser: ingest.Options{
+			Encoding: "utf-8", Delimiter: ";", HeaderRow: 1, ExternalKeyColumn: "execution_document_id", ObservedAt: observedAt,
+			Columns: map[string]ingest.FieldMapping{
+				"execution_document_id": {Target: "execution_document_id", Type: "identifier", Required: true},
+				"event_date":            {Target: "event_date", Type: "date", Required: true, DateLayouts: []string{"01/02/2006"}},
+				"amount_brl":            {Target: "amount_brl", Type: "money", Required: true},
+			},
+		},
+		Metadata:         json.RawMessage(`{"sample_kind":"synthetic"}`),
+		Coverage:         json.RawMessage(`{"exercise":2025,"verified":false}`),
+		ResponseMetadata: json.RawMessage(`{}`),
+	}
+	content := "exercise;execution_document_id;amendment_code;execution_stage;event_date;beneficiary_label;amount_brl\n" +
+		"2025;000042;000007;empenho;03/04/2025;Org;100,00\n"
+	_, err = service.PreviewManualImport(context.Background(), operator, tenantID, "SC-02", datasetID,
+		input, "text/csv", strings.NewReader(content), audit.Event{})
+	if !errors.Is(err, domainsources.ErrInvalid) || len(repository.imports) != 0 {
+		t.Fatalf("conflicting preflight and parser date layouts error=%v stored imports=%d", err, len(repository.imports))
 	}
 }
 

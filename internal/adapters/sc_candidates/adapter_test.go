@@ -3,6 +3,7 @@ package sc_candidates_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -129,14 +130,53 @@ func TestSCAdapterRejectsSchemaExerciseAmountAndStageDrift(t *testing.T) {
 }
 
 func TestSC01OrphansUseExactInstrumentCodes(t *testing.T) {
-	parents := []sc_candidates.Record{{DatasetID: "transferencias_instrumentos", ExternalKey: "2024:001", SourceFields: map[string]string{"instrument_code": "2024TE001"}}}
+	parents := []sc_candidates.Record{{Exercise: 2024, DatasetID: "transferencias_instrumentos", ExternalKey: "2024:001", SourceFields: map[string]string{"instrument_code": "2024TE001"}}}
 	children := []sc_candidates.Record{
-		{DatasetID: "repasses_eventos", ExternalKey: "2024:2024TE001:E1", SourceFields: map[string]string{"instrument_code": "2024TE001"}},
-		{DatasetID: "repasses_eventos", ExternalKey: "2024:2024TE002:E2", SourceFields: map[string]string{"instrument_code": "2024TE002"}},
+		{Exercise: 2024, DatasetID: "repasses_eventos", ExternalKey: "2024:2024TE001:E1", SourceFields: map[string]string{"instrument_code": "2024TE001"}},
+		{Exercise: 2024, DatasetID: "repasses_eventos", ExternalKey: "2024:2024TE002:E2", SourceFields: map[string]string{"instrument_code": "2024TE002"}},
+		{Exercise: 2023, DatasetID: "repasses_eventos", ExternalKey: "2023:2024TE001:E0", SourceFields: map[string]string{"instrument_code": "2024TE001"}},
 	}
 	orphans := sc_candidates.FindOrphans(children, parents, "instrument_code", "instrument_code")
-	if len(orphans) != 1 || orphans[0].UnresolvedKey != "2024TE002" {
+	if len(orphans) != 2 || orphans[0].UnresolvedKey != "2024TE001" || orphans[0].ExternalKey != "2023:2024TE001:E0" ||
+		orphans[1].UnresolvedKey != "2024TE002" || orphans[1].ExternalKey != "2024:2024TE002:E2" {
 		t.Fatalf("orphan report = %#v", orphans)
+	}
+}
+
+func TestSCAdaptersEnforceColumnLimitBeforeParsingRecords(t *testing.T) {
+	fields := make([]string, sc_candidates.MaximumColumns)
+	types := make(map[string]string, sc_candidates.MaximumColumns)
+	values := make([]string, sc_candidates.MaximumColumns)
+	for index := range fields {
+		fields[index] = fmt.Sprintf("field%04d", index)
+		types[fields[index]] = "string"
+		values[index] = "x"
+	}
+	contract := sc_candidates.Contract{
+		SourceID: "SC-01", DatasetID: "test", CandidateEntityType: "test", LayoutVersion: "candidate-v1",
+		CandidateFields: fields, CandidateTypes: types, KeyFields: []string{fields[0]},
+	}
+	validCSV := strings.Join(fields, ";") + "\n" + strings.Join(values, ";") + "\n"
+	if summary, err := sc_candidates.StreamCSV(context.Background(), contract, strings.NewReader(validCSV), options(2026), func(sc_candidates.Record) error { return nil }); err != nil || summary.Rows != 1 {
+		t.Fatalf("maximum supported column count summary=%#v error=%v", summary, err)
+	}
+	tooManyValues := append(append([]string(nil), values...), "x")
+	emitted := 0
+	if _, err := sc_candidates.StreamCSV(context.Background(), contract,
+		strings.NewReader(strings.Join(fields, ";")+"\n"+strings.Join(tooManyValues, ";")+"\n"), options(2026), func(sc_candidates.Record) error {
+			emitted++
+			return nil
+		}); !errors.Is(err, sc_candidates.ErrInvalidInput) || emitted != 0 {
+		t.Fatalf("row column overflow error=%v emitted=%d", err, emitted)
+	}
+	tooManyFields := append(append([]string(nil), fields...), "extra")
+	maliciousCSV := strings.Join(tooManyFields, ";") + "\n" + strings.Join(append(values, "x"), ";") + "\n"
+	emitted = 0
+	if _, err := sc_candidates.StreamCSV(context.Background(), contract, strings.NewReader(maliciousCSV), options(2026), func(sc_candidates.Record) error {
+		emitted++
+		return nil
+	}); !errors.Is(err, sc_candidates.ErrInvalidInput) || emitted != 0 {
+		t.Fatalf("column overflow error=%v emitted=%d", err, emitted)
 	}
 }
 

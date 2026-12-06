@@ -113,7 +113,10 @@ func StreamCSV(ctx context.Context, contract Contract, input io.Reader, options 
 	}
 	options = defaults(options)
 	decoded := decodeReader(input, options.Encoding, options.MaxBytes)
-	limitedRecords := &recordLimitReader{reader: decoded, delimiter: byte(options.Delimiter), maxBytes: MaximumRowBytes, fieldStart: true}
+	limitedRecords := &recordLimitReader{
+		reader: decoded, delimiter: byte(options.Delimiter), maxBytes: MaximumRowBytes,
+		recordFields: 1, fieldStart: true,
+	}
 	reader := csv.NewReader(limitedRecords)
 	reader.Comma = options.Delimiter
 	reader.FieldsPerRecord = -1
@@ -198,10 +201,14 @@ func StreamCSV(ctx context.Context, contract Contract, input io.Reader, options 
 }
 
 func FindOrphans(children, parents []Record, childField, parentField string) []Orphan {
-	parentKeys := make(map[string]struct{}, len(parents))
+	type relationshipKey struct {
+		exercise int
+		value    string
+	}
+	parentKeys := make(map[relationshipKey]struct{}, len(parents))
 	for _, parent := range parents {
 		if value := strings.TrimSpace(parent.SourceFields[parentField]); value != "" {
-			parentKeys[value] = struct{}{}
+			parentKeys[relationshipKey{exercise: parent.Exercise, value: value}] = struct{}{}
 		}
 	}
 	result := make([]Orphan, 0)
@@ -210,7 +217,7 @@ func FindOrphans(children, parents []Record, childField, parentField string) []O
 		if key == "" {
 			continue
 		}
-		if _, found := parentKeys[key]; !found {
+		if _, found := parentKeys[relationshipKey{exercise: child.Exercise, value: key}]; !found {
 			result = append(result, Orphan{DatasetID: child.DatasetID, ExternalKey: child.ExternalKey,
 				Relationship: childField + " -> " + parentField, UnresolvedKey: key})
 		}
@@ -394,14 +401,15 @@ func (reader *maxBytesReader) Read(buffer []byte) (int, error) {
 }
 
 type recordLimitReader struct {
-	reader      io.Reader
-	delimiter   byte
-	maxBytes    int
-	recordBytes int
-	fieldStart  bool
-	inQuotes    bool
-	quoteSeen   bool
-	terminal    error
+	reader       io.Reader
+	delimiter    byte
+	maxBytes     int
+	recordBytes  int
+	recordFields int
+	fieldStart   bool
+	inQuotes     bool
+	quoteSeen    bool
+	terminal     error
 }
 
 func (reader *recordLimitReader) Read(buffer []byte) (int, error) {
@@ -447,8 +455,15 @@ func (reader *recordLimitReader) Read(buffer []byte) (int, error) {
 		}
 		if value == '\n' {
 			reader.recordBytes = 0
+			reader.recordFields = 1
 			reader.fieldStart = true
 			continue
+		}
+		if value == reader.delimiter {
+			if reader.recordFields >= MaximumColumns {
+				return reader.exceeded(index)
+			}
+			reader.recordFields++
 		}
 		if !reader.addRecordByte() {
 			return reader.exceeded(index)

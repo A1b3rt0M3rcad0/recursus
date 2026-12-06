@@ -99,6 +99,23 @@ func validStateCandidateOptions(options StateCandidateImportOptions) bool {
 	return true
 }
 
+func candidateDateLayoutsMatch(columns map[string]ingest.FieldMapping, candidateLayouts []string) bool {
+	for _, mapping := range columns {
+		if mapping.Type != "date" {
+			continue
+		}
+		if len(mapping.DateLayouts) != len(candidateLayouts) {
+			return false
+		}
+		for index, layout := range mapping.DateLayouts {
+			if layout != candidateLayouts[index] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func validStateCandidatePreflight(result StateCandidatePreflight, sourceID, datasetID string, options StateCandidateImportOptions) bool {
 	if result.SourceID != sourceID || result.DatasetID != datasetID || result.Exercise != options.Exercise ||
 		result.LayoutVersion != options.LayoutVersion || result.Rows < 1 || result.Rows > 10000 ||
@@ -174,7 +191,8 @@ func (service Service) PreviewManualImport(
 		}
 		if input.Parser.HeaderRow != 0 && input.Parser.HeaderRow != candidateHeaderRow ||
 			!strings.EqualFold(strings.TrimSpace(input.Parser.Encoding), strings.TrimSpace(input.StateCandidate.Encoding)) ||
-			input.Parser.Delimiter != input.StateCandidate.Delimiter {
+			input.Parser.Delimiter != input.StateCandidate.Delimiter ||
+			!candidateDateLayoutsMatch(input.Parser.Columns, input.StateCandidate.DateLayouts) {
 			return domainsources.ManualImport{}, domainsources.ErrInvalid
 		}
 		input.StateCandidate.HeaderRow = candidateHeaderRow
