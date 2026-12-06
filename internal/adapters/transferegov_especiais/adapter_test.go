@@ -126,6 +126,33 @@ func TestStreamJSONRecordsRejectsInvalidUTF8BeforeMapping(t *testing.T) {
 	}
 }
 
+func TestStreamJSONRecordsRejectsUnpairedJSONSurrogatesBeforeMapping(t *testing.T) {
+	for _, input := range []string{
+		`[{"action_plan_id":"\uD800","amendment_code":"000051","planned_amount_brl":1}]`,
+		`[{"action_plan_id":"\uDC00","amendment_code":"000051","planned_amount_brl":1}]`,
+		`[{"action_plan_id":"\uD800\u0041","amendment_code":"000051","planned_amount_brl":1}]`,
+	} {
+		emitted := 0
+		_, err := StreamJSONRecords(context.Background(), DatasetActionPlans, strings.NewReader(input), JSONOptions{}, func(Record) error {
+			emitted++
+			return nil
+		})
+		if !errors.Is(err, ErrInvalidInput) || emitted != 0 {
+			t.Fatalf("unpaired JSON surrogate must be rejected before mapping: input=%s emitted=%d err=%v", input, emitted, err)
+		}
+	}
+
+	var actionPlanID string
+	_, err := StreamJSONRecords(context.Background(), DatasetActionPlans, strings.NewReader(
+		`[{"action_plan_id":"\uD83D\uDE80","amendment_code":"000051","planned_amount_brl":1}]`), JSONOptions{}, func(record Record) error {
+		actionPlanID = record.SourceFields["action_plan_id"]
+		return nil
+	})
+	if err != nil || actionPlanID != "🚀" {
+		t.Fatalf("valid surrogate pair was not preserved: action_plan_id=%q err=%v", actionPlanID, err)
+	}
+}
+
 func TestStreamJSONRecordsRejectsCandidateTypeMismatches(t *testing.T) {
 	for _, test := range []struct {
 		name    string

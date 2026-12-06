@@ -189,6 +189,9 @@ func StreamJSONRecords(ctx context.Context, datasetID string, input io.Reader, o
 	if !utf8.Valid(payload) {
 		return ImportSummary{}, ErrInvalidInput
 	}
+	if !validJSONStringSurrogatePairs(payload) {
+		return ImportSummary{}, ErrInvalidInput
+	}
 	pageNumber := options.PageNumber
 	if pageNumber == 0 {
 		pageNumber = 1
@@ -414,6 +417,56 @@ func decodeCandidateObject(raw json.RawMessage, candidateTypes map[string]candid
 		return nil, ErrInvalidRecord
 	}
 	return fields, nil
+}
+
+func validJSONStringSurrogatePairs(payload []byte) bool {
+	inString := false
+	for index := 0; index < len(payload); index++ {
+		switch payload[index] {
+		case '"':
+			inString = !inString
+		case '\\':
+			if !inString {
+				continue
+			}
+			if index+1 >= len(payload) {
+				return false
+			}
+			if payload[index+1] != 'u' {
+				index++
+				continue
+			}
+			unit, ok := jsonUnicodeEscapeUnit(payload, index)
+			if !ok {
+				return false
+			}
+			switch {
+			case unit >= 0xD800 && unit <= 0xDBFF:
+				nextIndex := index + 6
+				nextUnit, ok := jsonUnicodeEscapeUnit(payload, nextIndex)
+				if !ok || nextUnit < 0xDC00 || nextUnit > 0xDFFF {
+					return false
+				}
+				index = nextIndex + 5
+			case unit >= 0xDC00 && unit <= 0xDFFF:
+				return false
+			default:
+				index += 5
+			}
+		}
+	}
+	return true
+}
+
+func jsonUnicodeEscapeUnit(payload []byte, index int) (uint16, bool) {
+	if index+6 > len(payload) || payload[index] != '\\' || payload[index+1] != 'u' {
+		return 0, false
+	}
+	value, err := strconv.ParseUint(string(payload[index+2:index+6]), 16, 16)
+	if err != nil {
+		return 0, false
+	}
+	return uint16(value), true
 }
 
 func candidateValueMatches(value any, expected candidateFieldType) bool {

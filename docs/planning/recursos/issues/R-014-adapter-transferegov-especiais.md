@@ -18,7 +18,7 @@ FED-02, emendas/planos/repasses, relacionamentos e eventos; filtros e cursor rea
 
 ## Implementação
 - [x] **I01 — Preparação:** base `ccef8e8c40b7c75b17dc5c2419f29f6e3384efb8`; dependências #4, #10 e #14 fechadas; branch `feat/R-014-transferencias-especiais`; worktree `/workspace/recursos-wt-R-014`; contratos/cobertura desconhecida e gates da fonte registrados. Project v2 não está acessível nesta sessão.
-- [ ] **I02 —** Importador lê e valida a cadeia completa `Link`, com staging e limites de páginas, bytes e registros; worker/core exige autorização/schema/licença/cobertura e catálogo verificados. A capability pública `source_operator` da R-013 está integrada em `ad80591db6857d540674571b0f0b3f1548f6d36e`. Endpoint, filtro, cursor/watermark, paginação real e recorte autorizado seguem sem prova oficial (P04/P24 CONNECT 403 antes de TLS), portanto I02 permanece aberto.
+- [ ] **I02 —** Importador lê e valida a cadeia completa `Link`, rejeita `rel=next` com destino malformado e só publica após staging, respeitando limites de páginas, bytes e registros; worker/core exige autorização/schema/licença/cobertura e catálogo verificados. A capability pública `source_operator` da R-013 está integrada em `ad80591db6857d540674571b0f0b3f1548f6d36e`. Endpoint, filtro, cursor/watermark, paginação real e recorte autorizado seguem sem prova oficial (P04/P24 CONNECT 403 antes de TLS), portanto I02 permanece aberto.
 - [x] **I03 —** Mapeamento candidato dos cinco datasets, valores em BRL exatos e separados, IDs/referências textuais, locator por página/linha, URL sanitizada e metadata ETag/Last-Modified. Schema e semântica reais seguem sem verificação.
 - [ ] **I04 —** `ReconcileReferences` preserva links e só classifica linked/orphaned/ambiguous com dois manifests verificados e completos; não persiste o relatório nem lê snapshots FED-01/FED-02 do core. A conciliação operacional permanece pendente.
 
@@ -31,7 +31,7 @@ FED-02, emendas/planos/repasses, relacionamentos e eventos; filtros e cursor rea
 
 ## Testes específicos
 - [x] **T01 —** Testes sintéticos do parser, coleção paginada, importador/core e handler; comandos e resultados em `Execução e evidências`.
-- [x] **T02 —** Falha de página posterior sem publicação, ciclo de cursor, limites globais, filtro/path inseguros, status/retry sanitizados, publicação idempotente, tenant inválido e snapshots incompletos/ambíguos cobertos. Smoke oficial segue separado e não executado.
+- [x] **T02 —** Falha de página posterior e `rel=next` malformado sem publicação, ciclo de cursor, limites globais, filtro/path inseguros, status/retry sanitizados, publicação idempotente, tenant inválido, snapshots incompletos/ambíguos e escapes JSON surrogate sem par cobertos. Smoke oficial segue separado e não executado.
 
 Contrato por endpoint, parcelas, duplicação CGU, checkpoint.
 
@@ -74,3 +74,6 @@ Tickets posteriores, alterações em sistemas externos não autorizadas e qualqu
 - Os testes usam apenas fixtures/HTTP sintéticos; nenhum endpoint ou payload do Transferegov foi consultado.
 - `python3 scripts/harness.py doctor`: falha: fontes e ferramentas do harness ausentes. `python3 scripts/harness.py bootstrap`: falha antes de instalar por falta de Rust/Cargo >=1.91. Graphify/Ponytail locais não disponíveis; pesquisa foi delimitada por `rg` e arquivos originais.
 - P04/P24: CONNECT 403 do proxy antes de TLS, sem resposta observável do host Transferegov. S01, schema, licença, filtros e coverage oficiais continuam pendentes.
+- A revisão independente Q01 no HEAD `d2678827a4025fb6e7e35a9c935e7b8fce79671e` identificou dois riscos de integridade: `rel="next"` com destino sem `<...>` era tratado como fim da cadeia; e `encoding/json` substitui escape surrogate sem par por U+FFFD apesar de UTF-8 válido. As correções são implementadas no código candidato: detectar a relação antes de validar o alvo, rejeitar paginação malformada e validar pares surrogate antes do decode.
+- Regressões adicionadas: `TestImporterRejectsMalformedNextLinkWithoutPublishing` verifica duas páginas e zero batches quando o segundo `rel=next` tem destino malformado; `TestStreamJSONRecordsRejectsUnpairedJSONSurrogatesBeforeMapping` cobre surrogates alto/baixo sem par, zero registros emitidos e par válido preservado.
+- Revalidação local das alterações Q01: testes dos pacotes `internal/adapters/transferegov_especiais` e `internal/application/fed02`, suíte `go test ./...`, `go vet ./cmd/... ./internal/...` e `go build ./cmd/...` executados em Go 1.27.4 Alpine; CI hospedada e revisões Q01/Q02 do novo HEAD ainda serão renovadas.

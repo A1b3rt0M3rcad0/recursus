@@ -490,11 +490,16 @@ func nextPageCursor(headers []string, current *url.URL) (string, error) {
 		for _, link := range splitLinkHeader(header) {
 			left := strings.IndexByte(link, '<')
 			right := strings.IndexByte(link, '>')
-			if left < 0 || right <= left {
-				continue
+			parameterStart := strings.IndexByte(link, ';')
+			if left >= 0 && right > left {
+				parameterStart = right + 1
 			}
 			relationIsNext := false
-			for _, parameter := range strings.Split(link[right+1:], ";") {
+			parameters := ""
+			if parameterStart >= 0 {
+				parameters = link[parameterStart:]
+			}
+			for _, parameter := range strings.Split(parameters, ";") {
 				name, value, found := strings.Cut(strings.TrimSpace(parameter), "=")
 				if !found || !strings.EqualFold(name, "rel") {
 					continue
@@ -507,6 +512,9 @@ func nextPageCursor(headers []string, current *url.URL) (string, error) {
 			}
 			if !relationIsNext {
 				continue
+			}
+			if left < 0 || right <= left || strings.TrimSpace(link[:left]) != "" {
+				return "", ErrInvalidPagination
 			}
 			target, err := url.Parse(link[left+1 : right])
 			if err != nil {

@@ -145,6 +145,30 @@ func TestImporterDoesNotPublishWhenLaterPageFails(t *testing.T) {
 	}
 }
 
+func TestImporterRejectsMalformedNextLinkWithoutPublishing(t *testing.T) {
+	requests := 0
+	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
+		requests++
+		headers := http.Header{}
+		if requests == 1 {
+			headers.Set("Link", `</api/v1/plans?page=2>; rel="next"`)
+		} else {
+			headers.Set("Link", `bad-url; rel="next"`)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: headers,
+			Body: io.NopCloser(strings.NewReader(`[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := &fakeSource{}
+	importer := Importer{Source: source, TenantID: testTenantID}
+	_, err = importer.ImportAPI(context.Background(), client, transferegov.DatasetActionPlans, "/api/v1/plans", nil, transferegov.APICollectionOptions{})
+	if !errors.Is(err, transferegov.ErrInvalidPagination) || len(source.calls) != 0 || requests != 2 {
+		t.Fatalf("malformed next link was accepted or partial pages were published: err=%v calls=%d requests=%d", err, len(source.calls), requests)
+	}
+}
+
 func TestImporterSanitizesCoreFailureAndRequiresTenant(t *testing.T) {
 	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
