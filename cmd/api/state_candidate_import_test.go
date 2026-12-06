@@ -269,7 +269,7 @@ func TestSC03ALESCCandidateManualImportPreviewAndCommit(t *testing.T) {
 		badInput, "text/csv", strings.NewReader(content), audit.Event{}); !errors.Is(err, domainsources.ErrInvalid) || len(badRepository.imports) != 0 {
 		t.Fatalf("incomplete ALESC parser mapping error=%v stored imports=%d, want rejection", err, len(badRepository.imports))
 	}
-	for _, filterKey := range []string{"oauth_code", "code", "key", "sig", "auth", "client_auth", "signature", "session", "sessionid", "sid", "PHPSESSID", "access_key", "bearer", "jwt", "chave", "chave-api-dados", "oauth", "subscription_key", "client_key", "consumer_key", "app_key", "signing_key", "passphrase"} {
+	for _, filterKey := range []string{"oauth_code", "code", "key", "sig", "auth", "client_auth", "signature", "session", "sessionid", "sid", "PHPSESSID", "access_key", "bearer", "jwt", "chave", "chave-api-dados", "oauth", "subscription_key", "client_key", "consumer_key", "app_key", "signing_key", "passphrase", " api_key "} {
 		unsafeFiltersInput := stateEvidenceManualInput(observedAt, columns, "amendment_code", "sc03-alesc-candidate-v1")
 		unsafeFiltersInput.StateCandidate.Provenance.Filters = map[string]string{filterKey: "synthetic"}
 		if _, err := badService.PreviewManualImport(context.Background(), operator, tenantID, "SC-03", datasetID,

@@ -99,6 +99,7 @@ func TestCandidateParserRejectsCredentialedOrFragmentDocumentURLs(t *testing.T) 
 		"https://example.gov/ato.pdf?app_key=synthetic",
 		"https://example.gov/ato.pdf?signing_key=synthetic",
 		"https://example.gov/ato.pdf?passphrase=synthetic",
+		"https://example.gov/ato.pdf?%20api_key%20=synthetic",
 		"https://example.gov/ato.pdf?code=synthetic",
 	} {
 		t.Run(documentURL, func(t *testing.T) {
@@ -129,7 +130,7 @@ func TestCandidateParserRejectsCredentialedOrFragmentDocumentURLs(t *testing.T) 
 	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
 		t.Fatalf("auth code document provenance query error = %v", err)
 	}
-	for _, filterKey := range []string{"oauth_code", "code", "key", "sig", "auth", "client_auth", "signature", "session", "sessionid", "sid", "PHPSESSID", "access_key", "bearer", "jwt", "chave", "chave-api-dados", "oauth", "subscription_key", "client_key", "consumer_key", "app_key", "signing_key", "passphrase"} {
+	for _, filterKey := range []string{"oauth_code", "code", "key", "sig", "auth", "client_auth", "signature", "session", "sessionid", "sid", "PHPSESSID", "access_key", "bearer", "jwt", "chave", "chave-api-dados", "oauth", "subscription_key", "client_key", "consumer_key", "app_key", "signing_key", "passphrase", " api_key "} {
 		options = candidateOptions()
 		options.Provenance.Filters = map[string]string{filterKey: "synthetic"}
 		if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {

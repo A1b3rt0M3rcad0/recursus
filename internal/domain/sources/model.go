@@ -337,7 +337,7 @@ func SafeEvidenceURL(value string) bool {
 
 // HasSensitiveCredentialKey detects key names that commonly carry secrets.
 func HasSensitiveCredentialKey(value string) bool {
-	normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "", ".", "").Replace(value))
+	normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "", ".", "").Replace(strings.TrimSpace(value)))
 	if normalized == "auth" || strings.HasSuffix(normalized, "auth") || normalized == "key" || normalized == "chave" ||
 		normalized == "sig" || normalized == "code" || normalized == "sid" {
 		return true

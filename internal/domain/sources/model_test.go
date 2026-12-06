@@ -38,7 +38,7 @@ func TestDataSourceRejectsURLsContainingCredentialsOrQueryParameters(t *testing.
 	if !errors.Is(source.Validate(), ErrInvalid) {
 		t.Fatal("source metadata accepted an OAuth code field")
 	}
-	for _, key := range []string{"code", "key", "sig", "auth", "client_auth", "X-Amz-Signature", "session", "sessionid", "sid", "PHPSESSID", "access_key", "bearer", "jwt", "chave", "chave-api-dados", "oauth", "subscription_key", "client_key", "consumer_key", "app_key", "signing_key", "passphrase"} {
+	for _, key := range []string{"code", "key", "sig", "auth", "client_auth", "X-Amz-Signature", "session", "sessionid", "sid", "PHPSESSID", "access_key", "bearer", "jwt", "chave", "chave-api-dados", "oauth", "subscription_key", "client_key", "consumer_key", "app_key", "signing_key", "passphrase", " api_key "} {
 		metadata, err := json.Marshal(map[string]any{"filters": map[string]string{key: "fixture"}})
 		if err != nil {
 			t.Fatal(err)
@@ -74,6 +74,7 @@ func TestSafeEvidenceURLRejectsCredentialQueryParameters(t *testing.T) {
 		"https://example.gov/document?app_key=fixture",
 		"https://example.gov/document?signing_key=fixture",
 		"https://example.gov/document?passphrase=fixture",
+		"https://example.gov/document?%20api_key%20=fixture",
 		"https://example.gov/document?api_key=fixture",
 		"https://example.gov/document?client_auth=fixture",
 		"https://example.gov/document?code=fixture",
