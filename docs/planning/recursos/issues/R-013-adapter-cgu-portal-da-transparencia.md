@@ -48,8 +48,8 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 - [ ] Cobertura registrada, dados federais e documentos pesquisáveis; fallback marcado.
 - [ ] Testes específicos executados e evidenciados, sem regressões.
 - [ ] Lint/build/CI aprovados; documentação e contratos atualizados.
-- [ ] **Q01 —** Revisão de Standards/código por agente independente; achados resolvidos e rechecados.
-- [ ] **Q02 —** Revisão de Spec/aceite e validação independente; confirmar escopo, testes e smoke no HEAD atual.
+- [x] **Q01 —** PASS em `85859aadb9d5d976dace27662bb6c3a1f07f761e`; achados de auditoria, tenant/partição, batch, UTF-8 e links `rel=next` resolvidos. O smoke oficial permanece um gate separado.
+- [x] **Q02 —** PASS para escopo candidato em `85859aadb9d5d976dace27662bb6c3a1f07f761e`; streaming CSV, provenance por hash e regressão de paginação confirmados. S01 e mapeamento oficial seguem pendentes.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
 
 ## Integração e encerramento (exclusivo do orquestrador)
@@ -59,11 +59,11 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 - [ ] **M04 —** Sub-issue encerrada, checkbox correspondente na issue principal marcado e card Kanban em Done, com readback.
 
 ## Execução e evidências — 2026-12-06
-- Revisão independente no HEAD `08af003de31d88257cd9a230c11e18a61c1ab0a7`: Q02 PASS para escopo candidato e confirmou correções de streaming CSV e hash de filtros; Q01 confirmou fechados os achados anteriores, mas identificou que um alvo `rel=next` malformado também deve ser rejeitado em vez de tratado como fim da paginação. Essa última correção e teste de regressão foram adicionados após a revisão; Q01/Q02 devem revisar o HEAD final.
+- Revisão independente no HEAD `08af003de31d88257cd9a230c11e18a61c1ab0a7`: Q02 PASS para escopo candidato e confirmou correções de streaming CSV e hash de filtros; Q01 encontrou que alvo `rel=next` malformado também deveria ser rejeitado. A correção recebeu teste de regressão.
 - Correções nesta árvore: migração de auditoria aceita `worker` somente para `service_account`; worker usa `FED01_AUTOMATION_TENANT_ID` para claims sem tenant e não aplica filtro quando a partição é `all`; `IngestBatch` grava o raw uma vez e compartilha o blob entre registros; CSV é stageado em arquivo privado e analisado em fluxo; query inicial da API é preservada na cobertura por SHA-256; parser rejeita UTF-8 inválido e paginação rejeita destinos `rel=next` conflitantes. `R-014` recebeu o mesmo suporte à partição `all`.
 - Testes executados nesta árvore: `go test ./...`, `go vet ./...` e `go build ./cmd/...` PASS em `golang:1.27.4-alpine`; pacote `cgu` e integração `fed01` passaram de novo após a correção adicional de paginação. `make schema-migration-test`, `make docs-check`, Compose config, checksum e `git diff --check` PASS.
 - P02/P03 continuaram retornando CONNECT 403 antes de TLS. Endpoint, schema, licença, cobertura oficial e credencial não foram verificados; nenhum registro oficial foi importado. S01 e a parte oficial de I03 permanecem pendentes, sem evidência para fechar a issue.
-- A revisão Q01/Q02 deve ser repetida no HEAD final antes de considerar a PR pronta. O PR permanece aberto enquanto o smoke oficial e demais gates da issue estiverem sem evidência.
+- Q01 e Q02 PASS no HEAD final `85859aadb9d5d976dace27662bb6c3a1f07f761e`, para a capacidade candidata. O smoke oficial, schema/licença/endpoints verificados, cobertura oficial e a parte oficial de I03 permanecem pendentes; a issue não está pronta para encerramento.
 
 **Regra:** o implementador não marca M01–M04, não faz merge e não fecha issue. Se o gate não passar, manter card aberto; comunicar bloqueio. Use `Refs #<child>` na PR, sem `Closes/Fixes` automático.
 
