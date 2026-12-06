@@ -15,15 +15,23 @@ import (
 
 type reconciliationServiceStub struct {
 	ReconciliationService
-	createCalls int
-	tenantID    string
-	idempotency string
+	createCalls  int
+	refreshCalls int
+	tenantID     string
+	idempotency  string
+	refreshInput domain.RefreshExternalSnapshotRequest
 }
 
 func (service *reconciliationServiceStub) Create(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, _ domain.CreateRequest) (domain.CommandResult, error) {
 	service.createCalls++
 	service.tenantID, service.idempotency = tenantID, idempotencyKey
 	return domain.CommandResult{ID: "33333333-3333-4333-8333-333333333333", Version: 1, State: "candidate"}, nil
+}
+
+func (service *reconciliationServiceStub) RefreshExternalSnapshot(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, input domain.RefreshExternalSnapshotRequest) (domain.CommandResult, error) {
+	service.refreshCalls++
+	service.tenantID, service.idempotency, service.refreshInput = tenantID, idempotencyKey, input
+	return domain.CommandResult{ID: input.ReconciliationID, Version: input.ExpectedVersion + 1, State: string(domain.StateInvestigating)}, nil
 }
 
 func TestReconciliationRESTRequiresTenantAndIdempotencyAndAudits(t *testing.T) {
@@ -84,5 +92,40 @@ func TestExternalLinkErrorsAreAuditedAgainstExternalLink(t *testing.T) {
 	}
 	if auditLog.events[0].ResourceType != "external_link" || auditLog.events[0].ResourceID != linkID {
 		t.Fatalf("audit event = %+v", auditLog.events[0])
+	}
+}
+
+func TestReconciliationSnapshotRefreshForwardsCompareAndSwapHash(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "analyst-9", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"analyst"}, "scope": "reconciliation:propose",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	service := &reconciliationServiceStub{}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog,
+		nil, nil, nil, nil, nil, nil, service)
+	reconciliationID := "33333333-3333-4333-8333-333333333333"
+	currentSnapshotHash := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	newSnapshotHash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	request := httptest.NewRequest(http.MethodPost, "/v1/reconciliations/"+reconciliationID+"/external-snapshot", strings.NewReader(
+		`{"expected_version":3,"expected_current_snapshot_hash":"`+currentSnapshotHash+`","snapshot_hash":"`+newSnapshotHash+`","rationale":"synthetic refresh"}`,
+	))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "reconciliation-refresh-0001")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || service.refreshCalls != 1 {
+		t.Fatalf("snapshot refresh response = %d %q, service calls=%d", response.Code, response.Body.String(), service.refreshCalls)
+	}
+	if service.refreshInput.ExpectedCurrentSnapshotHash != currentSnapshotHash || service.refreshInput.SnapshotHash != newSnapshotHash ||
+		service.refreshInput.ExpectedVersion != 3 || service.tenantID != httpTenantA || service.idempotency != "reconciliation-refresh-0001" {
+		t.Fatalf("snapshot refresh service input = %+v tenant=%q idempotency=%q", service.refreshInput, service.tenantID, service.idempotency)
 	}
 }

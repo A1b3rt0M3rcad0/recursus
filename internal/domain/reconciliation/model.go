@@ -169,13 +169,14 @@ type CreateRequest struct {
 }
 
 type RefreshExternalSnapshotRequest struct {
-	TenantID         string
-	ReconciliationID string
-	ExpectedVersion  int64
-	SnapshotHash     string
-	Rationale        string
-	Actor            string
-	IdempotencyKey   string
+	TenantID                    string
+	ReconciliationID            string
+	ExpectedVersion             int64
+	ExpectedCurrentSnapshotHash string
+	SnapshotHash                string
+	Rationale                   string
+	Actor                       string
+	IdempotencyKey              string
 }
 
 type AddEvidenceRequest struct {
@@ -254,7 +255,7 @@ func (request CreateRequest) Validate() error {
 
 func (request RefreshExternalSnapshotRequest) Validate() error {
 	if !validUUID(request.TenantID) || !validUUID(request.ReconciliationID) || request.ExpectedVersion < 1 ||
-		!hashPattern.MatchString(request.SnapshotHash) || !validText(request.Rationale, 4000) ||
+		!hashPattern.MatchString(request.ExpectedCurrentSnapshotHash) || !hashPattern.MatchString(request.SnapshotHash) || !validText(request.Rationale, 4000) ||
 		!validActor(request.Actor) || !validIdempotencyKey(request.IdempotencyKey) {
 		return ErrInvalid
 	}

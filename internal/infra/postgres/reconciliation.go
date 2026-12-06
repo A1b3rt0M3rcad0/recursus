@@ -82,6 +82,9 @@ func (store ReconciliationStore) RefreshExternalSnapshot(ctx context.Context, ac
 	if err != nil {
 		return domain.CommandResult{}, err
 	}
+	if oldSnapshotHash != request.ExpectedCurrentSnapshotHash {
+		return domain.CommandResult{}, domain.ErrStale
+	}
 	current, err := loadReconciliationForUpdate(ctx, tx, request.TenantID, request.ReconciliationID)
 	if err != nil {
 		return domain.CommandResult{}, err
@@ -473,7 +476,12 @@ func (store ReconciliationStore) RecordExternalResult(ctx context.Context, acces
 	} else if currentState != domain.LinkPendingExternal && currentState != domain.LinkExternalAppliedPendingRecord {
 		return domain.CommandResult{}, domain.ErrConflict
 	}
-	if request.SnapshotHash != "" && request.SnapshotHash != currentSnapshotHash {
+	if request.Outcome == "reversed" {
+		if request.SnapshotHash == currentSnapshotHash {
+			return domain.CommandResult{}, domain.ErrConflict
+		}
+	}
+	if request.Outcome == "reversed" || (request.SnapshotHash != "" && request.SnapshotHash != currentSnapshotHash) {
 		pendingElsewhere, err := hasOtherPendingExternalLinkForReference(ctx, tx, request.TenantID, externalReferenceID, request.LinkID)
 		if err != nil {
 			return domain.CommandResult{}, err
@@ -506,16 +514,6 @@ func (store ReconciliationStore) RecordExternalResult(ctx context.Context, acces
 			eventOutcome = "readback_mismatch"
 		}
 	}
-	if request.SnapshotHash != "" && request.SnapshotHash != currentSnapshotHash {
-		if _, err := tx.Exec(ctx, `UPDATE external_reference SET snapshot_hash=$3,version=version+1,updated_at=now()
-			WHERE tenant_id=$1 AND id=$2`, request.TenantID, externalReferenceID, request.SnapshotHash); err != nil {
-			return domain.CommandResult{}, mapReconciliationError(err)
-		}
-		if err := invalidateRelatedProposalsAndApprovals(ctx, tx, request.TenantID, externalReferenceID,
-			request.SnapshotHash, reconciliationID, request.Actor); err != nil {
-			return domain.CommandResult{}, err
-		}
-	}
 	newLinkVersion := currentVersion + 1
 	var result domain.CommandResult
 	err = tx.QueryRow(ctx, `UPDATE funding_project_link SET state=$3,version=$4,
@@ -525,6 +523,16 @@ func (store ReconciliationStore) RecordExternalResult(ctx context.Context, acces
 		Scan(&result.ID, &result.Version, &result.State)
 	if err != nil {
 		return domain.CommandResult{}, mapReconciliationError(err)
+	}
+	if request.SnapshotHash != "" && request.SnapshotHash != currentSnapshotHash {
+		if _, err := tx.Exec(ctx, `UPDATE external_reference SET snapshot_hash=$3,version=version+1,updated_at=now()
+			WHERE tenant_id=$1 AND id=$2`, request.TenantID, externalReferenceID, request.SnapshotHash); err != nil {
+			return domain.CommandResult{}, mapReconciliationError(err)
+		}
+		if err := invalidateRelatedProposalsAndApprovals(ctx, tx, request.TenantID, externalReferenceID,
+			request.SnapshotHash, reconciliationID, request.Actor); err != nil {
+			return domain.CommandResult{}, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO external_link_event
 		(tenant_id,external_link_id,version,outcome,rationale,actor,snapshot_hash,readback_amount)

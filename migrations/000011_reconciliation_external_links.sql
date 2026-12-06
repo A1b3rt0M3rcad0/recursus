@@ -239,8 +239,19 @@ CREATE TRIGGER reconciliation_event_immutable
 
 GRANT SELECT ON allocation TO recursos_reconciliation_guard;
 GRANT UPDATE (allocated_amount) ON allocation TO recursos_reconciliation_guard;
+GRANT SELECT ON external_reference, funding_project_link TO recursos_reconciliation_guard;
 GRANT USAGE ON SCHEMA public TO recursos_reconciliation_guard;
 GRANT SELECT, INSERT, UPDATE ON allocation_link_totals TO recursos_reconciliation_guard;
+CREATE POLICY external_reference_reconciliation_guard_read ON external_reference
+    FOR SELECT TO recursos_reconciliation_guard USING (
+        current_setting('app.platform_admin', true) = 'true' OR
+        tenant_id::text = ANY(string_to_array(COALESCE(current_setting('app.tenant_ids', true), ''), ','))
+    );
+CREATE POLICY funding_project_link_reconciliation_guard_read ON funding_project_link
+    FOR SELECT TO recursos_reconciliation_guard USING (
+        current_setting('app.platform_admin', true) = 'true' OR
+        tenant_id::text = ANY(string_to_array(COALESCE(current_setting('app.tenant_ids', true), ''), ','))
+    );
 CREATE FUNCTION enforce_funding_project_link_ceiling() RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -249,6 +260,7 @@ AS $function$
 DECLARE
     ceiling_amount numeric(20,2);
     reserved_amount numeric(20,2);
+    current_snapshot_hash text;
     old_active numeric(20,2) := 0;
     new_active numeric(20,2) := 0;
 BEGIN
@@ -269,6 +281,25 @@ BEGIN
        (NEW.readback_amount IS DISTINCT FROM 0::numeric OR NEW.readback_snapshot_hash IS NULL) THEN
         RAISE EXCEPTION 'external side effect must be read back as reversed before releasing its reservation'
             USING ERRCODE = '23514', CONSTRAINT = 'funding_project_link_external_rollback_unconfirmed';
+    END IF;
+
+    IF TG_OP = 'UPDATE' AND NEW.state = 'revoked' AND
+       OLD.state IN ('external_applied_pending_record','verified') THEN
+        SELECT snapshot_hash INTO current_snapshot_hash
+          FROM public.external_reference
+         WHERE tenant_id = NEW.tenant_id AND id = NEW.external_reference_id;
+        IF current_snapshot_hash IS NULL OR NEW.readback_snapshot_hash IS NOT DISTINCT FROM current_snapshot_hash THEN
+            RAISE EXCEPTION 'external reversal must use a fresh snapshot hash'
+                USING ERRCODE = '23514', CONSTRAINT = 'funding_project_link_reversal_snapshot_not_fresh';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM public.funding_project_link
+             WHERE tenant_id = NEW.tenant_id AND external_reference_id = NEW.external_reference_id
+               AND id <> NEW.id AND state IN ('pending_external','external_applied_pending_record')
+        ) THEN
+            RAISE EXCEPTION 'external reversal conflicts with another pending link'
+                USING ERRCODE = '23514', CONSTRAINT = 'funding_project_link_reversal_pending_sibling';
+        END IF;
     END IF;
 
     SELECT allocated_amount INTO ceiling_amount

@@ -1304,6 +1304,7 @@
           "additionalProperties": false,
           "required": [
             "expected_version",
+            "expected_current_snapshot_hash",
             "snapshot_hash",
             "rationale"
           ],
@@ -1311,6 +1312,11 @@
             "expected_version": {
               "type": "integer",
               "minimum": 1
+            },
+            "expected_current_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Snapshot hash currently observed on the shared external reference; prevents stale sibling refreshes."
             },
             "snapshot_hash": {
               "type": "string",

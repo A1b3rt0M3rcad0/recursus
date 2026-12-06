@@ -77,14 +77,48 @@ BEGIN
     END;
 END
 $assert$;
-INSERT INTO external_reference(id,tenant_id,system,entity_type,external_id,created_by) VALUES
- ('f0220000-0000-4000-8000-000000000030','f0220000-0000-4000-8000-000000000001','congres','project','project-a','migration-test'),
- ('f0220000-0000-4000-8000-000000000031','f0220000-0000-4000-8000-000000000002','congres','project','project-b','migration-test');
+INSERT INTO external_reference(id,tenant_id,system,entity_type,external_id,snapshot_hash,created_by) VALUES
+ ('f0220000-0000-4000-8000-000000000030','f0220000-0000-4000-8000-000000000001','congres','project','project-a',repeat('a',64),'migration-test'),
+ ('f0220000-0000-4000-8000-000000000031','f0220000-0000-4000-8000-000000000002','congres','project','project-b',NULL,'migration-test');
 INSERT INTO reconciliation(id,tenant_id,allocation_id,external_reference_id,state,rationale,created_by) VALUES
  ('f0220000-0000-4000-8000-000000000040','f0220000-0000-4000-8000-000000000001','f0220000-0000-4000-8000-000000000020',
   'f0220000-0000-4000-8000-000000000030','candidate','synthetic test','migration-test'),
  ('f0220000-0000-4000-8000-000000000041','f0220000-0000-4000-8000-000000000002','f0220000-0000-4000-8000-000000000020',
   'f0220000-0000-4000-8000-000000000031','candidate','synthetic test','migration-test');
+INSERT INTO reconciliation(id,tenant_id,allocation_id,external_reference_id,state,rationale,created_by) VALUES
+ ('f0220000-0000-4000-8000-000000000042','f0220000-0000-4000-8000-000000000001','f0220000-0000-4000-8000-000000000020',
+  'f0220000-0000-4000-8000-000000000030','candidate','synthetic sibling test','migration-test');
+INSERT INTO funding_project_link(id,tenant_id,allocation_id,external_reference_id,reconciliation_id,amount,state,expected_snapshot_hash,readback_snapshot_hash,readback_amount) VALUES
+ ('f0220000-0000-4000-8000-000000000050','f0220000-0000-4000-8000-000000000001','f0220000-0000-4000-8000-000000000020',
+  'f0220000-0000-4000-8000-000000000030','f0220000-0000-4000-8000-000000000040',10,'verified',repeat('a',64),repeat('a',64),10),
+ ('f0220000-0000-4000-8000-000000000051','f0220000-0000-4000-8000-000000000001','f0220000-0000-4000-8000-000000000020',
+  'f0220000-0000-4000-8000-000000000030','f0220000-0000-4000-8000-000000000042',10,'pending_external',repeat('a',64),NULL,NULL);
+SET app.platform_admin = 'true';
+DO $assert$
+DECLARE constraint_name text;
+BEGIN
+    BEGIN
+        UPDATE funding_project_link SET state='revoked',version=version+1,readback_snapshot_hash=repeat('a',64),readback_amount=0
+         WHERE id='f0220000-0000-4000-8000-000000000050';
+        RAISE EXCEPTION 'reversal with unchanged external snapshot was accepted';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS constraint_name = CONSTRAINT_NAME;
+        IF constraint_name <> 'funding_project_link_reversal_snapshot_not_fresh' THEN
+            RAISE EXCEPTION 'unexpected stale reversal constraint: %', constraint_name;
+        END IF;
+    END;
+    BEGIN
+        UPDATE funding_project_link SET state='revoked',version=version+1,readback_snapshot_hash=repeat('b',64),readback_amount=0
+         WHERE id='f0220000-0000-4000-8000-000000000050';
+        RAISE EXCEPTION 'reversal with pending sibling was accepted';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS constraint_name = CONSTRAINT_NAME;
+        IF constraint_name <> 'funding_project_link_reversal_pending_sibling' THEN
+            RAISE EXCEPTION 'unexpected pending sibling reversal constraint: %', constraint_name;
+        END IF;
+    END;
+END
+$assert$;
 
 BEGIN;
 SET ROLE recursos_app;
@@ -92,7 +126,7 @@ SELECT set_config('app.tenant_ids','f0220000-0000-4000-8000-000000000001',true);
 SELECT set_config('app.platform_admin','false',true);
 DO $assert$
 BEGIN
-    IF (SELECT count(*) FROM reconciliation) <> 1 OR
+    IF (SELECT count(*) FROM reconciliation) <> 2 OR
        EXISTS (SELECT 1 FROM reconciliation WHERE tenant_id='f0220000-0000-4000-8000-000000000002') THEN
         RAISE EXCEPTION 'reconciliation row-level security leaked another tenant';
     END IF;

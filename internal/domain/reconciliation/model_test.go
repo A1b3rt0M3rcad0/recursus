@@ -52,6 +52,21 @@ func TestCreateRequestRejectsInvalidTenantAndIdempotencyKey(t *testing.T) {
 	}
 }
 
+func TestRefreshSnapshotRequiresExpectedCurrentHash(t *testing.T) {
+	request := RefreshExternalSnapshotRequest{
+		TenantID: testTenantID, ReconciliationID: testRecordID, ExpectedVersion: 1,
+		SnapshotHash: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		Rationale:    "refresh from a current snapshot", Actor: "analyst", IdempotencyKey: "r022-refresh-snapshot-01",
+	}
+	if !errors.Is(request.Validate(), ErrInvalid) {
+		t.Fatal("refresh without expected current snapshot hash was accepted")
+	}
+	request.ExpectedCurrentSnapshotHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	if err := request.Validate(); err != nil {
+		t.Fatalf("valid compare-and-swap refresh rejected: %v", err)
+	}
+}
+
 func TestEvidenceRequiresVerifiableLocator(t *testing.T) {
 	request := AddEvidenceRequest{
 		TenantID: testTenantID, ReconciliationID: testRecordID, ExpectedVersion: 1,

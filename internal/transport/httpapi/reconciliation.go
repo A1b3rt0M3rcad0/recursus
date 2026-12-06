@@ -75,9 +75,10 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 			return
 		}
 		var input struct {
-			ExpectedVersion int64  `json:"expected_version"`
-			SnapshotHash    string `json:"snapshot_hash"`
-			Rationale       string `json:"rationale"`
+			ExpectedVersion             int64  `json:"expected_version"`
+			ExpectedCurrentSnapshotHash string `json:"expected_current_snapshot_hash"`
+			SnapshotHash                string `json:"snapshot_hash"`
+			Rationale                   string `json:"rationale"`
 		}
 		if decodeJSON(c, &input, maxMetadataBytes) != nil {
 			writeReconciliationError(c, auditSink, action, reconciliationID, tenantID, domain.ErrInvalid)
@@ -85,7 +86,8 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 		}
 		result, err := service.RefreshExternalSnapshot(c.Request.Context(), principalFromContext(c), tenantID, key, domain.RefreshExternalSnapshotRequest{
 			ReconciliationID: reconciliationID, ExpectedVersion: input.ExpectedVersion,
-			SnapshotHash: input.SnapshotHash, Rationale: input.Rationale,
+			ExpectedCurrentSnapshotHash: input.ExpectedCurrentSnapshotHash,
+			SnapshotHash:                input.SnapshotHash, Rationale: input.Rationale,
 		})
 		if err != nil {
 			writeReconciliationError(c, auditSink, action, reconciliationID, tenantID, err)

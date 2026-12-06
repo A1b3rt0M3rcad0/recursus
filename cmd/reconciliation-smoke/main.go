@@ -109,7 +109,8 @@ func run() error {
 		return fmt.Errorf("stale snapshot link error = %v, want ErrStale", err)
 	}
 	refreshed, err := service.RefreshExternalSnapshot(ctx, analystA, tenantA, "r022-refresh-main-01", domain.RefreshExternalSnapshotRequest{
-		ReconciliationID: record.ID, ExpectedVersion: approved.Version, SnapshotHash: refreshedHash,
+		ReconciliationID: record.ID, ExpectedVersion: approved.Version,
+		ExpectedCurrentSnapshotHash: initialHash, SnapshotHash: refreshedHash,
 		Rationale: "Synthetic pre-apply revalidation",
 	})
 	if err != nil || refreshed.State != string(domain.StateInvestigating) {
@@ -118,6 +119,13 @@ func run() error {
 	siblingAfterRefresh, err := service.Get(ctx, analystA, tenantA, siblingRecord.ID)
 	if err != nil || siblingAfterRefresh.State != domain.StateInvestigating || siblingAfterRefresh.ApprovedBy != "" || siblingAfterRefresh.Proposal != nil {
 		return fmt.Errorf("shared snapshot did not invalidate sibling approval: %+v err=%w", siblingAfterRefresh, err)
+	}
+	if _, err := service.RefreshExternalSnapshot(ctx, analystA, tenantA, "r022-refresh-sibling-stale-01", domain.RefreshExternalSnapshotRequest{
+		ReconciliationID: siblingRecord.ID, ExpectedVersion: siblingAfterRefresh.Version,
+		ExpectedCurrentSnapshotHash: initialHash, SnapshotHash: hash("stale sibling snapshot"),
+		Rationale: "A stale sibling observation must not overwrite a newer shared snapshot",
+	}); !errors.Is(err, domain.ErrStale) {
+		return fmt.Errorf("stale sibling snapshot refresh error = %v, want ErrStale", err)
 	}
 	if _, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-sibling-stale-01", domain.CreateExternalLinkRequest{
 		ReconciliationID: siblingRecord.ID, ExpectedVersion: siblingApproval.Version,
@@ -179,6 +187,13 @@ func run() error {
 	if err != nil || siblingVerified.State != string(domain.LinkVerified) {
 		return fmt.Errorf("verify sibling link: result=%+v err=%w", siblingVerified, err)
 	}
+	if _, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-sibling-rev-stale-01", domain.RecordExternalResultRequest{
+		LinkID: siblingLink.ID, ExpectedVersion: siblingVerified.Version, Outcome: "reversed",
+		SnapshotHash: refreshedHash, ReadbackAmount: "0.00",
+		Rationale: "A reversal must advance the shared external snapshot",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("sibling reversal with unchanged snapshot error = %v, want ErrConflict", err)
+	}
 	linkRequest := domain.CreateExternalLinkRequest{
 		ReconciliationID: record.ID, ExpectedVersion: approved.Version, Amount: "60.00", ExpectedSnapshotHash: refreshedHash,
 	}
@@ -191,7 +206,8 @@ func run() error {
 		return fmt.Errorf("read pending external link reconciliation: %w", err)
 	}
 	if _, err := service.RefreshExternalSnapshot(ctx, analystA, tenantA, "r022-refresh-pending-01", domain.RefreshExternalSnapshotRequest{
-		ReconciliationID: record.ID, ExpectedVersion: pendingRecord.Version, SnapshotHash: hash("forbidden pending refresh"),
+		ReconciliationID: record.ID, ExpectedVersion: pendingRecord.Version,
+		ExpectedCurrentSnapshotHash: refreshedHash, SnapshotHash: hash("forbidden pending refresh"),
 		Rationale: "Must not invalidate a pending external action",
 	}); !errors.Is(err, domain.ErrConflict) {
 		return fmt.Errorf("refresh with pending link error = %v, want ErrConflict", err)
@@ -213,6 +229,13 @@ func run() error {
 		Rationale: "Must not change a shared snapshot while another link is pending",
 	}); !errors.Is(err, domain.ErrConflict) {
 		return fmt.Errorf("sibling reversal with pending link error = %v, want ErrConflict", err)
+	}
+	if _, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-sibling-rev-current-pend-01", domain.RecordExternalResultRequest{
+		LinkID: siblingLink.ID, ExpectedVersion: siblingVerified.Version, Outcome: "reversed",
+		SnapshotHash: refreshedHash, ReadbackAmount: "0.00",
+		Rationale: "Must not release a sibling reservation using the current snapshot",
+	}); !errors.Is(err, domain.ErrConflict) {
+		return fmt.Errorf("sibling reversal with current snapshot and pending link error = %v, want ErrConflict", err)
 	}
 	linkReplay, err := service.CreateExternalLink(ctx, analystA, tenantA, "r022-link-main-0001", linkRequest)
 	if err != nil || linkReplay.ID != link.ID {
@@ -363,7 +386,7 @@ func run() error {
 		return fmt.Errorf("concurrent allocation results: %d success, %d ceiling rejection; want one each", successes, ceilingFailures)
 	}
 
-	fmt.Println("PASS: reconciliation proposal, shared-snapshot approval invalidation, pending-link protection, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling")
+	fmt.Println("PASS: reconciliation proposal, shared-snapshot approval invalidation, pending-link protection, fresh reversal snapshots, sibling reversal race rejection, post-apply failure rejection, allocation ceiling reduction guard, idempotency, readback, reversal, tenant isolation and concurrent allocation ceiling")
 	return nil
 }
 
