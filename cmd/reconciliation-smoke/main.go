@@ -260,7 +260,8 @@ func run() error {
 	}
 	if _, err := service.RecordExternalResult(ctx, analystA, tenantA, "r022-result-failed-after-applied-01", domain.RecordExternalResultRequest{
 		LinkID: link.ID, ExpectedVersion: partial.Version, Outcome: "failed",
-		Rationale: "A confirmed external side effect cannot be downgraded to failure",
+		NoEffectConfirmed: true,
+		Rationale:         "A confirmed external side effect cannot be downgraded to failure",
 	}); !errors.Is(err, domain.ErrConflict) {
 		return fmt.Errorf("failed result after confirmed apply error = %v, want ErrConflict", err)
 	}
@@ -345,8 +346,16 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("create partial-failure link: %w", err)
 	}
+	if _, err := service.RecordExternalResult(ctx, analystB, tenantB, "r024-result-failed-stale-hash-01", domain.RecordExternalResultRequest{
+		LinkID: failureLink.ID, ExpectedVersion: failureLink.Version, Outcome: "failed",
+		ExpectedCurrentSnapshotHash: hash("stale failure initial"), NoEffectConfirmed: true,
+		Rationale: "A failure result without a new snapshot must still match the observed current hash",
+	}); !errors.Is(err, domain.ErrStale) {
+		return fmt.Errorf("failed result with stale current hash error = %v, want ErrStale", err)
+	}
 	failed, err := service.RecordExternalResult(ctx, analystB, tenantB, "r022-result-failed-01", domain.RecordExternalResultRequest{
 		LinkID: failureLink.ID, ExpectedVersion: failureLink.Version, Outcome: "failed",
+		ExpectedCurrentSnapshotHash: hash("failure initial"), NoEffectConfirmed: true,
 		Rationale: "Synthetic external write failure before effect was applied",
 	})
 	if err != nil || failed.State != string(domain.LinkFailed) {

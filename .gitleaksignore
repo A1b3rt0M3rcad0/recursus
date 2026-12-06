@@ -1,2 +1,5 @@
 55c797df6c6e4514483417ef695d7bdf037074a2:cmd/query-smoke/main.go:generic-api-key:312
 55c797df6c6e4514483417ef695d7bdf037074a2:cmd/query-smoke/main.go:generic-api-key:321
+65a71be367c39cbf589d637a4862907f7d49eb65:internal/transport/httpapi/mcp_write_smoke_test.go:generic-api-key:107
+65a71be367c39cbf589d637a4862907f7d49eb65:internal/transport/httpapi/mcp_write_smoke_test.go:generic-api-key:174
+65a71be367c39cbf589d637a4862907f7d49eb65:internal/transport/httpapi/mcp_write_smoke_test.go:generic-api-key:188

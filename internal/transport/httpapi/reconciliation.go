@@ -258,16 +258,18 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 			ExpectedCurrentSnapshotHash string `json:"expected_current_snapshot_hash,omitempty"`
 			SnapshotHash                string `json:"snapshot_hash,omitempty"`
 			ReadbackAmount              string `json:"readback_amount,omitempty"`
+			NoEffectConfirmed           *bool  `json:"no_effect_confirmed"`
 			Rationale                   string `json:"rationale"`
 		}
-		if decodeJSON(c, &input, maxMetadataBytes) != nil {
+		if decodeJSON(c, &input, maxMetadataBytes) != nil || input.NoEffectConfirmed == nil {
 			writeReconciliationError(c, auditSink, action, linkID, tenantID, domain.ErrInvalid)
 			return
 		}
 		result, err := service.RecordExternalResult(c.Request.Context(), principalFromContext(c), tenantID, key, domain.RecordExternalResultRequest{
 			LinkID: linkID, ExpectedVersion: input.ExpectedVersion, Outcome: input.Outcome,
 			ExpectedCurrentSnapshotHash: input.ExpectedCurrentSnapshotHash,
-			SnapshotHash:                input.SnapshotHash, ReadbackAmount: input.ReadbackAmount, Rationale: input.Rationale,
+			SnapshotHash:                input.SnapshotHash, ReadbackAmount: input.ReadbackAmount,
+			NoEffectConfirmed: *input.NoEffectConfirmed, Rationale: input.Rationale,
 		})
 		if err != nil {
 			writeReconciliationError(c, auditSink, action, linkID, tenantID, err)

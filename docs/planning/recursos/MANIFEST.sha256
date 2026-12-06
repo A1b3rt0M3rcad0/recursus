@@ -6,11 +6,11 @@ fb0e88ae2c9f0302f7d6af6eb00e543f2547c64801e75d1ee361c06e95d568e6  ./contracts/ca
 581708ef3507ebaf0b17598a91305e295ccf7b93d588d39d229572b0a52c9304  ./contracts/financial-events.md
 4271b4448a32004f8e125570aa6fecfe0d88324e7f3ae648e3fbdccc66262a5c  ./contracts/fontes.json
 5a00a9d1dac0c676fdd5389818c2b83ef967372038f857e667f5cd0a8e2c2cce  ./contracts/identity-resolution.md
-54dafcd4f6ba65b593fc2b41eb462376b2839240504463659a8cbf485e471d40  ./contracts/mcp-tools.json
+6af28c48e593d15dc8d0c6be621c2e4f949a379b0cea2b2364d9f2fe63c93dfb  ./contracts/mcp-tools.json
 655d64f60e8c21f71ff4f6653efd7e7220855e75032945edff2f229f37f51899  ./contracts/observation.schema.json
 fcf7e50836ca860214be870cfe8bf7794243d59474532d4110cb987206a610ce  ./contracts/openapi.initial.json
-de27accff1fab40035af4ed393a9173cca3c97e62ea450b52b8802bc1464b325  ./contracts/openapi.v1.json
-aca77651c403f912a280ab1ee2684d28bf3fda3736629c4f4aece06bf3890c45  ./contracts/reconciliation.md
+ee800e4d48957a06b1e5a387bb3ae5d0379097728c87d6cffcdeecfc87f7d5d6  ./contracts/openapi.v1.json
+76c345be474e5b3602b7f2ad648163dd0148b10c2490ea1dbe634d495789324b  ./contracts/reconciliation.md
 83c0baf18e7603b8997f879a277456b796318e5d2264b7a68960dc6f8c4c92a4  ./contracts/schema-reference.sql
 371e8aca450c51116bff2eb1c9b2ae9b47d1f5780a4651e1477b6327f847475d  ./contracts/security.md
 a514fcaa0d3f518988da54c7751ce610c0e4c4d95f03610c139e3d504589a6dd  ./execution/00-publicacao-github.md
@@ -71,7 +71,7 @@ d01a4bdbb02426bda5c81479f3e144f5540ebcbeb1202266e25b202972deff0b  ./issues/R-028
 39cee0061e1acadbf521936bf193761743e421b3d7cecde9d97bffed129cfe60  ./specs/04-ingestao.md
 33a11e700c9ff7077b958a5a83e39d2910347d53c3d8bf292f4eb7a045968607  ./specs/05-dominio.md
 8d52ec7b1cfa4d22dfc7d6dcc7214420e0e1e1ab014d53534ca78f95e6e3d62f  ./specs/06-qualidade-e-metricas.md
-b6f63d467b8490d8f94a7bd143be04741268016c640778731be452ab4d299e5d  ./specs/07-api-mcp.md
+1c9f78bf362bbd15678bda90ce06b148f34511c31dccc8f17a6aaf26cdbd1501  ./specs/07-api-mcp.md
 12ac46f0d48d181aa139c3dcbc26a9b1c26c6ee0bfd6957671950578a89a4f3e  ./specs/08-dashboard.md
 e2ebf7cc569e7718d3566e3554f69028df83a238a3da87994d40dee50ef1dd26  ./specs/09-agente-congres.md
 8dc726ee3590d1dff28a8055442914586ab5fb5aad5c541202ec8136a9930b2c  ./specs/10-operacao-testes.md

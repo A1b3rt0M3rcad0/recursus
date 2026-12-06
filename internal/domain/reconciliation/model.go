@@ -231,6 +231,7 @@ type RecordExternalResultRequest struct {
 	ExpectedCurrentSnapshotHash string
 	SnapshotHash                string
 	ReadbackAmount              string
+	NoEffectConfirmed           bool
 	Rationale                   string
 	Actor                       string
 	IdempotencyKey              string
@@ -323,6 +324,8 @@ func (request CreateExternalLinkRequest) Validate() error {
 func (request RecordExternalResultRequest) Validate() error {
 	if !validUUID(request.TenantID) || !validUUID(request.LinkID) || request.ExpectedVersion < 1 ||
 		(request.Outcome != "applied" && request.Outcome != "failed" && request.Outcome != "reversed") ||
+		(request.Outcome == "failed" && !request.NoEffectConfirmed) ||
+		(request.Outcome != "failed" && request.NoEffectConfirmed) ||
 		(request.SnapshotHash != "" && !hashPattern.MatchString(request.SnapshotHash)) ||
 		(request.ReadbackAmount != "" && !validAmount(request.ReadbackAmount, true)) ||
 		(request.Outcome == "failed" && request.Rationale == "") ||
