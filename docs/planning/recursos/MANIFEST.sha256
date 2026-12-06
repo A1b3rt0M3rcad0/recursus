@@ -71,7 +71,7 @@ d01a4bdbb02426bda5c81479f3e144f5540ebcbeb1202266e25b202972deff0b  ./issues/R-028
 39cee0061e1acadbf521936bf193761743e421b3d7cecde9d97bffed129cfe60  ./specs/04-ingestao.md
 33a11e700c9ff7077b958a5a83e39d2910347d53c3d8bf292f4eb7a045968607  ./specs/05-dominio.md
 8d52ec7b1cfa4d22dfc7d6dcc7214420e0e1e1ab014d53534ca78f95e6e3d62f  ./specs/06-qualidade-e-metricas.md
-fee95f9208a5f4009d83a458929a23e5581d0c2f712ff775077c659d88cafab7  ./specs/07-api-mcp.md
+1c9f78bf362bbd15678bda90ce06b148f34511c31dccc8f17a6aaf26cdbd1501  ./specs/07-api-mcp.md
 12ac46f0d48d181aa139c3dcbc26a9b1c26c6ee0bfd6957671950578a89a4f3e  ./specs/08-dashboard.md
 e2ebf7cc569e7718d3566e3554f69028df83a238a3da87994d40dee50ef1dd26  ./specs/09-agente-congres.md
 8dc726ee3590d1dff28a8055442914586ab5fb5aad5c541202ec8136a9930b2c  ./specs/10-operacao-testes.md
