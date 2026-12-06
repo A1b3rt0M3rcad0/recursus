@@ -31,6 +31,10 @@ const (
 	mcpWriteAfterHash  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
+func mcpWriteTestIdempotencyKey(purpose string) string {
+	return "mcp-test-idempotency-000000-" + purpose
+}
+
 func TestMCPCommandToolsRequireHumanApprovalAndOnlyRecordExternalResults(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	analyst := authorization.Principal{
@@ -104,7 +108,7 @@ func TestMCPCommandToolsRequireHumanApprovalAndOnlyRecordExternalResults(t *test
 	unclaimedTenant := callMCPWrite(t, agentSession, "create_reconciliation", map[string]any{
 		"tenant_id": "99999999-9999-4999-8999-999999999999", "allocation_id": "22222222-2222-4222-8222-222222222222",
 		"external_system": "congres", "external_entity_id": "project-1", "external_snapshot_hash": mcpWriteBeforeHash,
-		"rationale": "tentativa fora das claims", "idempotency_key": "reconciliation-foreign-001",
+		"rationale": "tentativa fora das claims", "idempotency_key": mcpWriteTestIdempotencyKey("foreign"),
 	})
 	if !unclaimedTenant.IsError {
 		t.Fatal("MCP accepted a tenant outside the signed claims")
@@ -152,6 +156,7 @@ func TestMCPCommandToolsRequireHumanApprovalAndOnlyRecordExternalResults(t *test
 		{"reconciliation-evidence-unsafe-01", map[string]any{"url": "https://official.example/record?access_token=synthetic"}},
 		{"reconciliation-evidence-unsafe-02", map[string]any{"metadata": map[string]any{"chave": "synthetic"}}},
 		{"reconciliation-evidence-unsafe-03", map[string]any{"headers": []any{map[string]any{"client_auth": "synthetic"}}}},
+		{"reconciliation-evidence-unsafe-04", map[string]any{"url": "https://official.example/record?access_token=synthetic%ZZ"}},
 	} {
 		unsafeLocator := callMCPWrite(t, agentSession, "add_reconciliation_evidence", map[string]any{
 			"id": mcpWriteRecID, "expected_version": 1, "expected_current_snapshot_hash": mcpWriteBeforeHash,
@@ -171,7 +176,7 @@ func TestMCPCommandToolsRequireHumanApprovalAndOnlyRecordExternalResults(t *test
 
 	evidence := callMCPWrite(t, agentSession, "add_reconciliation_evidence", map[string]any{
 		"id": mcpWriteRecID, "expected_version": 1, "expected_current_snapshot_hash": mcpWriteBeforeHash,
-		"idempotency_key": "reconciliation-evidence-001", "observation_id": mcpWriteObsID,
+		"idempotency_key": mcpWriteTestIdempotencyKey("evidence"), "observation_id": mcpWriteObsID,
 		"rationale": "referência observada pelo agente",
 	})
 	if evidence.IsError {
@@ -185,7 +190,7 @@ func TestMCPCommandToolsRequireHumanApprovalAndOnlyRecordExternalResults(t *test
 		t.Fatal("MCP accepted a proposal against a stale version")
 	}
 	proposal := callMCPWrite(t, agentSession, "propose_reconciliation", map[string]any{
-		"id": mcpWriteRecID, "expected_version": 2, "idempotency_key": "reconciliation-propose-002",
+		"id": mcpWriteRecID, "expected_version": 2, "idempotency_key": mcpWriteTestIdempotencyKey("proposal"),
 		"amount": "100.00", "rationale": "proposta sujeita à revisão humana", "evidence_ids": []string{mcpWriteEvidenceID},
 	})
 	if proposal.IsError || decodeMCPWriteResult(t, proposal).State != string(reconciliation.StateProposed) {

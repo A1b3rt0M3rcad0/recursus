@@ -380,7 +380,11 @@ func safeLocatorValue(value any) bool {
 			return false
 		}
 		parsed, err := url.Parse(current)
-		if err == nil {
+		if err != nil {
+			if strings.Contains(current, "://") || strings.HasPrefix(current, "//") {
+				return false
+			}
+		} else {
 			if parsed.User != nil {
 				return false
 			}
