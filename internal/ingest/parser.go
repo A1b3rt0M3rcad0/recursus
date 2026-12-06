@@ -66,6 +66,7 @@ type Options struct {
 	SheetName         string                  `json:"sheet_name,omitempty"`
 	ExternalKeyColumn string                  `json:"external_key_column"`
 	ObservedAtColumn  string                  `json:"observed_at_column"`
+	ObservedAt        time.Time               `json:"observed_at,omitempty"`
 	ObservedAtLayouts []string                `json:"observed_at_layouts,omitempty"`
 	Columns           map[string]FieldMapping `json:"columns"`
 }
@@ -124,6 +125,13 @@ func Parse(data []byte, options Options) (Result, error) {
 }
 
 func ParseReader(input io.Reader, options Options) (Result, error) {
+	return ParseReaderWithExternalKeys(input, options, nil)
+}
+
+// ParseReaderWithExternalKeys applies externally validated keys by physical
+// CSV row number before deduplication. Non-CSV formats keep their normal key
+// handling; callers should only supply overrides for a validated CSV import.
+func ParseReaderWithExternalKeys(input io.Reader, options Options, externalKeys map[int]string) (Result, error) {
 	if input == nil {
 		return Result{}, ErrInvalidFile
 	}
@@ -142,7 +150,7 @@ func ParseReader(input io.Reader, options Options) (Result, error) {
 		if int64(len(data)) > MaxInputBytes {
 			return Result{}, ErrInputTooLarge
 		}
-		return ParseReader(bytes.NewReader(data), options)
+		return ParseReaderWithExternalKeys(bytes.NewReader(data), options, externalKeys)
 	}
 	size, err := reader.Seek(0, io.SeekEnd)
 	if err != nil || size < 1 {
@@ -185,7 +193,7 @@ func ParseReader(input io.Reader, options Options) (Result, error) {
 	if len(records) == 0 || len(records) > MaxRows || len(columns) == 0 || len(columns) > MaxColumns {
 		return Result{}, ErrInvalidFile
 	}
-	result, err := normalize(records, columns, fileID, options)
+	result, err := normalize(records, columns, fileID, options, externalKeys)
 	if err != nil {
 		return Result{}, err
 	}
@@ -243,8 +251,10 @@ func validateOptions(options Options) error {
 		!strings.EqualFold(options.Encoding, "auto") && !strings.EqualFold(options.Encoding, "utf-8") && !strings.EqualFold(options.Encoding, "utf8") {
 		return ErrInvalidFile
 	}
-	if !validColumnName(options.ExternalKeyColumn) || !validColumnName(options.ObservedAtColumn) ||
-		normalizeName(options.ExternalKeyColumn) == normalizeName(options.ObservedAtColumn) {
+	if !validColumnName(options.ExternalKeyColumn) ||
+		options.ObservedAt.IsZero() && !validColumnName(options.ObservedAtColumn) ||
+		!options.ObservedAt.IsZero() && options.ObservedAtColumn != "" ||
+		options.ObservedAtColumn != "" && normalizeName(options.ExternalKeyColumn) == normalizeName(options.ObservedAtColumn) {
 		return ErrInvalidFile
 	}
 	targets := make(map[string]struct{}, len(options.Columns))
@@ -1017,7 +1027,7 @@ func validateHeaders(header []string) ([]string, error) {
 	return result, nil
 }
 
-func normalize(records []inputRecord, columns []string, fileID string, options Options) (Result, error) {
+func normalize(records []inputRecord, columns []string, fileID string, options Options, externalKeys map[int]string) (Result, error) {
 	columnMap := make(map[string]FieldMapping, len(options.Columns))
 	for source, mapping := range options.Columns {
 		name := normalizeName(source)
@@ -1050,10 +1060,17 @@ func normalize(records []inputRecord, columns []string, fileID string, options O
 	if _, ok := hasColumn[keyColumn]; !ok {
 		return Result{}, ErrInvalidFile
 	}
-	if _, ok := hasColumn[observedColumn]; !ok {
+	if observedColumn != "" {
+		if _, ok := hasColumn[observedColumn]; !ok {
+			return Result{}, ErrInvalidFile
+		}
+	} else if options.ObservedAt.IsZero() {
 		return Result{}, ErrInvalidFile
 	}
-	mapped := map[string]struct{}{keyColumn: {}, observedColumn: {}}
+	mapped := map[string]struct{}{keyColumn: {}}
+	if observedColumn != "" {
+		mapped[observedColumn] = struct{}{}
+	}
 	for name := range columnMap {
 		if _, ok := hasColumn[name]; !ok {
 			return Result{}, ErrInvalidFile
@@ -1073,17 +1090,21 @@ func normalize(records []inputRecord, columns []string, fileID string, options O
 	result := Result{}
 	for _, input := range records {
 		row := Row{Number: input.number, Status: "accepted"}
-		observedRaw := input.values[observedColumn]
-		observedValue, observedOK := scalarString(observedRaw)
-		if _, ok := observedRaw.(string); !ok {
-			observedOK = false
-		}
-		if !observedOK || strings.TrimSpace(observedValue) == "" {
-			row.ErrorCodes = append(row.ErrorCodes, "observed_at_missing")
-		} else if parsed, parseErr := parseDate(observedValue, options.ObservedAtLayouts); parseErr != nil {
-			row.ErrorCodes = append(row.ErrorCodes, parseErr.Error())
+		if !options.ObservedAt.IsZero() {
+			row.ObservedAt = options.ObservedAt.UTC()
 		} else {
-			row.ObservedAt = parsed
+			observedRaw := input.values[observedColumn]
+			observedValue, observedOK := scalarString(observedRaw)
+			if _, ok := observedRaw.(string); !ok {
+				observedOK = false
+			}
+			if !observedOK || strings.TrimSpace(observedValue) == "" {
+				row.ErrorCodes = append(row.ErrorCodes, "observed_at_missing")
+			} else if parsed, parseErr := parseDate(observedValue, options.ObservedAtLayouts); parseErr != nil {
+				row.ErrorCodes = append(row.ErrorCodes, parseErr.Error())
+			} else {
+				row.ObservedAt = parsed
+			}
 		}
 		keyRaw := input.values[keyColumn]
 		externalKey, keyOK := scalarString(keyRaw)
@@ -1096,6 +1117,13 @@ func normalize(records []inputRecord, columns []string, fileID string, options O
 		externalKey = strings.TrimSpace(externalKey)
 		if !keyOK || externalKey == "" {
 			externalKey = fmt.Sprintf("manual:%s:%d", fileID, input.number)
+		}
+		if override, exists := externalKeys[input.number]; exists {
+			externalKey = strings.TrimSpace(override)
+			keyOK = externalKey != "" && !strings.ContainsAny(externalKey, "\x00\r\n")
+			if !keyOK {
+				row.ErrorCodes = append(row.ErrorCodes, "external_key_invalid")
+			}
 		}
 		if len(externalKey) > 512 {
 			row.ErrorCodes = append(row.ErrorCodes, "external_key_too_long")

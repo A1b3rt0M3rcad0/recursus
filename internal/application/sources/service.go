@@ -75,10 +75,11 @@ type sourceCursor struct {
 }
 
 type Service struct {
-	repository    Repository
-	blobs         BlobStore
-	policy        authorization.Policy
-	artifactSlots chan struct{}
+	repository              Repository
+	blobs                   BlobStore
+	policy                  authorization.Policy
+	artifactSlots           chan struct{}
+	stateCandidateValidator StateCandidateValidator
 }
 
 func NewService(repository Repository, blobs BlobStore) Service {

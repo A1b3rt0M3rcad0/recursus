@@ -77,7 +77,7 @@ func run() error {
 	if err != nil {
 		return errors.New("configure raw artifact storage")
 	}
-	sourceService := applicationSources.NewService(sourceStore, artifactStore)
+	sourceService := applicationSources.NewServiceWithStateCandidateValidator(sourceStore, artifactStore, stateCandidateImportValidator{})
 	identityService := applicationIdentity.NewService(postgres.NewIdentityStore(pool))
 	reconciliationService := applicationReconciliation.NewService(postgres.NewReconciliationStore(pool))
 	amendmentQuery := applicationQueries.NewService(postgres.NewCanonicalQueryStore(pool))

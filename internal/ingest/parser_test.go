@@ -71,6 +71,64 @@ func TestCSVPreservesStringIDsAndNullVersusZero(t *testing.T) {
 	}
 }
 
+func TestCSVUsesExplicitSnapshotTimestampWhenRowsHaveNoDateColumn(t *testing.T) {
+	observedAt := time.Date(2026, 12, 5, 10, 30, 0, 0, time.FixedZone("source", -3*60*60))
+	options := Options{
+		ContentType: "text/csv", Encoding: "utf-8", Delimiter: ";", HeaderRow: 1,
+		ExternalKeyColumn: "instrument_code", ObservedAt: observedAt,
+		Columns: map[string]FieldMapping{
+			"instrument_code":    {Target: "instrument_code", Type: "identifier", Required: true},
+			"planned_amount_brl": {Target: "planned_amount_brl", Type: "money", Required: true},
+		},
+	}
+	input := []byte("instrument_code;planned_amount_brl\n2023TE000123;1.234,50\n")
+	result, err := Parse(input, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Report.AcceptedCount != 1 || result.Rows[0].ExternalKey != "2023TE000123" ||
+		!result.Rows[0].ObservedAt.Equal(observedAt.UTC()) {
+		t.Fatalf("snapshot import lost key/timestamp: result=%#v", result)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(result.Rows[0].Fields, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields["instrument_code"] != "2023TE000123" || fields["planned_amount_brl"] != "1234.50" {
+		t.Fatalf("snapshot import changed ID or amount: %#v", fields)
+	}
+}
+
+func TestExternalKeyOverridesApplyBeforeDuplicateDetection(t *testing.T) {
+	input := []byte("id,date,amount,note\n00123,2025-02-03,0,first\n00123,2025-02-03,0,first\n")
+	options := baseOptions("text/csv")
+	result, err := ParseReaderWithExternalKeys(bytes.NewReader(input), options, map[int]string{
+		2: "2023:2023TE000123:EVENT1",
+		3: "2023:2023TE000123:EVENT1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Report.AcceptedCount != 1 || result.Report.IgnoredCount != 1 || result.Report.DuplicateCount != 1 ||
+		len(result.Rows) != 2 || result.Rows[0].ExternalKey != "2023:2023TE000123:EVENT1" ||
+		result.Rows[1].ExternalKey != result.Rows[0].ExternalKey || result.Rows[1].Status != "duplicate" {
+		t.Fatalf("external keys were not applied before duplicate detection: %#v", result)
+	}
+}
+
+func TestSnapshotTimestampIsExplicitAndExclusiveOfDateColumn(t *testing.T) {
+	options := baseOptions("text/csv")
+	options.ObservedAt = time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	if _, err := Parse([]byte("id,date,amount,note\n00123,2025-01-01,1.00,n\n"), options); !errors.Is(err, ErrInvalidFile) {
+		t.Fatalf("snapshot timestamp plus row date should be rejected, got %v", err)
+	}
+	options.ObservedAt = time.Time{}
+	options.ObservedAtColumn = ""
+	if _, err := Parse([]byte("id,amount,note\n00123,1.00,n\n"), options); !errors.Is(err, ErrInvalidFile) {
+		t.Fatalf("missing row date and snapshot timestamp should be rejected, got %v", err)
+	}
+}
+
 func TestCSVAcceptsUTF8BOM(t *testing.T) {
 	input := append([]byte{0xef, 0xbb, 0xbf}, []byte("id,date,amount,note\n00123,2025-02-03,0,memo\n")...)
 	result, err := Parse(input, baseOptions("text/csv"))

@@ -5,7 +5,7 @@
   "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
   "project_catalog_status": "D",
   "source_server_status": "NOT_OBSERVED",
-  "evidence_as_of": "2026-12-04",
+  "evidence_as_of": "2026-12-05",
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
@@ -36,9 +36,15 @@
     "probe_ids": [
       "P07",
       "P08",
-      "P09"
+      "P09",
+      "P28",
+      "P29",
+      "P30"
     ],
     "urls_tested": [
+      "https://www.cge.sc.gov.br/sctransferencias/",
+      "https://www.cge.sc.gov.br/cge-publica-dados-abertos-das-transferencias-voluntarias/",
+      "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos",
       "https://www.cge.sc.gov.br/sctransferencias/",
       "https://www.cge.sc.gov.br/cge-publica-dados-abertos-das-transferencias-voluntarias/",
       "https://consultas.sctransferencias.cge.sc.gov.br/dados-abertos"

@@ -17,14 +17,140 @@ import (
 )
 
 type ManualImportInput struct {
-	MappingVersion   string          `json:"mapping_version"`
-	EntityType       string          `json:"entity_type"`
-	Parser           ingest.Options  `json:"parser"`
-	Metadata         json.RawMessage `json:"metadata,omitempty"`
-	Coverage         json.RawMessage `json:"coverage,omitempty"`
-	SourceURL        string          `json:"source_url,omitempty"`
-	SourceVersion    string          `json:"source_version,omitempty"`
-	ResponseMetadata json.RawMessage `json:"response_metadata,omitempty"`
+	MappingVersion   string                       `json:"mapping_version"`
+	EntityType       string                       `json:"entity_type"`
+	Parser           ingest.Options               `json:"parser"`
+	StateCandidate   *StateCandidateImportOptions `json:"state_candidate,omitempty"`
+	Metadata         json.RawMessage              `json:"metadata,omitempty"`
+	Coverage         json.RawMessage              `json:"coverage,omitempty"`
+	SourceURL        string                       `json:"source_url,omitempty"`
+	SourceVersion    string                       `json:"source_version,omitempty"`
+	ResponseMetadata json.RawMessage              `json:"response_metadata,omitempty"`
+}
+
+type StateCandidateImportOptions struct {
+	Exercise           int       `json:"exercise"`
+	LayoutVersion      string    `json:"layout_version"`
+	Encoding           string    `json:"encoding"`
+	Delimiter          string    `json:"delimiter"`
+	HeaderRow          int       `json:"header_row,omitempty"`
+	DecimalSeparator   string    `json:"decimal_separator,omitempty"`
+	ThousandsSeparator string    `json:"thousands_separator,omitempty"`
+	DateLayouts        []string  `json:"date_layouts,omitempty"`
+	ObservedAt         time.Time `json:"observed_at"`
+}
+
+type StateCandidatePreflight struct {
+	SourceID             string `json:"source_id"`
+	DatasetID            string `json:"dataset_id"`
+	Exercise             int    `json:"exercise"`
+	LayoutVersion        string `json:"layout_version"`
+	Rows                 int    `json:"rows"`
+	SchemaFingerprint    string `json:"schema_fingerprint"`
+	SourceSchemaVerified bool   `json:"source_schema_verified"`
+	Complete             bool   `json:"complete"`
+	Completeness         string `json:"completeness"`
+}
+
+type StateCandidateValidator interface {
+	Validate(context.Context, string, string, StateCandidateImportOptions, io.Reader, func(StateCandidateImportKey) error) (StateCandidatePreflight, error)
+}
+
+type StateCandidateImportKey struct {
+	RowNumber   int
+	ExternalKey string
+}
+
+type StateCandidateImportEvidence struct {
+	Options   StateCandidateImportOptions `json:"options"`
+	Preflight StateCandidatePreflight     `json:"preflight"`
+}
+
+func NewServiceWithStateCandidateValidator(repository Repository, blobs BlobStore, validator StateCandidateValidator) Service {
+	service := NewService(repository, blobs)
+	service.stateCandidateValidator = validator
+	return service
+}
+
+func validStateCandidateOptions(options StateCandidateImportOptions) bool {
+	encoding := strings.ToLower(strings.TrimSpace(options.Encoding))
+	if options.Exercise < 1900 || options.Exercise > 2200 || strings.TrimSpace(options.LayoutVersion) == "" ||
+		len(options.LayoutVersion) > 80 || options.ObservedAt.IsZero() || len(options.Delimiter) != 1 ||
+		options.Delimiter[0] > 127 || options.Delimiter[0] == 0 || options.Delimiter == "\"" ||
+		options.Delimiter == "\r" || options.Delimiter == "\n" || options.HeaderRow < 0 || options.HeaderRow > 100 {
+		return false
+	}
+	if encoding != "utf-8" && encoding != "utf8" && encoding != "latin-1" && encoding != "latin1" {
+		return false
+	}
+	if options.DecimalSeparator != "." && options.DecimalSeparator != "," ||
+		options.ThousandsSeparator != "" && options.ThousandsSeparator != "." && options.ThousandsSeparator != "," ||
+		options.DecimalSeparator == options.ThousandsSeparator {
+		return false
+	}
+	if len(options.DateLayouts) > 8 {
+		return false
+	}
+	for _, layout := range options.DateLayouts {
+		if strings.TrimSpace(layout) == "" || len(layout) > 128 {
+			return false
+		}
+	}
+	return true
+}
+
+func candidateDateLayoutsMatch(columns map[string]ingest.FieldMapping, candidateLayouts []string) bool {
+	for _, mapping := range columns {
+		if mapping.Type != "date" {
+			continue
+		}
+		if len(mapping.DateLayouts) != len(candidateLayouts) {
+			return false
+		}
+		for index, layout := range mapping.DateLayouts {
+			if layout != candidateLayouts[index] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func validStateCandidatePreflight(result StateCandidatePreflight, sourceID, datasetID string, options StateCandidateImportOptions) bool {
+	if result.SourceID != sourceID || result.DatasetID != datasetID || result.Exercise != options.Exercise ||
+		result.LayoutVersion != options.LayoutVersion || result.Rows < 1 || result.Rows > 10000 ||
+		len(result.SchemaFingerprint) != 64 || result.SourceSchemaVerified || result.Complete || result.Completeness != "unknown" {
+		return false
+	}
+	for _, character := range result.SchemaFingerprint {
+		if character < '0' || character > '9' && character < 'a' || character > 'f' {
+			return false
+		}
+	}
+	return true
+}
+
+func addStateCandidateEvidence(metadata json.RawMessage, options StateCandidateImportOptions, preflight StateCandidatePreflight) (json.RawMessage, error) {
+	values := make(map[string]json.RawMessage)
+	if len(metadata) > 0 {
+		if err := json.Unmarshal(metadata, &values); err != nil || values == nil {
+			return nil, domainsources.ErrInvalid
+		}
+	}
+	const evidenceKey = "state_candidate_preflight"
+	if _, exists := values[evidenceKey]; exists {
+		return nil, domainsources.ErrInvalid
+	}
+	evidence, err := json.Marshal(StateCandidateImportEvidence{Options: options, Preflight: preflight})
+	if err != nil {
+		return nil, domainsources.ErrInvalid
+	}
+	values[evidenceKey] = evidence
+	result, err := json.Marshal(values)
+	if err != nil {
+		return nil, domainsources.ErrInvalid
+	}
+	return result, nil
 }
 
 func (service Service) PreviewManualImport(
@@ -45,6 +171,11 @@ func (service Service) PreviewManualImport(
 	if err := service.authorizeSync(principal, tenantID); err != nil {
 		return domainsources.ManualImport{}, err
 	}
+	isStateSource := sourceID == "SC-01" || sourceID == "SC-02"
+	if isStateSource != (input.StateCandidate != nil) || input.StateCandidate != nil &&
+		(service.stateCandidateValidator == nil || !validStateCandidateOptions(*input.StateCandidate)) {
+		return domainsources.ManualImport{}, domainsources.ErrInvalid
+	}
 	dataset, err := service.repository.GetDataset(ctx, sourceID, datasetID)
 	if err != nil {
 		return domainsources.ManualImport{}, err
@@ -53,7 +184,26 @@ func (service Service) PreviewManualImport(
 		return domainsources.ManualImport{}, authorization.ErrDenied
 	}
 	input.Parser.ContentType = contentType
-	if input.Parser.HeaderRow == 0 {
+	if input.StateCandidate != nil {
+		candidateHeaderRow := input.StateCandidate.HeaderRow
+		if candidateHeaderRow == 0 {
+			candidateHeaderRow = 1
+		}
+		if input.Parser.HeaderRow != 0 && input.Parser.HeaderRow != candidateHeaderRow ||
+			!strings.EqualFold(strings.TrimSpace(input.Parser.Encoding), strings.TrimSpace(input.StateCandidate.Encoding)) ||
+			input.Parser.Delimiter != input.StateCandidate.Delimiter ||
+			!candidateDateLayoutsMatch(input.Parser.Columns, input.StateCandidate.DateLayouts) {
+			return domainsources.ManualImport{}, domainsources.ErrInvalid
+		}
+		input.StateCandidate.HeaderRow = candidateHeaderRow
+		input.Parser.HeaderRow = candidateHeaderRow
+		if input.Parser.ObservedAtColumn == "" {
+			if !input.Parser.ObservedAt.IsZero() && !input.Parser.ObservedAt.Equal(input.StateCandidate.ObservedAt) {
+				return domainsources.ManualImport{}, domainsources.ErrInvalid
+			}
+			input.Parser.ObservedAt = input.StateCandidate.ObservedAt
+		}
+	} else if input.Parser.HeaderRow == 0 {
 		input.Parser.HeaderRow = 1
 	}
 	if !validManualImportInput(input, tenantID) {
@@ -70,14 +220,59 @@ func (service Service) PreviewManualImport(
 	defer release()
 
 	var parsed ingest.Result
+	candidateExternalKeys := make(map[int]string)
 	blob, err := service.blobs.PutValidated(ctx, content, func(raw io.Reader) error {
 		var readErr error
-		parsed, readErr = ingest.ParseReader(raw, input.Parser)
+		if input.StateCandidate != nil {
+			seeker, ok := raw.(io.Seeker)
+			if !ok {
+				return domainsources.ErrInvalid
+			}
+			emitKey := func(candidateKey StateCandidateImportKey) error {
+				if candidateKey.RowNumber < 1 || len(candidateKey.ExternalKey) == 0 || len(candidateKey.ExternalKey) > 512 ||
+					strings.ContainsAny(candidateKey.ExternalKey, "\x00\r\n") {
+					return domainsources.ErrInvalid
+				}
+				if _, exists := candidateExternalKeys[candidateKey.RowNumber]; exists {
+					return domainsources.ErrInvalid
+				}
+				candidateExternalKeys[candidateKey.RowNumber] = candidateKey.ExternalKey
+				return nil
+			}
+			preflight, preflightErr := service.stateCandidateValidator.Validate(ctx, sourceID, datasetID, *input.StateCandidate, raw, emitKey)
+			if preflightErr != nil {
+				if errors.Is(preflightErr, context.Canceled) || errors.Is(preflightErr, context.DeadlineExceeded) || errors.Is(preflightErr, domainsources.ErrTooLarge) {
+					return preflightErr
+				}
+				return domainsources.ErrInvalid
+			}
+			if !validStateCandidatePreflight(preflight, sourceID, datasetID, *input.StateCandidate) || len(candidateExternalKeys) != preflight.Rows {
+				return domainsources.ErrInvalid
+			}
+			input.Metadata, readErr = addStateCandidateEvidence(input.Metadata, *input.StateCandidate, preflight)
+			if readErr != nil || !validManualImportInput(input, tenantID) {
+				return domainsources.ErrInvalid
+			}
+			if _, seekErr := seeker.Seek(0, io.SeekStart); seekErr != nil {
+				return domainsources.ErrInvalid
+			}
+		}
+		parsed, readErr = ingest.ParseReaderWithExternalKeys(raw, input.Parser, candidateExternalKeys)
 		if readErr != nil {
 			if errors.Is(readErr, ingest.ErrInputTooLarge) {
 				return domainsources.ErrTooLarge
 			}
 			return domainsources.ErrInvalid
+		}
+		if input.StateCandidate != nil {
+			if len(candidateExternalKeys) != parsed.Report.InputCount {
+				return domainsources.ErrInvalid
+			}
+			for _, row := range parsed.Rows {
+				if candidateKey, exists := candidateExternalKeys[row.Number]; !exists || candidateKey != row.ExternalKey {
+					return domainsources.ErrInvalid
+				}
+			}
 		}
 		if principal.MunicipalityIBGE != "" && parsed.Municipality != principal.MunicipalityIBGE {
 			return authorization.ErrDenied

@@ -68,6 +68,38 @@ func TestArtifactStoreWritesPrivateContentWithContentAddressAndChecksum(t *testi
 	}
 }
 
+func TestArtifactStoreValidatorCanRewindStagedContent(t *testing.T) {
+	store, err := NewArtifactStore(filepath.Join(t.TempDir(), "raw"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := "exercise;instrument_code\n2023;00123\n"
+	_, err = store.PutValidated(context.Background(), strings.NewReader(content), func(reader io.Reader) error {
+		seeker, ok := reader.(io.Seeker)
+		if !ok {
+			return errors.New("staged reader cannot be rewound")
+		}
+		first, err := io.ReadAll(reader)
+		if err != nil {
+			return err
+		}
+		if _, err := seeker.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		second, err := io.ReadAll(reader)
+		if err != nil {
+			return err
+		}
+		if string(first) != content || string(second) != content {
+			return errors.New("rewound reader did not return original content")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("PutValidated() rewind error = %v", err)
+	}
+}
+
 func TestArtifactStoreIsIdempotentForSameContentAndRejectsUnsafeKeys(t *testing.T) {
 	store, err := NewArtifactStore(filepath.Join(t.TempDir(), "raw"), 1024)
 	if err != nil {

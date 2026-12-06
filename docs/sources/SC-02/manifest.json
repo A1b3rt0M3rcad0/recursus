@@ -5,7 +5,7 @@
   "discovery_status": "UNAVAILABLE_IN_ENVIRONMENT",
   "project_catalog_status": "P",
   "source_server_status": "NOT_OBSERVED",
-  "evidence_as_of": "2026-12-04",
+  "evidence_as_of": "2026-12-05",
   "documentation_accessed_in_this_run": false,
   "official_documentation": [
     {
@@ -30,9 +30,13 @@
   "network_evidence": {
     "probe_ids": [
       "P10",
-      "P11"
+      "P11",
+      "P31",
+      "P32"
     ],
     "urls_tested": [
+      "https://www.transparencia.sc.gov.br/",
+      "https://www.sef.sc.gov.br/",
       "https://www.transparencia.sc.gov.br/",
       "https://www.sef.sc.gov.br/"
     ],
