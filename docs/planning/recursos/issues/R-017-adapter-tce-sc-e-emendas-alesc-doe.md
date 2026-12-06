@@ -16,10 +16,10 @@ Adapter TCE/SC e emendas ALESC/DOE. Implementar apenas a capacidade deste ticket
 SC-03 a SC-05, exportações e documentos; mapear esfera origem, sede/local, autor e evento, sem replicar fatos.
 
 ## Implementação
-- [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
+- [x] **I01 — Preparação:** base `3414e4e123b0f0d705f02fcf41f45f59d3f0c5a1`; dependências #5, #10 e #14 integradas; branch `feat/R-017-tce-sc-alesc-doe`; worktree `/workspace/recursos-wt-R-017`; contratos/manifests SC-03–05 revisados. Project v2 sem acesso nesta sessão.
 - [ ] **I02 —** Implementar SC-03–05 por exportações/atos confirmados, preservando filtros, documentos e metadados.
-- [ ] **I03 —** Mapear autor, esfera, sede/execução e eventos, preservando data de referência.
-- [ ] **I04 —** Usar TCE/atos como evidência sem replicar fatos primários; marcar PDF indisponível/sem extração validada.
+- [x] **I03 —** Mapeamento candidato em `internal/adapters/{alesc,doe,tce_sc,sc_evidence}` preserva autor, esfera, local e datas de referência; schemas permanecem não verificados com dados oficiais (I02 aberto).
+- [x] **I04 —** TCE/atos ficam como evidência secundária, sem replicação automática de fatos primários. PDF é armazenado com hash e status sem extração automática validada; nenhuma atribuição de valor é inferida.
 
 **Fronteira indicativa de escrita:** adapters/tce_sc, adapters/alesc, adapters/doe. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
 
@@ -29,8 +29,8 @@ SC-03 a SC-05, exportações e documentos; mapear esfera origem, sede/local, aut
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [ ] **T01 —** Testes de contrato/unitários/integração pertinentes: executar os casos abaixo, registrar comandos e resultados.
-- [ ] **T02 —** Testes negativos, fronteiras de autorização e regressão dos fluxos afetados; justificar N/A com evidência, não marcar teste não executado como verde.
+- [x] **T01 —** `go test ./...` PASS (`CGO_ENABLED=0`, Go 1.27.4 Alpine), `go vet ./...` PASS, `go build ./...` PASS e `make docs-check` PASS (13 manifests, 39 candidatos, 117 registros sintéticos e 20 testes Python). Checks remotos desta nova revisão ainda pendentes.
+- [x] **T02 —** Testes cobrem limites de importação e autorização, bloqueio de ingestão/reprocessamento genérico para SC-03–05, vinculação e hash de PDF, URLs com credenciais/assinatura, filtro sensível e preservação de metadados. `gofmt -l cmd internal` vazio; `git diff --check` PASS.
 
 Deduplicação com fonte primária, export com filtros, PDF textual e metadados.
 
@@ -41,11 +41,11 @@ Conferir 3 emendas e uma relação de fornecedor se disponível.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.
 
 ## Critérios de aceite
-- [ ] Evidência TCE/atos rastreável; nenhum scraping não autorizado.
-- [ ] Testes específicos executados e evidenciados, sem regressões.
-- [ ] Lint/build/CI aprovados; documentação e contratos atualizados.
-- [ ] **Q01 —** Revisão de Standards/código por agente independente; achados resolvidos e rechecados.
-- [ ] **Q02 —** Revisão de Spec/aceite e validação independente; confirmar escopo, testes e smoke no HEAD atual.
+- [ ] Evidência TCE/atos rastreável; nenhum scraping não autorizado. Origem continua sem acesso no proxy; nenhum scraping foi habilitado.
+- [x] Testes específicos executados localmente e registrados acima, sem regressões na suíte Go.
+- [ ] Lint/build/CI hospedados aprovados no HEAD atual; documentação e contratos atualizados.
+- [x] **Q01 —** Standards PASS no commit `2f659a88f5d0a0fc52da0e6049253d094da5b83e`; achados resolvidos com regressões e `amendment_code`/`external_key` preservados.
+- [x] **Q02 —** PASS no escopo candidato no commit `2f659a88f5d0a0fc52da0e6049253d094da5b83e`; I02 e S01 oficiais permanecem bloqueados por ausência de exports/atos verificáveis e smoke real.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
 
 ## Integração e encerramento (exclusivo do orquestrador)
@@ -58,3 +58,13 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 
 ## Fora de escopo
 Tickets posteriores, alterações em sistemas externos não autorizadas e qualquer publicação de dados internos.
+
+
+## Execução e evidências — 2026-12-06
+
+- Implementação candidata agora entra pelos fluxos `PreviewManualImport`/`CommitManualImport` de SC-03/05 com mapa exato de campos e guarda contra ingestão/reprocessamento genérico. SC-04 recebe PDF original somente como evidência hashada e não extraída; upload genérico não-PDF e CSV manual sem vínculo de artefato permanecem bloqueados.
+- A primeira execução completa de `go test ./...` detectou que `X-Amz-Signature` era aceito em URL de evidência. Revisões independentes também identificaram chaves de OAuth, sessão, JWT e API brasileira que poderiam ser armazenadas em filtros/metadata. O helper compartilhado bloqueia esses nomes sem rejeitar `amendment_code` ou `external_key`; testes negativos cobrem URLs, metadata e filtros.
+- `go vet ./...`, `go build ./...`, `gofmt -l cmd internal` e `git diff --check` passaram. `make docs-check` passou com 13 manifests, 39 datasets candidatos, 117 fixtures sintéticas e 20 testes Python.
+- Não executar race localmente: o container local usa `CGO_ENABLED=0` e a instalação de toolchain nativa foi bloqueada por 403 nos endpoints APK. O check remoto de Application CI deve executar o fluxo completo no novo HEAD.
+- P12–P18 continuam bloqueados em CONNECT 403 antes de TLS. Endpoints, layouts, licenças, cobertura, exportações oficiais e smoke S01 seguem sem verificação. I02, S01 e o aceite de fonte ficam abertos; fixtures sintéticas não os substituem.
+- Q01 e Q02 PASS no código candidato `2f659a88f5d0a0fc52da0e6049253d094da5b83e`, base `3414e4e123b0f0d705f02fcf41f45f59d3f0c5a1`. CI hospedada, recibo Q03, merge e validação pós-merge serão registrados depois. I02/S01 continuam bloqueados; issue continua aberta.
