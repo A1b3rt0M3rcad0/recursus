@@ -499,7 +499,7 @@ func nextPageCursor(headers []string, current *url.URL) (string, error) {
 			if parameterStart >= 0 {
 				parameters = link[parameterStart:]
 			}
-			for _, parameter := range strings.Split(parameters, ";") {
+			for _, parameter := range splitLinkParameters(parameters) {
 				name, value, found := strings.Cut(strings.TrimSpace(parameter), "=")
 				if !found || !strings.EqualFold(name, "rel") {
 					continue
@@ -542,19 +542,30 @@ func nextPageCursor(headers []string, current *url.URL) (string, error) {
 func splitLinkHeader(header string) []string {
 	var links []string
 	start := 0
-	inAngle, inQuote := false, false
-	for index, value := range header {
+	inAngle, inQuote, escaped := false, false, false
+	for index := 0; index < len(header); index++ {
+		value := header[index]
+		if inQuote {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if value == '\\' {
+				escaped = true
+				continue
+			}
+			if value == '"' {
+				inQuote = false
+			}
+			continue
+		}
 		switch value {
 		case '<':
-			if !inQuote {
-				inAngle = true
-			}
+			inAngle = true
 		case '>':
-			if !inQuote {
-				inAngle = false
-			}
+			inAngle = false
 		case '"':
-			inQuote = !inQuote
+			inQuote = true
 		case ',':
 			if !inAngle && !inQuote {
 				links = append(links, strings.TrimSpace(header[start:index]))
@@ -566,6 +577,36 @@ func splitLinkHeader(header string) []string {
 		links = append(links, tail)
 	}
 	return links
+}
+
+func splitLinkParameters(parameters string) []string {
+	var parts []string
+	start := 0
+	inQuote, escaped := false, false
+	for index := 0; index < len(parameters); index++ {
+		value := parameters[index]
+		if inQuote {
+			if escaped {
+				escaped = false
+				continue
+			}
+			switch value {
+			case '\\':
+				escaped = true
+			case '"':
+				inQuote = false
+			}
+			continue
+		}
+		switch value {
+		case '"':
+			inQuote = true
+		case ';':
+			parts = append(parts, parameters[start:index])
+			start = index + 1
+		}
+	}
+	return append(parts, parameters[start:])
 }
 
 func provenanceURL(current *url.URL) string {

@@ -346,6 +346,41 @@ func TestAPIClientCarriesSameOriginLinkAsCheckpoint(t *testing.T) {
 	}
 }
 
+func TestNextPageCursorParsesQuotedLinkParameters(t *testing.T) {
+	current, err := url.Parse("https://" + OfficialAPIHost + "/api/v1/plans")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name     string
+		header   string
+		wantNext bool
+	}{
+		{
+			name:     "semicolon in quoted title is not a next relation",
+			header:   `</api/v1/previous>; rel="prev"; title="archive; rel=next"`,
+			wantNext: false,
+		},
+		{
+			name:     "escaped quote keeps semicolon in quoted title",
+			header:   `</api/v1/previous>; rel="prev"; title="archive\"; rel=next"`,
+			wantNext: false,
+		},
+		{
+			name:     "real next relation remains recognized",
+			header:   `</api/v1/plans?page=2>; rel="next"; title="archive; rel=prev"`,
+			wantNext: true,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cursor, err := nextPageCursor([]string{test.header}, current)
+			if err != nil || (cursor != "") != test.wantNext {
+				t.Fatalf("nextPageCursor(%q) = %q, %v; want next=%t", test.header, cursor, err, test.wantNext)
+			}
+		})
+	}
+}
+
 func TestAPIClientRejectsCrossOriginCursorAndCredentialQuery(t *testing.T) {
 	requests := 0
 	client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
