@@ -13,6 +13,8 @@ import (
 	"time"
 
 	applicationIdentity "github.com/A1b3rt0M3rcad0/recursus/internal/application/identity"
+	applicationQueries "github.com/A1b3rt0M3rcad0/recursus/internal/application/queries"
+	applicationReconciliation "github.com/A1b3rt0M3rcad0/recursus/internal/application/reconciliation"
 	applicationSources "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/application/tenants"
 	domainsync "github.com/A1b3rt0M3rcad0/recursus/internal/domain/syncjobs"
@@ -20,6 +22,7 @@ import (
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/oidc"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/infra/postgres"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/transport/httpapi"
+	mcpread "github.com/A1b3rt0M3rcad0/recursus/internal/transport/mcp/read"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -76,7 +79,12 @@ func run() error {
 	}
 	sourceService := applicationSources.NewService(sourceStore, artifactStore)
 	identityService := applicationIdentity.NewService(postgres.NewIdentityStore(pool))
-	server := newAPIServer(httpapi.NewSecureRouterWithIdentityAndSyncRuns(readiness, verifier, tenants.NewService(tenantStore), auditStore, sourceService, syncStore, syncStore, identityService))
+	reconciliationService := applicationReconciliation.NewService(postgres.NewReconciliationStore(pool))
+	amendmentQuery := applicationQueries.NewService(postgres.NewCanonicalQueryStore(pool))
+	router := httpapi.NewSecureRouterWithReadAPI(readiness, verifier, tenants.NewService(tenantStore), auditStore,
+		sourceService, syncStore, syncStore, identityService, amendmentQuery, sourceService, reconciliationService)
+	router.Any("/mcp", gin.WrapH(mcpread.NewHandler(verifier, amendmentQuery, sourceService, auditStore)))
+	server := newAPIServer(router)
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.ListenAndServe() }()

@@ -289,16 +289,16 @@ func TestSourceArtifactRoutesRegisterImportAndRespectPrivateVisibility(t *testin
 	service := newSourceServiceStub(1024)
 	router := NewSecureRouter(fakeReadinessChecker{}, verifier, tenants.NewService(&fakeTenantReader{}), auditLog, service)
 
-	createSource := `{"id":"SYNTHETIC","name":"Synthetic source","scope":"municipal","discovery_status":"P","official_url":"https://example.invalid/source","proposed_method":"manual"}`
+	createSource := `{"id":"SYNTHETIC","name":"Synthetic source","scope":"municipal","discovery_status":"P","official_url":"https://example.invalid/source","proposed_method":"manual","metadata":{"internal_marker":"source-secret-marker"}}`
 	response := performJSONRequest(router, http.MethodPost, "/v1/sources", createSource, adminToken, httpTenantA)
 	if response.Code != http.StatusCreated {
 		t.Fatalf("create source = %d %q", response.Code, response.Body.String())
 	}
 	response = performJSONRequest(router, http.MethodGet, "/v1/sources/SYNTHETIC", "", readerAToken, httpTenantA)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"id":"SYNTHETIC"`) {
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"id":"SYNTHETIC"`) || strings.Contains(response.Body.String(), "source-secret-marker") {
 		t.Fatalf("get source = %d %q", response.Code, response.Body.String())
 	}
-	createDataset := `{"dataset_id":"municipalities","name":"Municipality fixture","adapter_version":"manual-v1","schema_version":"v1","auth_ref":"none","coverage":{"status":"not_verified"},"pagination_type":"manual","cadence":"manual","keys":["external_key"],"source_timezone":"UTC","license":"synthetic-only","visibility":"private"}`
+	createDataset := `{"dataset_id":"municipalities","name":"Municipality fixture","adapter_version":"manual-v1","schema_version":"v1","auth_ref":"none","coverage":{"status":"not_verified"},"pagination_type":"manual","cadence":"manual","keys":["external_key"],"source_timezone":"UTC","license":"synthetic-only","visibility":"private","metadata":{"internal":"dataset-secret-marker"}}`
 	response = performJSONRequest(router, http.MethodPost, "/v1/sources/SYNTHETIC/datasets", createDataset, adminToken, httpTenantA)
 	if response.Code != http.StatusCreated {
 		t.Fatalf("create dataset = %d %q", response.Code, response.Body.String())
@@ -308,7 +308,7 @@ func TestSourceArtifactRoutesRegisterImportAndRespectPrivateVisibility(t *testin
 		t.Fatalf("source operator catalog write = %d, want 403", response.Code)
 	}
 	response = performJSONRequest(router, http.MethodGet, "/v1/sources/SYNTHETIC/datasets/municipalities", "", readerAToken, httpTenantA)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"visibility":"private"`) {
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"visibility":"private"`) || strings.Contains(response.Body.String(), "dataset-secret-marker") {
 		t.Fatalf("get dataset = %d %q", response.Code, response.Body.String())
 	}
 

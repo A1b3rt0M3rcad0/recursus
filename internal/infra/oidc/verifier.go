@@ -269,7 +269,9 @@ func (verifier *Verifier) principal(claims map[string]json.RawMessage) (authoriz
 			return authorization.Principal{}, ErrInvalidToken
 		}
 	}
-	if len(tenantIDs) == 0 && !containsRole(parsedRoles, authorization.RolePlatformAdmin) {
+	globalFundingReader := actorType == string(authorization.ActorUser) &&
+		containsRole(parsedRoles, authorization.RolePublicReader) && containsScope(scopes, authorization.ScopeFundingRead)
+	if len(tenantIDs) == 0 && !containsRole(parsedRoles, authorization.RolePlatformAdmin) && !globalFundingReader {
 		return authorization.Principal{}, ErrInvalidToken
 	}
 
@@ -277,6 +279,15 @@ func (verifier *Verifier) principal(claims map[string]json.RawMessage) (authoriz
 		Subject: subject, ClientID: clientID, ActorType: authorization.ActorType(actorType),
 		TenantIDs: tenantIDs, MunicipalityIBGE: municipality, Roles: parsedRoles, Scopes: scopes,
 	}, nil
+}
+
+func containsScope(scopes []string, expected string) bool {
+	for _, scope := range scopes {
+		if scope == expected {
+			return true
+		}
+	}
+	return false
 }
 
 func (verifier *Verifier) signingKey(ctx context.Context, keyID string) (*rsa.PublicKey, error) {

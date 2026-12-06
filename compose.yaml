@@ -72,8 +72,8 @@ services:
     user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
     volumes:
       - .:/workspace
-      - ./.cache/go-build:/go/cache
-      - ./.cache/go-mod:/go/pkg/mod
+      - ${GO_BUILD_CACHE:-./.cache/go-build}:/go/cache
+      - ${GO_MOD_CACHE:-./.cache/go-mod}:/go/pkg/mod
     environment:
       GOPATH: /tmp/go
       GOCACHE: /go/cache
@@ -91,8 +91,8 @@ services:
     user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
     volumes:
       - .:/workspace
-      - ./.cache/go-build:/go/cache
-      - ./.cache/go-mod:/go/pkg/mod
+      - ${GO_BUILD_CACHE:-./.cache/go-build}:/go/cache
+      - ${GO_MOD_CACHE:-./.cache/go-mod}:/go/pkg/mod
     environment:
       GOPATH: /tmp/go
       GOCACHE: /go/cache
@@ -110,8 +110,8 @@ services:
     user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
     volumes:
       - .:/workspace
-      - ./.cache/go-build:/go/cache
-      - ./.cache/go-mod:/go/pkg/mod
+      - ${GO_BUILD_CACHE:-./.cache/go-build}:/go/cache
+      - ${GO_MOD_CACHE:-./.cache/go-mod}:/go/pkg/mod
     environment:
       GOPATH: /tmp/go
       GOCACHE: /go/cache
@@ -129,14 +129,46 @@ services:
     user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
     volumes:
       - .:/workspace
-      - ./.cache/go-build:/go/cache
-      - ./.cache/go-mod:/go/pkg/mod
+      - ${GO_BUILD_CACHE:-./.cache/go-build}:/go/cache
+      - ${GO_MOD_CACHE:-./.cache/go-mod}:/go/pkg/mod
     environment:
       GOPATH: /tmp/go
       GOCACHE: /go/cache
       GOMODCACHE: /go/pkg/mod
       DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
     command: ["go", "run", "./cmd/identity-smoke"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  reconciliation-smoke:
+    profiles: ["test"]
+    image: golang:1.27.4-bookworm
+    working_dir: /workspace
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - .:/workspace
+      - ${GO_BUILD_CACHE:-./.cache/go-build}:/go/cache
+      - ${GO_MOD_CACHE:-./.cache/go-mod}:/go/pkg/mod
+    environment:
+      GOPATH: /tmp/go
+      GOCACHE: /go/cache
+      GOMODCACHE: /go/pkg/mod
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["go", "run", "./cmd/reconciliation-smoke"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  query-smoke:
+    profiles: ["test"]
+    image: alpine:3.23.2
+    user: "${SMOKE_UID:-1000}:${SMOKE_GID:-1000}"
+    volumes:
+      - ${QUERY_SMOKE_BINARY:-./.cache/go-build/recursus-query-smoke}:/usr/local/bin/query-smoke:ro
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://recursos_api:${DATABASE_PASSWORD:-dev}@postgres:5432/recursos?sslmode=disable}
+    command: ["/usr/local/bin/query-smoke"]
     depends_on:
       postgres:
         condition: service_healthy

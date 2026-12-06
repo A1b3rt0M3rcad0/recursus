@@ -66,6 +66,7 @@ func registerSourceRoutes(router *gin.Engine, verifier TokenVerifier, sourceServ
 			writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 			return
 		}
+		source.Metadata = nil
 		c.JSON(http.StatusOK, source)
 	})
 	router.POST("/v1/sources/:sourceID/datasets", authenticatedRequest(verifier, auditSink, "dataset.register", "dataset"), func(c *gin.Context) {
@@ -94,6 +95,7 @@ func registerSourceRoutes(router *gin.Engine, verifier TokenVerifier, sourceServ
 			writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
 			return
 		}
+		dataset.Metadata = nil
 		c.JSON(http.StatusOK, dataset)
 	})
 	router.POST("/v1/sources/:sourceID/datasets/:datasetID/artifacts", authenticatedRequest(verifier, auditSink, "artifact.write", "raw_artifact"), func(c *gin.Context) {

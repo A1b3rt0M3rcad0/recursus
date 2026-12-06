@@ -25,8 +25,11 @@ const (
 const (
 	ScopeTenantRead            = "tenant:read"
 	ScopeTenantWrite           = "tenant:write"
+	ScopeFundingRead           = "funding:read"
+	ScopeReconciliationRead    = "reconciliation:read"
 	ScopeReconciliationPropose = "reconciliation:propose"
 	ScopeReconciliationApprove = "reconciliation:approve"
+	ScopeReconciliationApply   = "reconciliation:apply"
 	ScopeSourceSync            = "source:sync"
 	ScopeAuditRead             = "audit:read"
 )

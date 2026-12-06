@@ -1,0 +1,1541 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "RECURSOS API",
+    "version": "1.0.0",
+    "description": "API REST de leitura para projeções canônicas públicas. Respostas não incluem artefatos brutos, metadados operacionais ou segredos."
+  },
+  "servers": [
+    { "url": "/" }
+  ],
+  "security": [
+    { "bearerAuth": [] }
+  ],
+  "paths": {
+    "/v1/amendments": {
+      "get": {
+        "operationId": "listAmendments",
+        "summary": "Lista emendas canônicas",
+        "description": "Requer o escopo funding:read. O município efetivo é limitado pela claim do principal quando presente.",
+        "parameters": [
+          { "$ref": "#/components/parameters/originSphere" },
+          { "$ref": "#/components/parameters/uf" },
+          { "$ref": "#/components/parameters/municipalityIBGE" },
+          { "$ref": "#/components/parameters/budgetYear" },
+          { "$ref": "#/components/parameters/exerciseFrom" },
+          { "$ref": "#/components/parameters/exerciseTo" },
+          { "$ref": "#/components/parameters/organization" },
+          { "$ref": "#/components/parameters/authorID" },
+          { "$ref": "#/components/parameters/amendmentType" },
+          { "$ref": "#/components/parameters/status" },
+          { "$ref": "#/components/parameters/beneficiary" },
+          { "$ref": "#/components/parameters/object" },
+          { "$ref": "#/components/parameters/sourceID" },
+          { "$ref": "#/components/parameters/updatedSince" },
+          { "$ref": "#/components/parameters/query" },
+          { "$ref": "#/components/parameters/periodFrom" },
+          { "$ref": "#/components/parameters/periodTo" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/cursor" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/AmendmentList" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/amendments/{amendmentID}": {
+      "get": {
+        "operationId": "getAmendment",
+        "summary": "Lê uma emenda dentro do escopo territorial autorizado",
+        "description": "Requer o escopo funding:read. Um ID ausente ou fora do recorte territorial retorna 404.",
+        "parameters": [
+          { "$ref": "#/components/parameters/amendmentID" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/AmendmentDetail" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/summary": {
+      "get": {
+        "operationId": "getSummary",
+        "summary": "Calcula indicadores sobre o mesmo recorte canônico da lista",
+        "description": "Requer o escopo funding:read. Usa o mesmo serviço de query da listagem e não retorna uma página de itens.",
+        "parameters": [
+          { "$ref": "#/components/parameters/originSphere" },
+          { "$ref": "#/components/parameters/uf" },
+          { "$ref": "#/components/parameters/municipalityIBGE" },
+          { "$ref": "#/components/parameters/budgetYear" },
+          { "$ref": "#/components/parameters/exerciseFrom" },
+          { "$ref": "#/components/parameters/exerciseTo" },
+          { "$ref": "#/components/parameters/organization" },
+          { "$ref": "#/components/parameters/authorID" },
+          { "$ref": "#/components/parameters/amendmentType" },
+          { "$ref": "#/components/parameters/status" },
+          { "$ref": "#/components/parameters/beneficiary" },
+          { "$ref": "#/components/parameters/object" },
+          { "$ref": "#/components/parameters/sourceID" },
+          { "$ref": "#/components/parameters/updatedSince" },
+          { "$ref": "#/components/parameters/query" },
+          { "$ref": "#/components/parameters/periodFrom" },
+          { "$ref": "#/components/parameters/periodTo" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/Summary" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/sources": {
+      "get": {
+        "operationId": "listSources",
+        "summary": "Lista fontes catalogadas sem metadados operacionais",
+        "description": "Requer o escopo funding:read. Retorna apenas campos públicos do catálogo.",
+        "parameters": [
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/cursor" }
+        ],
+        "responses": {
+          "200": { "$ref": "#/components/responses/SourceList" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/v1/amendments/export.csv": {
+      "get": {
+        "operationId": "exportAmendmentsCSV",
+        "summary": "Exporta no máximo uma página CSV de emendas canônicas",
+        "description": "Requer o escopo funding:read. Limitado a uma página de até 100 linhas; células iniciadas por caracteres de fórmula são escapadas. O CSV começa com BOM UTF-8 e linha # recursus_metadata com JSON contendo as_of, currency, filtros efetivos e coverage.",
+        "parameters": [
+          { "$ref": "#/components/parameters/originSphere" },
+          { "$ref": "#/components/parameters/uf" },
+          { "$ref": "#/components/parameters/municipalityIBGE" },
+          { "$ref": "#/components/parameters/budgetYear" },
+          { "$ref": "#/components/parameters/exerciseFrom" },
+          { "$ref": "#/components/parameters/exerciseTo" },
+          { "$ref": "#/components/parameters/organization" },
+          { "$ref": "#/components/parameters/authorID" },
+          { "$ref": "#/components/parameters/amendmentType" },
+          { "$ref": "#/components/parameters/status" },
+          { "$ref": "#/components/parameters/beneficiary" },
+          { "$ref": "#/components/parameters/object" },
+          { "$ref": "#/components/parameters/sourceID" },
+          { "$ref": "#/components/parameters/updatedSince" },
+          { "$ref": "#/components/parameters/query" },
+          { "$ref": "#/components/parameters/periodFrom" },
+          { "$ref": "#/components/parameters/periodTo" },
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/cursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivo CSV UTF-8 com BOM e linha de metadados de reprodução (data de corte, BRL, filtros efetivos e cobertura); X-Next-Cursor é definido quando há próxima página.",
+            "headers": {
+              "X-Next-Cursor": { "schema": { "type": "string" } }
+            },
+            "content": { "text/csv": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+      "/v1/reconciliations": {
+        "post": {
+          "operationId": "createReconciliation",
+          "summary": "Abre uma conciliação",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:propose com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateReconciliationRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        }
+      },
+      "/v1/reconciliations/{reconciliationID}": {
+        "get": {
+          "operationId": "getReconciliation",
+          "summary": "Lê uma conciliação e seu histórico",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:read com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Recurso autorizado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Reconciliation"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/reconciliationID"
+          }
+        ]
+      },
+      "/v1/reconciliations/{reconciliationID}/external-snapshot": {
+        "post": {
+          "operationId": "refreshExternalSnapshot",
+          "summary": "Registra novo snapshot e invalida aprovação anterior",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:propose com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshExternalSnapshotRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/reconciliationID"
+          }
+        ]
+      },
+      "/v1/reconciliations/{reconciliationID}/evidence": {
+        "post": {
+          "operationId": "addReconciliationEvidence",
+          "summary": "Registra evidência da conciliação",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:propose com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddReconciliationEvidenceRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/reconciliationID"
+          }
+        ]
+      },
+      "/v1/reconciliations/{reconciliationID}/proposals": {
+        "post": {
+          "operationId": "proposeReconciliation",
+          "summary": "Cria proposta versionada",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:propose com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposeReconciliationRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/reconciliationID"
+          }
+        ]
+      },
+      "/v1/reconciliations/{reconciliationID}/decisions": {
+        "post": {
+          "operationId": "decideReconciliation",
+          "summary": "Aprova ou rejeita como pessoa autenticada",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:approve com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideReconciliationRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/reconciliationID"
+          }
+        ]
+      },
+      "/v1/external-links": {
+        "post": {
+          "operationId": "createExternalLink",
+          "summary": "Registra vínculo aprovado sem chamar a origem externa",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:apply com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateExternalLinkRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        }
+      },
+      "/v1/external-links/{linkID}": {
+        "get": {
+          "operationId": "getExternalLink",
+          "summary": "Lê vínculo e resultado externo",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:read com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Recurso autorizado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ExternalLink"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/linkID"
+          }
+        ]
+      },
+      "/v1/external-links/{linkID}/results": {
+        "post": {
+          "operationId": "recordExternalResult",
+          "summary": "Registra aplicação, falha, readback ou reversão já observada",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:apply com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordExternalResultRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/linkID"
+          }
+        ]
+      },
+      "/v1/external-links/{linkID}/revocations": {
+        "post": {
+          "operationId": "revokeExternalLink",
+          "summary": "Revoga vínculo local sem efeito externo pendente",
+          "description": "Requer autenticação, X-Tenant-ID autorizado e o escopo reconciliation:apply com papel compatível. A operação é auditada.",
+          "parameters": [
+            {
+              "$ref": "#/components/parameters/tenantIDHeader"
+            },
+            {
+              "$ref": "#/components/parameters/idempotencyKey"
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeExternalLinkRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Comando processado.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/CommandResult"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "404": {
+              "$ref": "#/components/responses/NotFound"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "412": {
+              "$ref": "#/components/responses/Stale"
+            },
+            "422": {
+              "$ref": "#/components/responses/Unprocessable"
+            },
+            "500": {
+              "$ref": "#/components/responses/InternalError"
+            },
+            "503": {
+              "$ref": "#/components/responses/Unavailable"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/linkID"
+          }
+        ]
+      }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "amendmentID": { "name": "amendmentID", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "originSphere": { "name": "origin_sphere", "in": "query", "schema": { "type": "string", "enum": ["federal", "state", "municipal"] } },
+      "uf": { "name": "uf", "in": "query", "schema": { "type": "string", "pattern": "^[A-Z]{2}$" } },
+      "municipalityIBGE": { "name": "municipality_ibge", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{7}$" } },
+      "budgetYear": { "name": "budget_year", "in": "query", "description": "Ano exato; mutuamente exclusivo com exercise_from e exercise_to.", "schema": { "type": "integer", "minimum": 1800, "maximum": 9999 } },
+      "exerciseFrom": { "name": "exercise_from", "in": "query", "schema": { "type": "integer", "minimum": 1800, "maximum": 9999 } },
+      "exerciseTo": { "name": "exercise_to", "in": "query", "schema": { "type": "integer", "minimum": 1800, "maximum": 9999 } },
+      "organization": { "name": "organization", "in": "query", "schema": { "type": "string", "maxLength": 128 } },
+      "authorID": { "name": "author_id", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+      "amendmentType": { "name": "amendment_type", "in": "query", "description": "Modalidade/tipo canônico da emenda, comparação sem acentos.", "schema": { "type": "string", "maxLength": 128 } },
+      "status": { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["proposed", "authorized", "blocked", "cancelled", "unknown"] } },
+      "beneficiary": { "name": "beneficiary", "in": "query", "description": "Trecho do nome da entidade beneficiária, sem acentos.", "schema": { "type": "string", "maxLength": 128 } },
+      "object": { "name": "object", "in": "query", "description": "Trecho do objeto da emenda/alocação, sem acentos.", "schema": { "type": "string", "maxLength": 250 } },
+      "sourceID": { "name": "source_id", "in": "query", "description": "ID da fonte associada à observação canônica da emenda.", "schema": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$" } },
+      "updatedSince": { "name": "updated_since", "in": "query", "description": "Limita a emendas ou alocações visíveis atualizadas neste instante ou depois dele.", "schema": { "type": "string", "format": "date-time" } },
+      "query": { "name": "query", "in": "query", "description": "Busca textual sem distinção de acentos em códigos, objetos, autores, instrumentos e entidades.", "schema": { "type": "string", "maxLength": 250 } },
+      "periodFrom": { "name": "period_from", "in": "query", "description": "Data inicial inclusiva. Informe junto com period_to.", "schema": { "type": "string", "format": "date" } },
+      "periodTo": { "name": "period_to", "in": "query", "description": "Data final inclusiva. Informe junto com period_from.", "schema": { "type": "string", "format": "date" } },
+      "limit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+      "cursor": { "name": "cursor", "in": "query", "schema": { "type": "string", "maxLength": 1024 } },
+        "tenantIDHeader": {
+          "name": "X-Tenant-ID",
+          "in": "header",
+          "required": true,
+          "description": "Tenant autorizado no claim do principal.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "idempotencyKey": {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        },
+        "reconciliationID": {
+          "name": "reconciliationID",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "linkID": {
+          "name": "linkID",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+    },
+    "responses": {
+      "AmendmentList": { "description": "Página e indicadores canônicos do mesmo recorte.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AmendmentList" } } } },
+      "AmendmentDetail": { "description": "Emenda autorizada com indicadores do seu recorte.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AmendmentDetail" } } } },
+      "Summary": { "description": "Indicadores canônicos e cobertura para o filtro solicitado.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Summary" } } } },
+      "SourceList": { "description": "Página pública do catálogo de fontes.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SourceList" } } } },
+      "BadRequest": { "description": "Parâmetro inválido, repetido, desconhecido ou cursor inválido.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+      "Unauthorized": { "description": "Autenticação obrigatória.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+      "Forbidden": { "description": "Escopo funding:read ausente ou negado.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+      "NotFound": { "description": "Emenda ausente ou fora do recorte autorizado.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+      "InternalError": { "description": "Falha interna ao processar a consulta.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+      "Unavailable": { "description": "Leitura ou auditoria indisponível.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIError" } } } },
+        "Conflict": {
+          "description": "Conflito de estado ou chave de idempotência reutilizada com outro comando.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "Stale": {
+          "description": "A versão ou o snapshot enviado não corresponde ao atual.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        },
+        "Unprocessable": {
+          "description": "Evidência ausente ou regra financeira violada.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/APIError"
+              }
+            }
+          }
+        }
+    },
+    "schemas": {
+      "APIError": {
+        "type": "object", "additionalProperties": false, "required": ["code", "message", "request_id", "details"],
+        "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "request_id": { "type": "string" }, "details": { "type": "object", "additionalProperties": true } }
+      },
+      "AmendmentList": {
+        "type": "object", "additionalProperties": false, "required": ["items", "total", "next_cursor", "as_of", "metrics", "coverage"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Amendment" } },
+          "total": { "type": "integer", "minimum": 0 }, "next_cursor": { "type": "string" },
+          "as_of": { "type": "string", "format": "date-time" }, "metrics": { "$ref": "#/components/schemas/Metrics" }, "coverage": { "$ref": "#/components/schemas/Coverage" }
+        }
+      },
+      "AmendmentDetail": {
+        "type": "object", "additionalProperties": false, "required": ["item", "as_of", "metrics", "coverage"],
+        "properties": { "item": { "$ref": "#/components/schemas/Amendment" }, "as_of": { "type": "string", "format": "date-time" }, "metrics": { "$ref": "#/components/schemas/Metrics" }, "coverage": { "$ref": "#/components/schemas/Coverage" } }
+      },
+      "Summary": {
+        "type": "object", "additionalProperties": false, "required": ["total", "as_of", "metrics", "coverage"],
+        "properties": { "total": { "type": "integer", "minimum": 0 }, "as_of": { "type": "string", "format": "date-time" }, "metrics": { "$ref": "#/components/schemas/Metrics" }, "coverage": { "$ref": "#/components/schemas/Coverage" } }
+      },
+      "SourceList": {
+        "type": "object", "additionalProperties": false, "required": ["items", "next_cursor", "as_of", "coverage"],
+        "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Source" } }, "next_cursor": { "type": "string" }, "as_of": { "type": "string", "format": "date-time" }, "coverage": { "$ref": "#/components/schemas/SourceCatalogCoverage" } }
+      },
+      "SourceCatalogCoverage": {
+        "type": "object", "additionalProperties": false, "required": ["source_count", "verified_adapters", "unverified_adapters"],
+        "properties": { "source_count": { "type": "integer", "minimum": 0 }, "verified_adapters": { "type": "integer", "minimum": 0 }, "unverified_adapters": { "type": "integer", "minimum": 0 } }
+      },
+      "Source": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "scope", "discovery_status", "official_url", "proposed_method", "adapter_verified", "created_at"],
+        "properties": {
+          "id": { "type": "string" }, "name": { "type": "string" }, "scope": { "type": "string" },
+          "discovery_status": { "type": "string" }, "official_url": { "type": "string", "format": "uri" },
+          "proposed_method": { "type": "string" }, "license": { "type": "string" }, "adapter_verified": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Amendment": {
+        "type": "object", "additionalProperties": false, "required": ["id", "origin_sphere", "origin_jurisdiction", "budget_year", "status", "completeness", "authors", "allocations"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "origin_sphere": { "type": "string" }, "origin_jurisdiction": { "type": "string" },
+          "budget_year": { "type": "integer" }, "official_code": { "type": ["string", "null"] }, "provisional_key": { "type": ["string", "null"] },
+          "type": { "type": ["string", "null"] }, "object_original": { "type": ["string", "null"] }, "status": { "type": "string" },
+          "authorized_amount": { "type": ["string", "null"], "pattern": "^-?[0-9]+\\.[0-9]{2}$" }, "completeness": { "type": "string" },
+          "authors": { "type": "array", "items": { "$ref": "#/components/schemas/Author" } },
+          "allocations": { "type": "array", "items": { "$ref": "#/components/schemas/Allocation" } },
+          "destined_amount": { "type": ["string", "null"], "pattern": "^-?[0-9]+\\.[0-9]{2}$" }
+        }
+      },
+      "Author": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "role"],
+        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" }, "role": { "type": "string" } }
+      },
+      "Allocation": {
+        "type": "object", "additionalProperties": false, "required": ["id", "territory_role", "status"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" }, "municipality_ibge": { "type": ["string", "null"], "pattern": "^[0-9]{7}$" },
+          "municipality_name": { "type": ["string", "null"] }, "uf": { "type": ["string", "null"] }, "territory_role": { "type": "string" },
+          "object_original": { "type": ["string", "null"] }, "allocated_amount": { "type": ["string", "null"], "pattern": "^-?[0-9]+\\.[0-9]{2}$" }, "status": { "type": "string" }
+        }
+      },
+      "Metrics": {
+        "type": "object", "additionalProperties": false,
+        "required": ["amendment_count", "author_count", "allocation_count", "authorized", "destined", "origin_paid", "local_received", "local_paid", "estimated_balance"],
+        "properties": {
+          "amendment_count": { "type": "integer", "minimum": 0 }, "author_count": { "type": "integer", "minimum": 0 }, "allocation_count": { "type": "integer", "minimum": 0 },
+          "authorized": { "$ref": "#/components/schemas/AmountMetric" }, "destined": { "$ref": "#/components/schemas/AmountMetric" },
+          "origin_paid": { "$ref": "#/components/schemas/AmountMetric" }, "local_received": { "$ref": "#/components/schemas/AmountMetric" },
+          "local_paid": { "$ref": "#/components/schemas/AmountMetric" }, "estimated_balance": { "$ref": "#/components/schemas/AmountMetric" }
+        }
+      },
+      "AmountMetric": {
+        "type": "object", "additionalProperties": false, "required": ["value", "currency", "completeness", "known_records", "eligible_records", "attribution"],
+        "properties": {
+          "value": { "type": ["string", "null"], "pattern": "^-?[0-9]+\\.[0-9]{2}$" }, "currency": { "type": "string", "const": "BRL" },
+          "completeness": { "type": "string", "enum": ["complete", "partial", "unknown"] }, "known_records": { "type": "integer", "minimum": 0 },
+          "eligible_records": { "type": "integer", "minimum": 0 }, "attribution": { "type": "string" }
+        }
+      },
+      "Coverage": {
+        "type": "object", "additionalProperties": false,
+        "required": ["eligible_allocations", "origin_paid_complete_allocations", "origin_paid_partial_allocations", "origin_paid_unknown_allocations", "received_complete_allocations", "received_partial_allocations", "received_unknown_allocations", "paid_complete_allocations", "paid_partial_allocations", "paid_unknown_allocations", "source_namespaces"],
+        "properties": {
+          "eligible_allocations": { "type": "integer", "minimum": 0 }, "origin_paid_complete_allocations": { "type": "integer", "minimum": 0 },
+          "origin_paid_partial_allocations": { "type": "integer", "minimum": 0 }, "origin_paid_unknown_allocations": { "type": "integer", "minimum": 0 },
+          "received_complete_allocations": { "type": "integer", "minimum": 0 }, "received_partial_allocations": { "type": "integer", "minimum": 0 },
+          "received_unknown_allocations": { "type": "integer", "minimum": 0 }, "paid_complete_allocations": { "type": "integer", "minimum": 0 },
+          "paid_partial_allocations": { "type": "integer", "minimum": 0 }, "paid_unknown_allocations": { "type": "integer", "minimum": 0 },
+          "period_from": { "type": ["string", "null"], "format": "date" }, "period_to": { "type": ["string", "null"], "format": "date" },
+          "source_namespaces": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+        "CommandResult": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "state"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "state": {
+              "type": "string"
+            }
+          }
+        },
+        "Reconciliation": {
+          "type": "object",
+          "description": "Evidence, proposals and decisions bind to the shared external snapshot hash. Changing it invalidates sibling approvals and proposals; fresh evidence and human approval are required.",
+          "required": [
+            "id",
+            "tenant_id",
+            "allocation_id",
+            "external_reference_id",
+            "external_system",
+            "external_entity_id",
+            "external_snapshot_hash",
+            "state",
+            "version",
+            "evidence_version",
+            "rationale",
+            "created_by",
+            "evidence",
+            "decisions",
+            "divergences",
+            "history",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "allocation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "external_reference_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "external_system": {
+              "type": "string"
+            },
+            "external_entity_id": {
+              "type": "string"
+            },
+            "external_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "candidate",
+                "investigating",
+                "proposed",
+                "approved",
+                "rejected",
+                "applied",
+                "verified",
+                "failed",
+                "stale"
+              ]
+            },
+            "version": {
+              "type": "integer"
+            },
+            "evidence_version": {
+              "type": "integer"
+            },
+            "rationale": {
+              "type": "string"
+            },
+            "created_by": {
+              "type": "string"
+            },
+            "approved_by": {
+              "type": "string"
+            },
+            "approved_version": {
+              "type": "integer"
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "snapshot_hash", "rationale", "created_by", "created_at"],
+                "properties": {
+                  "id": {"type": "string", "format": "uuid"},
+                  "observation_id": {"type": "string", "format": "uuid"},
+                  "snapshot_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                  "external_locator": {"type": "object"},
+                  "rationale": {"type": "string"},
+                  "created_by": {"type": "string"},
+                  "created_at": {"type": "string", "format": "date-time"}
+                }
+              }
+            },
+            "proposal": {
+              "type": "object",
+              "required": ["version", "evidence_version", "snapshot_hash", "rationale", "evidence_ids", "proposed_by", "created_at"],
+              "properties": {
+                "version": {"type": "integer", "minimum": 1},
+                "evidence_version": {"type": "integer", "minimum": 1},
+                "snapshot_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "amount": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}$"},
+                "rationale": {"type": "string"},
+                "evidence_ids": {"type": "array", "items": {"type": "string", "format": "uuid"}},
+                "divergences": {"type": "array", "items": {"type": "object"}},
+                "proposed_by": {"type": "string"},
+                "created_at": {"type": "string", "format": "date-time"}
+              }
+            },
+            "decisions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["version", "decision", "snapshot_hash", "rationale", "actor", "created_at"],
+                "properties": {
+                  "version": {"type": "integer", "minimum": 1},
+                  "decision": {"type": "string", "enum": ["approve", "reject"]},
+                  "snapshot_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                  "rationale": {"type": "string"},
+                  "actor": {"type": "string"},
+                  "created_at": {"type": "string", "format": "date-time"}
+                }
+              }
+            },
+            "divergences": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "external_link": {
+              "type": "object"
+            },
+            "history": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "ExternalLink": {
+          "type": "object",
+          "required": [
+            "id",
+            "tenant_id",
+            "reconciliation_id",
+            "allocation_id",
+            "external_reference_id",
+            "amount",
+            "state",
+            "version",
+            "expected_snapshot_hash",
+            "events",
+            "created_at",
+            "updated_at"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tenant_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reconciliation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "allocation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "external_reference_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]{2}$"
+            },
+            "state": {
+              "type": "string",
+              "enum": ["pending_external", "external_applied_pending_record", "failed", "verified", "revoked"]
+            },
+            "version": {
+              "type": "integer"
+            },
+            "expected_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "readback_snapshot_hash": {
+              "type": "string"
+            },
+            "readback_amount": {
+              "type": "string"
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "CreateReconciliationRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allocation_id",
+            "external_system",
+            "external_entity_id",
+            "external_snapshot_hash",
+            "rationale"
+          ],
+          "properties": {
+            "allocation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "external_system": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._:-]{0,63}$"
+            },
+            "external_entity_id": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "external_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "RefreshExternalSnapshotRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_version",
+            "expected_current_snapshot_hash",
+            "snapshot_hash",
+            "rationale"
+          ],
+          "properties": {
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "expected_current_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Snapshot hash currently observed on the shared external reference; prevents stale sibling refreshes."
+            },
+            "snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "AddReconciliationEvidenceRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_version",
+            "expected_current_snapshot_hash",
+            "rationale"
+          ],
+          "properties": {
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "expected_current_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Hash do snapshot corrente em que a evidência foi coletada; comparado sob lock da referência compartilhada."
+            },
+            "observation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "external_locator": {
+              "type": "object"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "Divergence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "internal_value",
+            "external_value"
+          ],
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "internal_value": {
+              "type": "string"
+            },
+            "external_value": {
+              "type": "string"
+            }
+          }
+        },
+        "ProposeReconciliationRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_version",
+            "rationale",
+            "evidence_ids"
+          ],
+          "properties": {
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]{2}$"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "evidence_ids": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "divergences": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "$ref": "#/components/schemas/Divergence"
+              }
+            }
+          }
+        },
+        "DecideReconciliationRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_version",
+            "decision",
+            "rationale"
+          ],
+          "properties": {
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "approve",
+                "reject"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "CreateExternalLinkRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reconciliation_id",
+            "expected_version",
+            "amount",
+            "expected_snapshot_hash"
+          ],
+          "properties": {
+            "reconciliation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]{2}$"
+            },
+            "expected_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "RecordExternalResultRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "dependentRequired": {
+            "snapshot_hash": [
+              "expected_current_snapshot_hash"
+            ]
+          },
+          "required": [
+            "expected_version",
+            "outcome",
+            "rationale"
+          ],
+          "properties": {
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "outcome": {
+              "type": "string",
+              "description": "Use failed only when the consumer confirms that no external side effect occurred. A confirmed application can only be reversed with a new snapshot and readback amount 0.00.",
+              "enum": [
+                "applied",
+                "failed",
+                "reversed"
+              ]
+            },
+            "expected_current_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Snapshot hash currently observed by the consumer; required whenever snapshot_hash is sent, and compared under the shared reference lock."
+            },
+            "snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "readback_amount": {
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]{2}$"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "RevokeExternalLinkRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "expected_version",
+            "rationale"
+          ],
+          "properties": {
+            "expected_version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        }
+    }
+  }
+}
