@@ -674,6 +674,26 @@ func TestAPIClientRejectsConflictingNextLinks(t *testing.T) {
 	}
 }
 
+func TestAPIClientRejectsMalformedNextTarget(t *testing.T) {
+	requests := 0
+	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Link": {`bad-url; rel="next"`}},
+			Body:       io.NopCloser(strings.NewReader("[]")), Request: request,
+		}, nil
+	})
+	client, err := NewAPIClient(APIConfig{APIKeyHeader: "X-Source-Key", APIKey: "secret-value", Transport: transport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.FetchPages(context.Background(), "/api/ponto", nil, func(APIPage) error { return nil })
+	if !errors.Is(err, ErrInvalidPagination) || requests != 1 {
+		t.Fatalf("error=%v requests=%d; malformed next target must be rejected", err, requests)
+	}
+}
+
 func TestAPIClientSanitizesUpstreamErrorsAndBoundsResponses(t *testing.T) {
 	for _, test := range []struct {
 		name       string

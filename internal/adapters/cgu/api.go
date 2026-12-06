@@ -311,10 +311,6 @@ func nextPageURL(headers []string, current *url.URL) (*url.URL, bool, error) {
 			if len(parts) < 2 {
 				continue
 			}
-			target := strings.TrimSpace(parts[0])
-			if !strings.HasPrefix(target, "<") || !strings.HasSuffix(target, ">") {
-				continue
-			}
 			relationIsNext := false
 			for _, parameter := range parts[1:] {
 				name, value, found := strings.Cut(strings.TrimSpace(parameter), "=")
@@ -329,7 +325,15 @@ func nextPageURL(headers []string, current *url.URL) (*url.URL, bool, error) {
 			if !relationIsNext {
 				continue
 			}
-			reference, err := url.Parse(strings.TrimSuffix(strings.TrimPrefix(target, "<"), ">"))
+			target := strings.TrimSpace(parts[0])
+			if len(target) < 3 || !strings.HasPrefix(target, "<") || !strings.HasSuffix(target, ">") {
+				return nil, false, ErrInvalidPagination
+			}
+			target = strings.TrimSuffix(strings.TrimPrefix(target, "<"), ">")
+			if strings.TrimSpace(target) == "" {
+				return nil, false, ErrInvalidPagination
+			}
+			reference, err := url.Parse(target)
 			if err != nil {
 				return nil, false, ErrInvalidPagination
 			}

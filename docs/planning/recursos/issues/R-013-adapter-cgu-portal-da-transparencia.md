@@ -31,8 +31,8 @@ Implementar FED-01, CSV histórico e API pontual quando autorizada; mapear emend
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [x] **T01 —** `go test ./...`, `go vet ./cmd/... ./internal/...`, `go build` dos comandos e `make schema-migration-test`: PASS no HEAD local. `make docs-check` (13 manifests, 18 testes) e `sha256sum -c MANIFEST.sha256`: PASS. CI hospedado executará também race/web/smokes.
-- [x] **T02 —** Testes negativos de página posterior, autorização da service account, limites do staging e capability RLS; migração confirma publicação autorizada e rejeita publicação pública sem o sinal transacional.
+- [x] **T01 —** No HEAD atual: `go test ./...`, `go vet ./...`, `go build ./cmd/...`, `make schema-migration-test` (v1→v13), `make docs-check` (13 manifests, 18 testes), `sha256sum -c MANIFEST.sha256`, Compose config e `git diff --check`: PASS. CI hospedado do commit final ainda precisa concluir race/web/smokes.
+- [x] **T02 —** Testes negativos de página posterior, autorização da service account, limites do staging e capability RLS; regressões cobrem query hash, CSV streaming, UTF-8 inválido, destinos `rel=next` conflitantes/malformados e partição `all`.
 
 Contract fixtures, paginação, retificação, joins sem duplicidade.
 
@@ -59,9 +59,9 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 - [ ] **M04 —** Sub-issue encerrada, checkbox correspondente na issue principal marcado e card Kanban em Done, com readback.
 
 ## Execução e evidências — 2026-12-06
-- Revisão independente Q01/Q02 no HEAD anterior `5a25d19f1338a85da0af828e1ce3b0ae6ad3e2f5`: Q01 encontrou auditoria `worker` incompatível, tenant ausente/partição `all` não suportada, payload raw repetido por linha, UTF-8 inválido aceito e links `rel=next` conflitantes não detectados; Q02 apontou perda de provenance dos filtros e CSV carregado integralmente em memória.
+- Revisão independente no HEAD `08af003de31d88257cd9a230c11e18a61c1ab0a7`: Q02 PASS para escopo candidato e confirmou correções de streaming CSV e hash de filtros; Q01 confirmou fechados os achados anteriores, mas identificou que um alvo `rel=next` malformado também deve ser rejeitado em vez de tratado como fim da paginação. Essa última correção e teste de regressão foram adicionados após a revisão; Q01/Q02 devem revisar o HEAD final.
 - Correções nesta árvore: migração de auditoria aceita `worker` somente para `service_account`; worker usa `FED01_AUTOMATION_TENANT_ID` para claims sem tenant e não aplica filtro quando a partição é `all`; `IngestBatch` grava o raw uma vez e compartilha o blob entre registros; CSV é stageado em arquivo privado e analisado em fluxo; query inicial da API é preservada na cobertura por SHA-256; parser rejeita UTF-8 inválido e paginação rejeita destinos `rel=next` conflitantes. `R-014` recebeu o mesmo suporte à partição `all`.
-- Testes executados nesta árvore: `go test ./...` PASS e `go vet ./...` PASS em `golang:1.27.4-alpine`; os pacotes `sources`, `fed01`, `cgu`, `infra/postgres` e `cmd/worker` também passaram após as correções. `make schema-migration-test`, `make docs-check`, builds/compose e CI hospedado do HEAD final ainda precisam ser executados.
+- Testes executados nesta árvore: `go test ./...`, `go vet ./...` e `go build ./cmd/...` PASS em `golang:1.27.4-alpine`; pacote `cgu` e integração `fed01` passaram de novo após a correção adicional de paginação. `make schema-migration-test`, `make docs-check`, Compose config, checksum e `git diff --check` PASS.
 - P02/P03 continuaram retornando CONNECT 403 antes de TLS. Endpoint, schema, licença, cobertura oficial e credencial não foram verificados; nenhum registro oficial foi importado. S01 e a parte oficial de I03 permanecem pendentes, sem evidência para fechar a issue.
 - A revisão Q01/Q02 deve ser repetida no HEAD final antes de considerar a PR pronta. O PR permanece aberto enquanto o smoke oficial e demais gates da issue estiverem sem evidência.
 
