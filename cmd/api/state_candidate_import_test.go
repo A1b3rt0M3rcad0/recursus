@@ -184,6 +184,10 @@ func (repository *stateCandidateTestRepository) GetSource(context.Context, strin
 	return domainsources.DataSource{}, domainsources.ErrNotFound
 }
 
+func (*stateCandidateTestRepository) ListSources(context.Context, string, int) ([]domainsources.DataSource, time.Time, applicationSources.SourceCatalogCoverage, error) {
+	return nil, time.Time{}, applicationSources.SourceCatalogCoverage{}, nil
+}
+
 func (repository *stateCandidateTestRepository) GetDataset(_ context.Context, sourceID, datasetID string) (domainsources.Dataset, error) {
 	dataset, ok := repository.datasets[sourceID+":"+datasetID]
 	if !ok {
