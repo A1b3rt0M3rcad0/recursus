@@ -80,6 +80,37 @@ func TestStreamCSVMapsThreeIndependentCandidateDatasets(t *testing.T) {
 	}
 }
 
+func TestRecordUploadInputPreservesCandidateScopeForCore(t *testing.T) {
+	input := "exercise,amendment_code,beneficiary_municipality_code,allocated_amount_brl,beneficiary_external_id\n" +
+		"2025,000001,4207304,123.45,BEN-01\n"
+	var record Record
+	_, err := StreamCSV(context.Background(), DatasetBeneficiaries, strings.NewReader(input), CSVOptions{Delimiter: ','}, func(value Record) error {
+		record = value
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("StreamCSV() error = %v", err)
+	}
+	coreInput, err := record.UploadInput("00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatalf("UploadInput() error = %v", err)
+	}
+	if coreInput.MappingVersion != CandidateMappingVersion || coreInput.ExternalKey != "2025:000001:BEN-01" ||
+		coreInput.EntityType != "allocation" || coreInput.SourceURL != "" || len(coreInput.Coverage) == 0 || len(coreInput.Locator) == 0 {
+		t.Fatalf("UploadInput() = %#v", coreInput)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(coreInput.Fields, &fields); err != nil {
+		t.Fatalf("unmarshal fields: %v", err)
+	}
+	if fields["beneficiary_municipality_code"] != "4207304" || fields["municipality_ibge"] != nil {
+		t.Fatalf("candidate municipality scope promoted incorrectly: %#v", fields)
+	}
+	if _, err := record.UploadInput("not-a-tenant"); !errors.Is(err, ErrInvalidRecord) {
+		t.Fatalf("UploadInput(invalid tenant) error = %v, want ErrInvalidRecord", err)
+	}
+}
+
 func TestStreamCSVKeepsExtraSourceColumnsOutOfNormalizedObservationJSON(t *testing.T) {
 	input := "exercise,amendment_code,amount_brl,amendment_author_label,amendment_type,private_notes\n" +
 		"2025,000001,1.00,Autoria,individual,do-not-publish-this-column\n"
