@@ -31,8 +31,9 @@ type SourceCatalogReader interface {
 // existing authenticated API and reuses its verifier and audit sink.
 func NewSecureRouterWithReadAPI(database ReadinessChecker, verifier TokenVerifier, tenantQuery TenantQuery, auditSink audit.Sink,
 	sourceService SourceArtifactService, syncRunReader SyncRunReader, syncRunEnqueuer SyncRunEnqueuer,
-	identityService IdentityResolutionService, amendmentQuery CanonicalAmendmentQuery, sourceCatalog SourceCatalogReader) *gin.Engine {
-	router := newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer, identityService)
+	identityService IdentityResolutionService, amendmentQuery CanonicalAmendmentQuery, sourceCatalog SourceCatalogReader,
+	reconciliationServices ...ReconciliationService) *gin.Engine {
+	router := newSecureRouter(database, verifier, tenantQuery, auditSink, sourceService, syncRunReader, syncRunEnqueuer, identityService, reconciliationServices...)
 	registerReadAPIRoutes(router, verifier, auditSink, amendmentQuery, sourceCatalog)
 	return router
 }

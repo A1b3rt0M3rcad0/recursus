@@ -1,0 +1,88 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/authorization"
+	domain "github.com/A1b3rt0M3rcad0/recursus/internal/domain/reconciliation"
+	"github.com/gin-gonic/gin"
+)
+
+type reconciliationServiceStub struct {
+	ReconciliationService
+	createCalls int
+	tenantID    string
+	idempotency string
+}
+
+func (service *reconciliationServiceStub) Create(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, _ domain.CreateRequest) (domain.CommandResult, error) {
+	service.createCalls++
+	service.tenantID, service.idempotency = tenantID, idempotencyKey
+	return domain.CommandResult{ID: "33333333-3333-4333-8333-333333333333", Version: 1, State: "candidate"}, nil
+}
+
+func TestReconciliationRESTRequiresTenantAndIdempotencyAndAudits(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "analyst-9", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"analyst"}, "scope": "reconciliation:propose",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	service := &reconciliationServiceStub{}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog,
+		nil, nil, nil, nil, nil, nil, service)
+
+	request := httptest.NewRequest(http.MethodPost, "/v1/reconciliations", strings.NewReader(`{"allocation_id":"44444444-4444-4444-8444-444444444444","external_system":"congres","external_entity_id":"project-18","external_snapshot_hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","rationale":"synthetic candidate"}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "reconciliation-create-0001")
+	request.Header.Set("Content-Type", "application/json")
+	allowed := httptest.NewRecorder()
+	router.ServeHTTP(allowed, request)
+	if allowed.Code != http.StatusCreated || !strings.Contains(allowed.Body.String(), `"state":"candidate"`) {
+		t.Fatalf("authorized create response = %d %q", allowed.Code, allowed.Body.String())
+	}
+	if service.createCalls != 1 || service.tenantID != httpTenantA || service.idempotency != "reconciliation-create-0001" {
+		t.Fatalf("service call = %d, tenant=%q idempotency=%q", service.createCalls, service.tenantID, service.idempotency)
+	}
+
+	missingKey := httptest.NewRequest(http.MethodPost, "/v1/reconciliations", strings.NewReader(`{}`))
+	missingKey.Header.Set("Authorization", "Bearer "+token)
+	missingKey.Header.Set("X-Tenant-ID", httpTenantA)
+	missingKey.Header.Set("Content-Type", "application/json")
+	denied := httptest.NewRecorder()
+	router.ServeHTTP(denied, missingKey)
+	if denied.Code != http.StatusBadRequest || service.createCalls != 1 {
+		t.Fatalf("missing idempotency key response = %d, service calls=%d, body=%q", denied.Code, service.createCalls, denied.Body.String())
+	}
+	if len(auditLog.events) != 2 || auditLog.events[0].Outcome != "allowed" || auditLog.events[1].Outcome != "denied" {
+		t.Fatalf("unexpected audit events: %+v", auditLog.events)
+	}
+}
+
+func TestExternalLinkErrorsAreAuditedAgainstExternalLink(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	response := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(response)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/external-links", nil)
+	auditLog := &memoryAudit{}
+
+	linkID := "55555555-5555-4555-8555-555555555555"
+	writeReconciliationError(ctx, auditLog, "external_link.create", linkID, httpTenantA, domain.ErrInvalid)
+
+	if response.Code != http.StatusBadRequest || len(auditLog.events) != 1 {
+		t.Fatalf("response=%d events=%+v", response.Code, auditLog.events)
+	}
+	if auditLog.events[0].ResourceType != "external_link" || auditLog.events[0].ResourceID != linkID {
+		t.Fatalf("audit event = %+v", auditLog.events[0])
+	}
+}

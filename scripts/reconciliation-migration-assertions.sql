@@ -1,0 +1,76 @@
+DO $assert$
+DECLARE
+    table_name text;
+    guard_owner text;
+BEGIN
+    IF (SELECT MAX(version) FROM schema_migrations) <> 11 THEN
+        RAISE EXCEPTION 'expected schema version 11';
+    END IF;
+    FOREACH table_name IN ARRAY ARRAY[
+        'external_reference','reconciliation','reconciliation_evidence','reconciliation_proposal',
+        'reconciliation_decision','reconciliation_divergence','funding_project_link',
+        'external_link_event','reconciliation_event','reconciliation_idempotency'
+    ] LOOP
+        IF to_regclass(table_name) IS NULL OR
+           NOT (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=to_regclass(table_name)) OR
+           NOT has_table_privilege('recursos_app', table_name, 'SELECT') OR
+           NOT has_table_privilege('recursos_app', table_name, 'INSERT') OR
+           has_table_privilege('recursos_app', table_name, 'DELETE') THEN
+            RAISE EXCEPTION 'reconciliation table missing, unprotected or over-granted: %', table_name;
+        END IF;
+    END LOOP;
+    IF has_table_privilege('recursos_app','allocation_link_totals','SELECT') OR
+       has_table_privilege('recursos_app','allocation_link_totals','UPDATE') THEN
+        RAISE EXCEPTION 'application role can access global allocation link totals';
+    END IF;
+    SELECT pg_get_userbyid(proowner) INTO guard_owner
+      FROM pg_proc WHERE oid='enforce_funding_project_link_ceiling()'::regprocedure;
+    IF guard_owner <> 'recursos_reconciliation_guard' OR
+       NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=guard_owner AND NOT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls) THEN
+        RAISE EXCEPTION 'allocation ceiling trigger is not owned by its restricted guard role';
+    END IF;
+END
+$assert$;
+
+INSERT INTO tenant(id,name) VALUES
+ ('f0220000-0000-4000-8000-000000000001','R-022 synthetic tenant A'),
+ ('f0220000-0000-4000-8000-000000000002','R-022 synthetic tenant B');
+INSERT INTO amendment(id,origin_sphere,origin_jurisdiction,budget_year,code_namespace,official_code,status,completeness)
+VALUES ('f0220000-0000-4000-8000-000000000010','state','SC',2025,'r022-migration','A-1','authorized','complete');
+INSERT INTO allocation(id,amendment_id,identity_namespace,external_key,territory_role,allocated_amount,status)
+VALUES ('f0220000-0000-4000-8000-000000000020','f0220000-0000-4000-8000-000000000010',
+        'r022-migration','allocation-a','beneficiary',100,'allocated');
+INSERT INTO external_reference(id,tenant_id,system,entity_type,external_id,created_by) VALUES
+ ('f0220000-0000-4000-8000-000000000030','f0220000-0000-4000-8000-000000000001','congres','project','project-a','migration-test'),
+ ('f0220000-0000-4000-8000-000000000031','f0220000-0000-4000-8000-000000000002','congres','project','project-b','migration-test');
+INSERT INTO reconciliation(id,tenant_id,allocation_id,external_reference_id,state,rationale,created_by) VALUES
+ ('f0220000-0000-4000-8000-000000000040','f0220000-0000-4000-8000-000000000001','f0220000-0000-4000-8000-000000000020',
+  'f0220000-0000-4000-8000-000000000030','candidate','synthetic test','migration-test'),
+ ('f0220000-0000-4000-8000-000000000041','f0220000-0000-4000-8000-000000000002','f0220000-0000-4000-8000-000000000020',
+  'f0220000-0000-4000-8000-000000000031','candidate','synthetic test','migration-test');
+
+BEGIN;
+SET ROLE recursos_app;
+SELECT set_config('app.tenant_ids','f0220000-0000-4000-8000-000000000001',true);
+SELECT set_config('app.platform_admin','false',true);
+DO $assert$
+BEGIN
+    IF (SELECT count(*) FROM reconciliation) <> 1 OR
+       EXISTS (SELECT 1 FROM reconciliation WHERE tenant_id='f0220000-0000-4000-8000-000000000002') THEN
+        RAISE EXCEPTION 'reconciliation row-level security leaked another tenant';
+    END IF;
+    BEGIN
+        INSERT INTO external_reference(tenant_id,system,entity_type,external_id,created_by)
+        VALUES ('f0220000-0000-4000-8000-000000000002','congres','project','forged','migration-test');
+        RAISE EXCEPTION 'cross-tenant external reference insert was accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        PERFORM 1 FROM allocation_link_totals;
+        RAISE EXCEPTION 'application role read global allocation totals';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+END
+$assert$;
+RESET ROLE;
+ROLLBACK;

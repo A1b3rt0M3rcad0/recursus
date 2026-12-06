@@ -13,9 +13,14 @@ var roleByScope = map[string]map[Role]struct{}{
 		RoleTenantReader: {}, RoleAnalyst: {}, RoleApprover: {}, RoleSourceOperator: {},
 		RoleAuditor: {}, RoleTenantAdmin: {}, RolePlatformAdmin: {},
 	},
-	ScopeTenantWrite:           {RoleTenantAdmin: {}, RolePlatformAdmin: {}},
+	ScopeTenantWrite: {RoleTenantAdmin: {}, RolePlatformAdmin: {}},
+	ScopeReconciliationRead: {
+		RoleTenantReader: {}, RoleAnalyst: {}, RoleApprover: {}, RoleAuditor: {},
+		RoleTenantAdmin: {}, RolePlatformAdmin: {},
+	},
 	ScopeReconciliationPropose: {RoleAnalyst: {}, RolePlatformAdmin: {}},
 	ScopeReconciliationApprove: {RoleApprover: {}, RolePlatformAdmin: {}},
+	ScopeReconciliationApply:   {RoleAnalyst: {}, RolePlatformAdmin: {}},
 	ScopeSourceSync:            {RoleSourceOperator: {}, RolePlatformAdmin: {}},
 	ScopeAuditRead:             {RoleAuditor: {}, RolePlatformAdmin: {}},
 }

@@ -33,8 +33,10 @@ Scopes e papéis são ambos obrigatórios. A política compartilhada em `interna
 |---|---|---|
 | `tenant:read` | tenant_reader, analyst, approver, source_operator, auditor, tenant_admin, platform_admin | Os mesmos, exceto approver, tenant_admin e platform_admin. |
 | `tenant:write` | tenant_admin, platform_admin | Negado. |
+| `reconciliation:read` | tenant_reader, analyst, approver, auditor, tenant_admin, platform_admin | Os mesmos, exceto approver, tenant_admin e platform_admin. |
 | `reconciliation:propose` | analyst, platform_admin | analyst, se atribuído pelo emissor. |
 | `reconciliation:approve` | approver, platform_admin | Negado. |
+| `reconciliation:apply` | analyst, platform_admin | analyst, se atribuído pelo emissor; registra resultado/readback e não chama sistemas externos. |
 | `source:sync` | source_operator, platform_admin | source_operator. |
 | `audit:read` | auditor, platform_admin | auditor, se atribuído pelo emissor. |
 

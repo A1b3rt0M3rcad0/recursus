@@ -14,6 +14,7 @@ import (
 
 	applicationIdentity "github.com/A1b3rt0M3rcad0/recursus/internal/application/identity"
 	applicationQueries "github.com/A1b3rt0M3rcad0/recursus/internal/application/queries"
+	applicationReconciliation "github.com/A1b3rt0M3rcad0/recursus/internal/application/reconciliation"
 	applicationSources "github.com/A1b3rt0M3rcad0/recursus/internal/application/sources"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/application/tenants"
 	domainsync "github.com/A1b3rt0M3rcad0/recursus/internal/domain/syncjobs"
@@ -77,9 +78,10 @@ func run() error {
 	}
 	sourceService := applicationSources.NewService(sourceStore, artifactStore)
 	identityService := applicationIdentity.NewService(postgres.NewIdentityStore(pool))
+	reconciliationService := applicationReconciliation.NewService(postgres.NewReconciliationStore(pool))
 	amendmentQuery := applicationQueries.NewService(postgres.NewCanonicalQueryStore(pool))
 	server := newAPIServer(httpapi.NewSecureRouterWithReadAPI(readiness, verifier, tenants.NewService(tenantStore), auditStore,
-		sourceService, syncStore, syncStore, identityService, amendmentQuery, sourceService))
+		sourceService, syncStore, syncStore, identityService, amendmentQuery, sourceService, reconciliationService))
 
 	serverErrors := make(chan error, 1)
 	go func() { serverErrors <- server.ListenAndServe() }()

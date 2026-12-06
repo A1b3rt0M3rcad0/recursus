@@ -59,9 +59,11 @@ docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000009_identity_resolution.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/identity-migration-assertions.sql"
 docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000010_canonical_query_permissions.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/migrations/000011_reconciliation_external_links.sql"
+docker exec -i "$container_name" psql -v ON_ERROR_STOP=1 -U recursos -d recursos < "$root/scripts/reconciliation-migration-assertions.sql"
 schema_version=$(docker exec "$container_name" psql --no-psqlrc --tuples-only --no-align -U recursos -d recursos --command 'SELECT MAX(version) FROM schema_migrations')
-if [ "$schema_version" != "10" ]; then
-	echo "expected schema version 10 after canonical query permissions migration; got $schema_version" >&2
+if [ "$schema_version" != "11" ]; then
+	echo "expected schema version 11 after reconciliation migration; got $schema_version" >&2
 	exit 1
 fi
 docker exec --env POSTGRES_USER=recursos --env POSTGRES_DB=recursos --env "DATABASE_PASSWORD=$test_password" "$container_name" /tmp/create-api-role.sh
@@ -74,4 +76,4 @@ if [ "$api_login" != "PASS" ]; then
 	echo "The recursos_api role could not authenticate as a member of recursos_app" >&2
 	exit 1
 fi
-echo "PASS: v1 database upgraded to v10; geography, tenant RLS, audit, source artifacts, sync queue, canonical domain, financial events, manual import, identity, query permissions and precedence assertions passed"
+echo "PASS: v1 database upgraded to v11; geography, tenant RLS, audit, source artifacts, sync queue, canonical domain, financial events, manual import, identity, query permissions and reconciliation/link ceiling assertions passed"
