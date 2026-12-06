@@ -65,10 +65,6 @@ func ImportJSON(ctx context.Context, datasetID string, input io.Reader, options 
 	return transferegov_candidates.StreamJSON(ctx, contract, input, options, emit)
 }
 
-func ImportCSV(ctx context.Context, datasetID string, input io.Reader, options transferegov_candidates.Options, emit transferegov_candidates.Handler) (transferegov_candidates.Summary, error) {
-	contract, ok := ContractFor(datasetID)
-	if !ok {
-		return transferegov_candidates.Summary{}, transferegov_candidates.ErrInvalidInput
-	}
-	return transferegov_candidates.StreamCSV(ctx, contract, input, options, emit)
+func ImportCSV(_ context.Context, _ string, _ io.Reader, _ transferegov_candidates.Options, _ transferegov_candidates.Handler) (transferegov_candidates.Summary, error) {
+	return transferegov_candidates.Summary{}, transferegov_candidates.ErrInvalidInput
 }

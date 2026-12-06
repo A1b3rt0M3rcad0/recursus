@@ -60,6 +60,9 @@ func ImportJSON(ctx context.Context, datasetID string, input io.Reader, options 
 }
 
 func ImportCSV(ctx context.Context, datasetID string, input io.Reader, options transferegov_candidates.Options, emit transferegov_candidates.Handler) (transferegov_candidates.Summary, error) {
+	if datasetID != "instrumentos_discricionarias" {
+		return transferegov_candidates.Summary{}, transferegov_candidates.ErrInvalidInput
+	}
 	contract, ok := ContractFor(datasetID)
 	if !ok {
 		return transferegov_candidates.Summary{}, transferegov_candidates.ErrInvalidInput

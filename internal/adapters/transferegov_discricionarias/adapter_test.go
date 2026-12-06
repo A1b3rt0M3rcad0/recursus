@@ -2,6 +2,7 @@ package transferegov_discricionarias
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -56,5 +57,16 @@ func TestContractForReturnsIndependentContract(t *testing.T) {
 	second, _ := ContractFor("propostas_discricionarias")
 	if second.KeyFields[0] != "proposal_id" || second.CandidateFields[0] != "proposal_id" || second.RelationshipFields[0] != "program_id" || second.CandidateTypes["proposal_id"] != "string" {
 		t.Fatalf("ContractFor exposed shared contract state: %#v", second)
+	}
+}
+
+func TestImportCSVRejectsDatasetsOutsideFormatManifest(t *testing.T) {
+	emitted := false
+	_, err := ImportCSV(context.Background(), "propostas_discricionarias", strings.NewReader("proposal_id;program_id;municipality_ibge_code;proposed_amount_brl\n1;p;4207304;10\n"), transferegov_candidates.Options{Encoding: "utf8", Delimiter: ';'}, func(transferegov_candidates.Record) error {
+		emitted = true
+		return nil
+	})
+	if !errors.Is(err, transferegov_candidates.ErrInvalidInput) || emitted {
+		t.Fatalf("CSV outside the FED-04 format manifest must be rejected: err=%v emitted=%v", err, emitted)
 	}
 }

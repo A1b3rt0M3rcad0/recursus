@@ -3,6 +3,7 @@ package transferegov_parcerias
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -53,5 +54,16 @@ func TestContractForReturnsIndependentContract(t *testing.T) {
 	second, _ := ContractFor("instrumentos_parcerias")
 	if second.KeyFields[0] != "instrument_id" || second.CandidateFields[0] != "instrument_id" || second.RelationshipFields[0] != "program_id" || second.CandidateTypes["instrument_id"] != "string" {
 		t.Fatalf("ContractFor exposed shared contract state: %#v", second)
+	}
+}
+
+func TestImportCSVRejectsUnmanifestedFED03Format(t *testing.T) {
+	emitted := false
+	_, err := ImportCSV(context.Background(), "instrumentos_parcerias", strings.NewReader("instrument_id,program_id,municipality_ibge_code,total_value_brl\n1,p,4207304,1\n"), transferegov_candidates.Options{Encoding: "utf8", Delimiter: ','}, func(transferegov_candidates.Record) error {
+		emitted = true
+		return nil
+	})
+	if !errors.Is(err, transferegov_candidates.ErrInvalidInput) || emitted {
+		t.Fatalf("FED-03 CSV without a format manifest must be rejected: err=%v emitted=%v", err, emitted)
 	}
 }
