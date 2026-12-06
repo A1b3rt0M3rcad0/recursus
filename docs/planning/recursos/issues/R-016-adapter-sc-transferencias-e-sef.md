@@ -47,9 +47,9 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 ## Critérios de aceite
 - [ ] Instrumentos estaduais pesquisáveis; anos e lacunas explícitos.
 - [x] Testes Go específicos executados e evidenciados no commit de código `dc2f8cf98655cb5dcf6bbc45efb1865032089bc2`.
-- [x] Lint/build/CI aprovados no HEAD de código `a97f3f0419ea185f0793f6dc1ad7fa072feea0b9`: Application CI run `47631712299` passou em 6m05s, incluindo lint, testes/race, build, audit, migrações, smokes e scan Go; documentação e contratos foram validados. O run `47630311045` falhou no lint por método ausente no mock; corrigido em `be84533`. CI `47632391700` para o recibo/checksum está in progress.
-- [x] **Q01 —** Revisão Standards independente PASS no código `dc2f8cf`; rechecagem do HEAD documental `efe31c6` confirmou que não houve alteração em `cmd/` nem `internal/`.
-- [ ] **Q02 —** Revisão independente confirmou PASS para o código candidato e recibos no HEAD `efe31c6`; aceite oficial de SC-01/02 segue bloqueado sem export, chaves, cobertura ou smoke de origem.
+- [x] Lint/build/CI aprovados para o código do commit `dc2f8cf98655cb5dcf6bbc45efb1865032089bc2`: Application CI run `47631712299` passou em 6m05s, incluindo lint, testes/race, build, audit, migrações, smokes e scan Go, além da validação de documentação. O run `47630311045` falhou no lint por método ausente no mock; corrigido em `be84533`. Commits posteriores só atualizaram recibos/checksums; o estado do CI da ponta da branch fica registrado na issue e na PR.
+- [x] **Q01 —** Revisão Standards independente PASS para o código do commit `dc2f8cf`; os commits posteriores alteraram somente recibos/checksums.
+- [ ] **Q02 —** Revisão independente PASS para o código candidato do commit `dc2f8cf`; aceite oficial de SC-01/02 segue bloqueado sem export, chaves, cobertura ou smoke de origem.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
 
 ## Integração e encerramento (exclusivo do orquestrador)
