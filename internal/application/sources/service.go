@@ -275,8 +275,19 @@ func (service Service) IngestBatch(ctx context.Context, principal authorization.
 			return nil, domainsources.ErrInvalid
 		}
 	}
+	if sourceID == "SC-03" || sourceID == "SC-05" {
+		// These evidence datasets must pass the source-specific manual CSV
+		// validator, which records provenance and non-primary semantics.
+		return nil, domainsources.ErrInvalid
+	}
 	if service.blobs.MaxBytes() <= 0 {
 		return nil, domainsources.ErrInvalid
+	}
+	if sourceID == "SC-04" {
+		if datasetID != "atos_portarias" || contentType != "application/pdf" || len(inputs) != 1 {
+			return nil, domainsources.ErrInvalid
+		}
+		return service.ingestDOEManualPDF(ctx, principal, tenantID, dataset, inputs[0], content, event)
 	}
 	release, err := service.acquireArtifactSlot(ctx)
 	if err != nil {
@@ -372,6 +383,9 @@ func (service Service) Reprocess(ctx context.Context, principal authorization.Pr
 	if current.Artifact.Visibility == domainsources.VisibilityPrivate && current.Artifact.TenantID != tenantID &&
 		!principal.HasRole(authorization.RolePlatformAdmin) {
 		return domainsources.IngestResult{}, authorization.ErrDenied
+	}
+	if current.Artifact.SourceID == "SC-03" || current.Artifact.SourceID == "SC-04" || current.Artifact.SourceID == "SC-05" {
+		return domainsources.IngestResult{}, domainsources.ErrReprocessUnsupported
 	}
 	if current.Artifact.ContentType != "text/csv" {
 		return domainsources.IngestResult{}, domainsources.ErrReprocessUnsupported

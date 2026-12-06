@@ -312,6 +312,44 @@ func validOfficialURL(value string) bool {
 		parsed.User == nil && parsed.RawQuery == "" && !parsed.ForceQuery && !strings.Contains(value, "#")
 }
 
+// SafeEvidenceURL accepts public HTTP(S) evidence URLs but rejects query keys
+// commonly used to carry credentials or signed URL material.
+func SafeEvidenceURL(value string) bool {
+	parsed, err := url.ParseRequestURI(value)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" ||
+		parsed.User != nil || parsed.Fragment != "" || strings.Contains(value, "#") || len(value) > 2048 {
+		return false
+	}
+	query, err := url.ParseQuery(parsed.RawQuery)
+	if err != nil {
+		return false
+	}
+	for key := range query {
+		normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "", ".", "").Replace(key))
+		if HasSensitiveCredentialKey(key) || normalized == "auth" || strings.HasSuffix(normalized, "auth") ||
+			normalized == "key" || normalized == "sig" || normalized == "code" ||
+			strings.Contains(normalized, "signature") || strings.Contains(normalized, "signedheaders") {
+			return false
+		}
+	}
+	return true
+}
+
+// HasSensitiveCredentialKey detects key names that commonly carry secrets.
+func HasSensitiveCredentialKey(value string) bool {
+	normalized := strings.ToLower(strings.NewReplacer("-", "", "_", "", ".", "").Replace(strings.TrimSpace(value)))
+	if normalized == "auth" || strings.HasSuffix(normalized, "auth") || normalized == "key" || normalized == "chave" ||
+		normalized == "sig" || normalized == "code" || normalized == "sid" {
+		return true
+	}
+	for _, marker := range []string{"password", "passwd", "passphrase", "secret", "token", "authorization", "credential", "apikey", "chaveapi", "accesskey", "privatekey", "signingkey", "subscriptionkey", "clientkey", "consumerkey", "appkey", "cookie", "session", "sessid", "bearer", "jwt", "oauth", "authcode", "oauthcode", "authorizationcode", "signature", "signedheaders"} {
+		if strings.Contains(normalized, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 func validOptionalSourceURL(value string) bool {
 	return value == "" || validOfficialURL(value)
 }
@@ -373,11 +411,8 @@ func validResponseMetadataObject(value json.RawMessage, maxBytes int) bool {
 
 func safeMetadataValues(object map[string]any) bool {
 	for key, value := range object {
-		normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(key))
-		for _, forbidden := range []string{"password", "secret", "token", "authorization", "credential", "apikey", "privatekey", "cookie"} {
-			if strings.Contains(normalized, forbidden) {
-				return false
-			}
+		if HasSensitiveCredentialKey(key) {
+			return false
 		}
 		if !safeMetadataValue(value) {
 			return false

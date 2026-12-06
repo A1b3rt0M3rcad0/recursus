@@ -136,11 +136,11 @@
           "status": "UNVERIFIED_CANDIDATE"
         },
         {
-          "name": "text_hash",
+          "name": "pdf_sha256",
           "type": "string",
           "required_in_fixture": true,
           "status": "UNVERIFIED_CANDIDATE",
-          "note": "Hash do documento baixado; sem conteúdo real neste fixture."
+          "note": "SHA-256 do arquivo PDF original, associado a URL/edição/página; sem conteúdo real neste fixture."
         },
         {
           "name": "value_attribution_status",
