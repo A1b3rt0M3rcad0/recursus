@@ -16,7 +16,7 @@ Adapter SC Transferências e SEF. Implementar apenas a capacidade deste ticket, 
 SC-01/SC-02, CSV e exportações confirmadas, convênios/portarias e eventos estaduais; fallback manual.
 
 ## Implementação
-- [x] **I01 — Preparação:** base `04c3296f97549604fc2299997c18a22f4828bbeb`; HEAD `a97f3f0419ea185f0793f6dc1ad7fa072feea0b9`; dependências #5, #10 e #14 mergeadas; branch `feat/R-016-sc-transferencias-sef`; worktree exclusiva `/workspace/recursos-wt-R-016`; PR #49; manifests e contratos revisados.
+- [x] **I01 — Preparação:** base `04c3296f97549604fc2299997c18a22f4828bbeb`; HEAD de código `dc2f8cf98655cb5dcf6bbc45efb1865032089bc2`; dependências #5, #10 e #14 mergeadas; branch `feat/R-016-sc-transferencias-sef`; worktree exclusiva `/workspace/recursos-wt-R-016`; PR #49; manifests e contratos revisados. Os commits posteriores `a97f3f0` e `efe31c6` alteram apenas recibos/checksums.
 - [ ] **I02 —** Implementar SC-01/02 pelos CSV/export confirmados, com suporte a versões por exercício.
 - [ ] **I03 —** Mapear convênio/portaria, códigos, repasses e pagamentos em estágios distintos.
 - [x] **I04 —** Habilitar import manual auditável quando acesso automatizado não verificado: `candidate-v1` exige preflight, grava fingerprint e opções na auditoria e aplica chaves de adapter antes da deduplicação genérica.
@@ -47,9 +47,9 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 ## Critérios de aceite
 - [ ] Instrumentos estaduais pesquisáveis; anos e lacunas explícitos.
 - [x] Testes Go específicos executados e evidenciados no commit de código `dc2f8cf98655cb5dcf6bbc45efb1865032089bc2`.
-- [x] Lint/build/CI aprovados no HEAD `a97f3f0419ea185f0793f6dc1ad7fa072feea0b9`: Application CI run `47631712299` passou em 6m05s, incluindo lint, testes/race, build, audit, migrações, smokes e scan Go; documentação e contratos foram validados. O run anterior `47630311045` falhou no lint por método ausente no mock; corrigido em `be84533`.
-- [x] **Q01 —** Revisão Standards independente PASS no HEAD `a97f3f0419ea185f0793f6dc1ad7fa072feea0b9`; os três achados P2 foram corrigidos e rechecados.
-- [ ] **Q02 —** Revisão de Spec/aceite independente: implementação candidata e recibo revisados; aceite oficial de SC-01/02 bloqueado sem export, chaves, cobertura ou smoke de origem.
+- [x] Lint/build/CI aprovados no HEAD de código `a97f3f0419ea185f0793f6dc1ad7fa072feea0b9`: Application CI run `47631712299` passou em 6m05s, incluindo lint, testes/race, build, audit, migrações, smokes e scan Go; documentação e contratos foram validados. O run `47630311045` falhou no lint por método ausente no mock; corrigido em `be84533`. CI `47632391700` para o recibo/checksum está in progress.
+- [x] **Q01 —** Revisão Standards independente PASS no código `dc2f8cf`; rechecagem do HEAD documental `efe31c6` confirmou que não houve alteração em `cmd/` nem `internal/`.
+- [ ] **Q02 —** Revisão independente confirmou PASS para o código candidato e recibos no HEAD `efe31c6`; aceite oficial de SC-01/02 segue bloqueado sem export, chaves, cobertura ou smoke de origem.
 - [ ] **Q03 —** PR individual pronta, checks obrigatórios verdes, recibo de evidências com base/head SHA.
 
 ## Integração e encerramento (exclusivo do orquestrador)
