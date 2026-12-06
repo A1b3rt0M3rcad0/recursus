@@ -99,3 +99,17 @@ func TestFED02WorkerRejectsUnsafePathAndFilterName(t *testing.T) {
 		}
 	}
 }
+
+func TestFED02ExerciseQueryHandlesSchedulerAllPartition(t *testing.T) {
+	query, err := fed02ExerciseQuery("exercise", "all")
+	if err != nil || len(query) != 0 {
+		t.Fatalf("all partition query=%v err=%v; want no exercise filter", query, err)
+	}
+	query, err = fed02ExerciseQuery("exercise", "2025")
+	if err != nil || query.Get("exercise") != "2025" {
+		t.Fatalf("year partition query=%v err=%v", query, err)
+	}
+	if _, err := fed02ExerciseQuery("exercise", "bad"); err == nil {
+		t.Fatal("invalid partition accepted")
+	}
+}

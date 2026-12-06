@@ -48,3 +48,26 @@ func TestRecordUploadInputKeepsCandidateMappingAndSourceProvenance(t *testing.T)
 		t.Fatalf("UploadInput(invalid tenant) error=%v", err)
 	}
 }
+
+func TestRecordUploadInputDoesNotPromoteUnverifiedMunicipalityCode(t *testing.T) {
+	var record Record
+	_, err := StreamJSONRecords(context.Background(), DatasetAmendments, strings.NewReader(
+		`[{"exercise":2025,"amendment_code":"000051","municipality_ibge_code":"4207304","planned_amount_brl":10000.50}]`), JSONOptions{}, func(value Record) error {
+		record = value
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := record.UploadInput("00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(input.Fields, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields["source_municipality_code"] != "4207304" || fields["municipality_ibge_code"] != nil {
+		t.Fatalf("unverified source municipality was lost or promoted: %#v", fields)
+	}
+}

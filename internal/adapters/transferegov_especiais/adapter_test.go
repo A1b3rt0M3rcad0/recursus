@@ -36,7 +36,7 @@ func TestStreamJSONRecordsMapsCandidateDatasetsWithoutMergingAmounts(t *testing.
 		},
 		{
 			name: "action plan", dataset: DatasetActionPlans,
-			input:      `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":"200.10"}]`,
+			input:      `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`,
 			entityType: "instrument", key: "000017", amountKey: "planned_amount", amount: "200.10",
 		},
 		{
@@ -93,8 +93,8 @@ func TestStreamJSONRecordsMapsCandidateDatasetsWithoutMergingAmounts(t *testing.
 					t.Fatalf("beneficiary candidate must avoid a label-based identity: key=%q fields=%s", got.ExternalKey, got.Fields)
 				}
 			}
-			if test.dataset == DatasetAmendments && fields["municipality_ibge_code"] != "4207304" {
-				t.Fatalf("source municipality code was lost or assigned an unverified role: %s", got.Fields)
+			if test.dataset == DatasetAmendments && (fields["source_municipality_code"] != "4207304" || fields["municipality_ibge_code"] != nil) {
+				t.Fatalf("source municipality code was lost or promoted into a verified field: %s", got.Fields)
 			}
 			var locator struct {
 				PageNumber        int    `json:"page_number"`
@@ -107,6 +107,68 @@ func TestStreamJSONRecordsMapsCandidateDatasetsWithoutMergingAmounts(t *testing.
 			}
 			if locator.PageNumber != 3 || locator.RowNumber != 1 || locator.CursorFingerprint != fingerprint || len(locator.RowSHA256) != 64 {
 				t.Fatalf("page locator = %#v", locator)
+			}
+		})
+	}
+}
+
+func TestStreamJSONRecordsRejectsInvalidUTF8BeforeMapping(t *testing.T) {
+	input := []byte(`[{"action_plan_id":"`)
+	input = append(input, 0xff)
+	input = append(input, []byte(`000017","amendment_code":"000051","planned_amount_brl":1}]`)...)
+	emitted := 0
+	_, err := StreamJSONRecords(context.Background(), DatasetActionPlans, bytes.NewReader(input), JSONOptions{}, func(Record) error {
+		emitted++
+		return nil
+	})
+	if !errors.Is(err, ErrInvalidInput) || emitted != 0 {
+		t.Fatalf("invalid UTF-8 must be rejected before decoding: emitted=%d err=%v", emitted, err)
+	}
+}
+
+func TestStreamJSONRecordsRejectsCandidateTypeMismatches(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		dataset string
+		input   string
+	}{
+		{
+			name: "identifier object", dataset: DatasetActionPlans,
+			input: `[{"action_plan_id":{},"amendment_code":"000051","planned_amount_brl":1}]`,
+		},
+		{
+			name: "identifier number", dataset: DatasetActionPlans,
+			input: `[{"action_plan_id":17,"amendment_code":"000051","planned_amount_brl":1}]`,
+		},
+		{
+			name: "reference boolean", dataset: DatasetActionPlans,
+			input: `[{"action_plan_id":"000017","amendment_code":true,"planned_amount_brl":1}]`,
+		},
+		{
+			name: "money array", dataset: DatasetActionPlans,
+			input: `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":[]}]`,
+		},
+		{
+			name: "money string", dataset: DatasetActionPlans,
+			input: `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":"1.00"}]`,
+		},
+		{
+			name: "exercise string", dataset: DatasetAmendments,
+			input: `[{"exercise":"2025","amendment_code":"000051","municipality_ibge_code":"4207304","planned_amount_brl":1}]`,
+		},
+		{
+			name: "municipality object", dataset: DatasetAmendments,
+			input: `[{"exercise":2025,"amendment_code":"000051","municipality_ibge_code":{},"planned_amount_brl":1}]`,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			emitted := 0
+			_, err := StreamJSONRecords(context.Background(), test.dataset, strings.NewReader(test.input), JSONOptions{}, func(Record) error {
+				emitted++
+				return nil
+			})
+			if !errors.Is(err, ErrInvalidRecord) || emitted != 0 {
+				t.Fatalf("candidate field type mismatch accepted: emitted=%d err=%v", emitted, err)
 			}
 		})
 	}

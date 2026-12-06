@@ -1,6 +1,7 @@
 # R-014 — Adapter Transferegov Especiais
 
-**Dependências:** R-002, R-008, R-012  
+**Dependências:** R-002, R-008, R-012, R-013 (capability de ingestão pública do source core)
+
 **Specs:** specs/03-*, specs/04-*  
 **Fase:** MVP
 
@@ -17,7 +18,7 @@ FED-02, emendas/planos/repasses, relacionamentos e eventos; filtros e cursor rea
 
 ## Implementação
 - [x] **I01 — Preparação:** base `ccef8e8c40b7c75b17dc5c2419f29f6e3384efb8`; dependências #4, #10 e #14 fechadas; branch `feat/R-014-transferencias-especiais`; worktree `/workspace/recursos-wt-R-014`; contratos/cobertura desconhecida e gates da fonte registrados. Project v2 não está acessível nesta sessão.
-- [ ] **I02 —** Importador lê e valida a cadeia completa `Link`, com staging e limites de páginas, bytes e registros; worker/core exige autorização/schema/licença/cobertura e catálogo verificados. Endpoint, filtro, cursor/watermark, paginação real e recorte autorizado seguem sem prova oficial (P04/P24 CONNECT 403 antes de TLS), portanto I02 permanece aberto.
+- [ ] **I02 —** Importador lê e valida a cadeia completa `Link`, com staging e limites de páginas, bytes e registros; worker/core exige autorização/schema/licença/cobertura e catálogo verificados. A capability pública `source_operator` da R-013 está integrada em `ad80591db6857d540674571b0f0b3f1548f6d36e`. Endpoint, filtro, cursor/watermark, paginação real e recorte autorizado seguem sem prova oficial (P04/P24 CONNECT 403 antes de TLS), portanto I02 permanece aberto.
 - [x] **I03 —** Mapeamento candidato dos cinco datasets, valores em BRL exatos e separados, IDs/referências textuais, locator por página/linha, URL sanitizada e metadata ETag/Last-Modified. Schema e semântica reais seguem sem verificação.
 - [ ] **I04 —** `ReconcileReferences` preserva links e só classifica linked/orphaned/ambiguous com dois manifests verificados e completos; não persiste o relatório nem lê snapshots FED-01/FED-02 do core. A conciliação operacional permanece pendente.
 
@@ -60,7 +61,11 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 Tickets posteriores, alterações em sistemas externos não autorizadas e qualquer publicação de dados internos.
 
 ## Execução e evidências — 2026-12-06
-- Branch: `feat/R-014-transferencias-especiais`; PR draft: #47; base: `ccef8e8c40b7c75b17dc5c2419f29f6e3384efb8`.
+- Branch: `feat/R-014-transferencias-especiais`; HEAD publicado antes das correções Q01: `753fbe42db28f9abc5e994ea95c85639dcdad628`; base: `ccef8e8c40b7c75b17dc5c2419f29f6e3384efb8`; PR draft: #47.
+- Q01 independente encontrou e registrou quatro findings corrigíveis: autorização pública depende do source core de R-013; município de origem era mapeado para o campo normalizado reservado; UTF-8 inválido podia ser substituído silenciosamente; tipos declarados no schema candidato não eram aplicados. Correções locais aplicam o município apenas como `source_municipality_code`, rejeitam bytes UTF-8 inválidos, validam os tipos declarados e permitem a partição scheduler `all` sem filtro de exercício. A capability pública de R-013 já foi mergeada; a revisão deve reavaliar o HEAD atualizado e o novo batch por página.
+- Após as correções: `go test ./internal/adapters/transferegov_especiais ./internal/application/fed02 ./cmd/worker` PASS em Go 1.27.4 Alpine. A CI hospedada PASS anterior é do SHA `753fbe42db28f9abc5e994ea95c85639dcdad628`, antes das correções; não serve como recibo do HEAD atual.
+- Nova mudança: `fed02.Importer` publica em lote uma vez por página e compartilha o corpo raw da página entre as observações. O teste sintético agora usa dois registros na mesma página e verifica uma chamada batch com o raw completo. `go test ./internal/application/fed02 ./internal/adapters/transferegov_especiais` PASS em Alpine; a integração worker/core e a suíte completa serão reexecutadas após atualizar a branch para incluir R-013.
+- O worker FED-02 aceita `PartitionKey == "all"` com query vazia, necessário para os jobs públicos agendados; partições anuais mantêm o filtro configurado. O parser conserva `municipality_ibge_code` como `source_municipality_code` e recusa tipos diferentes do contrato candidato.
 - `go test ./...`: PASS no container Go 1.27.4 Alpine, CGO desativado.
 - `go vet ./cmd/... ./internal/...`: PASS no container Go 1.27.4 Alpine.
 - `python3 docs/sources/validate_discovery.py`: PASS (13 manifests, 39 candidates, 117 registros sintéticos).

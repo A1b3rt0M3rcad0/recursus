@@ -22,7 +22,7 @@ const testTenantID = "00000000-0000-4000-8000-000000000001"
 type storedCall struct {
 	sourceID  string
 	datasetID string
-	input     domainsources.UploadInput
+	inputs    []domainsources.UploadInput
 	contentTy string
 	content   []byte
 	event     audit.Event
@@ -36,26 +36,32 @@ type fakeSource struct {
 	requestCount *int
 }
 
-func (source *fakeSource) Ingest(_ context.Context, _ authorization.Principal, tenantID, sourceID, datasetID string,
-	input domainsources.UploadInput, contentType string, content io.Reader, event audit.Event) (domainsources.IngestResult, error) {
+func (source *fakeSource) IngestBatch(_ context.Context, _ authorization.Principal, tenantID, sourceID, datasetID string,
+	inputs []domainsources.UploadInput, contentType string, content io.Reader, event audit.Event) ([]domainsources.IngestResult, error) {
 	if source.requestCount != nil && *source.requestCount < 2 {
-		return domainsources.IngestResult{}, errors.New("published before the pagination chain finished")
+		return nil, errors.New("published before the pagination chain finished")
 	}
-	if input.ExternalKey == source.failOnKey {
-		return domainsources.IngestResult{}, source.failWith
+	for _, input := range inputs {
+		if input.ExternalKey == source.failOnKey {
+			return nil, source.failWith
+		}
 	}
 	raw, err := io.ReadAll(content)
 	if err != nil {
-		return domainsources.IngestResult{}, err
+		return nil, err
 	}
 	source.calls = append(source.calls, storedCall{
-		sourceID: sourceID, datasetID: datasetID, input: input, contentTy: contentType, content: raw, event: event,
+		sourceID: sourceID, datasetID: datasetID, inputs: append([]domainsources.UploadInput(nil), inputs...), contentTy: contentType, content: raw, event: event,
 	})
-	return domainsources.IngestResult{Duplicate: source.duplicates[input.ExternalKey]}, nil
+	results := make([]domainsources.IngestResult, len(inputs))
+	for index, input := range inputs {
+		results[index].Duplicate = source.duplicates[input.ExternalKey]
+	}
+	return results, nil
 }
 
 func TestImporterStagesAllPagesAndPreservesRawArtifactsAndCounts(t *testing.T) {
-	firstBody := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`
+	firstBody := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10},{"action_plan_id":"000019","amendment_code":"000053","planned_amount_brl":150.00}]`
 	secondBody := `[{"action_plan_id":"000018","amendment_code":"000052","planned_amount_brl":300.10}]`
 	requestCount := 0
 	client, err := transferegov.NewAPIClient(transferegov.APIConfig{Transport: importerTransport(func(request *http.Request) (*http.Response, error) {
@@ -83,12 +89,16 @@ func TestImporterStagesAllPagesAndPreservesRawArtifactsAndCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Rows != 2 || result.Pages != 2 || result.Published != 1 || result.Duplicate != 1 || result.Coverage != "unknown" || len(source.calls) != 2 {
+	if result.Rows != 3 || result.Pages != 2 || result.Published != 2 || result.Duplicate != 1 || result.Coverage != "unknown" || len(source.calls) != 2 {
 		t.Fatalf("import summary=%#v calls=%#v", result, source.calls)
 	}
 	for index, call := range source.calls {
+		wantInputs := 1
+		if index == 0 {
+			wantInputs = 2
+		}
 		if call.sourceID != transferegov.SourceID || call.datasetID != transferegov.DatasetActionPlans ||
-			call.contentTy != "application/json" || call.event != event || call.input.MappingVersion != transferegov.CandidateMappingVersion {
+			call.contentTy != "application/json" || call.event != event || len(call.inputs) != wantInputs {
 			t.Fatalf("core call lost source contract or event metadata: %#v", call)
 		}
 		wantRaw := firstBody
@@ -98,12 +108,17 @@ func TestImporterStagesAllPagesAndPreservesRawArtifactsAndCounts(t *testing.T) {
 		if !bytes.Equal(call.content, []byte(wantRaw)) {
 			t.Fatalf("raw page %d changed: %s", index+1, call.content)
 		}
-		var metadata map[string]string
-		if err := json.Unmarshal(call.input.ResponseMetadata, &metadata); err != nil {
-			t.Fatal(err)
-		}
-		if metadata["content_type"] != "application/json" || metadata["etag"] != `"snapshot-1"` {
-			t.Fatalf("HTTP provenance not stored: %#v", metadata)
+		for _, input := range call.inputs {
+			if input.MappingVersion != transferegov.CandidateMappingVersion {
+				t.Fatalf("candidate mapping version missing: %#v", input)
+			}
+			var metadata map[string]string
+			if err := json.Unmarshal(input.ResponseMetadata, &metadata); err != nil {
+				t.Fatal(err)
+			}
+			if metadata["content_type"] != "application/json" || metadata["etag"] != `"snapshot-1"` {
+				t.Fatalf("HTTP provenance not stored: %#v", metadata)
+			}
 		}
 	}
 }

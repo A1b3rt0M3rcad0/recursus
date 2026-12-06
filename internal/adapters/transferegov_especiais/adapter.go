@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/A1b3rt0M3rcad0/recursus/internal/domain/financial"
 	"github.com/A1b3rt0M3rcad0/recursus/internal/ingest"
@@ -55,30 +56,57 @@ var (
 )
 
 type datasetContract struct {
-	entityType string
-	required   []string
+	entityType     string
+	required       []string
+	candidateTypes map[string]candidateFieldType
 }
+
+type candidateFieldType uint8
+
+const (
+	candidateString candidateFieldType = iota + 1
+	candidateInteger
+	candidateNumber
+)
 
 var datasetContracts = map[string]datasetContract{
 	DatasetAmendments: {
 		entityType: "amendment",
 		required:   []string{"exercise", "amendment_code", "municipality_ibge_code", "planned_amount_brl"},
+		candidateTypes: map[string]candidateFieldType{
+			"exercise": candidateInteger, "amendment_code": candidateString,
+			"municipality_ibge_code": candidateString, "planned_amount_brl": candidateNumber,
+		},
 	},
 	DatasetActionPlans: {
 		entityType: "instrument",
 		required:   []string{"action_plan_id", "amendment_code", "planned_amount_brl"},
+		candidateTypes: map[string]candidateFieldType{
+			"action_plan_id": candidateString, "amendment_code": candidateString, "planned_amount_brl": candidateNumber,
+		},
 	},
 	DatasetInstallments: {
 		entityType: "transfer",
 		required:   []string{"transfer_event_id", "action_plan_id", "transferred_amount_brl"},
+		candidateTypes: map[string]candidateFieldType{
+			"transfer_event_id": candidateString, "action_plan_id": candidateString, "transferred_amount_brl": candidateNumber,
+		},
 	},
 	DatasetBeneficiaries: {
 		entityType: "allocation",
 		required:   []string{"action_plan_id", "beneficiary_municipality_code", "beneficiary_label", "planned_amount_brl"},
+		candidateTypes: map[string]candidateFieldType{
+			"action_plan_id": candidateString, "beneficiary_municipality_code": candidateString,
+			"beneficiary_label": candidateString, "planned_amount_brl": candidateNumber,
+		},
 	},
 	DatasetExecutionDocuments: {
 		entityType: "document",
 		required:   []string{"execution_document_id", "action_plan_id", "record_kind", "document_amount_brl"},
+		candidateTypes: map[string]candidateFieldType{
+			"execution_document_id": candidateString, "action_plan_id": candidateString,
+			"record_kind": candidateString, "document_amount_brl": candidateNumber,
+		},
 	},
 }
 
@@ -158,6 +186,9 @@ func StreamJSONRecords(ctx context.Context, datasetID string, input io.Reader, o
 	if int64(len(payload)) > maxBytes {
 		return ImportSummary{}, ErrResponseTooLarge
 	}
+	if !utf8.Valid(payload) {
+		return ImportSummary{}, ErrInvalidInput
+	}
 	pageNumber := options.PageNumber
 	if pageNumber == 0 {
 		pageNumber = 1
@@ -175,7 +206,7 @@ func StreamJSONRecords(ctx context.Context, datasetID string, input io.Reader, o
 		if len(bytes.TrimSpace(object)) > ingest.MaxRecordBytes {
 			return ErrInvalidInput
 		}
-		sourceFields, decodeErr := decodeCandidateObject(object)
+		sourceFields, decodeErr := decodeCandidateObject(object, contract.candidateTypes)
 		if decodeErr != nil || len(sourceFields) > ingest.MaxColumns {
 			return rowError{row: rowNumber}
 		}
@@ -256,7 +287,7 @@ func makeRecord(datasetID string, contract datasetContract, sourceFields map[str
 		}
 		fields["budget_year"] = year
 		fields["official_code"] = values["amendment_code"]
-		fields["municipality_ibge_code"] = values["municipality_ibge_code"]
+		fields["source_municipality_code"] = values["municipality_ibge_code"]
 		fields["planned_amount"] = amount
 		keyParts = []string{values["exercise"], values["amendment_code"]}
 	case DatasetActionPlans:
@@ -344,7 +375,7 @@ func normalizeAmount(value string) (string, error) {
 	return amount.String(), nil
 }
 
-func decodeCandidateObject(raw json.RawMessage) (map[string]string, error) {
+func decodeCandidateObject(raw json.RawMessage, candidateTypes map[string]candidateFieldType) (map[string]string, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	token, err := decoder.Token()
@@ -366,6 +397,9 @@ func decodeCandidateObject(raw json.RawMessage) (map[string]string, error) {
 		if err := decoder.Decode(&value); err != nil {
 			return nil, ErrInvalidRecord
 		}
+		if expectedType, isCandidateField := candidateTypes[key]; isCandidateField && !candidateValueMatches(value, expectedType) {
+			return nil, ErrInvalidRecord
+		}
 		fields[key] = scalarString(value)
 		if len(fields) > ingest.MaxColumns {
 			return nil, ErrInvalidRecord
@@ -380,6 +414,26 @@ func decodeCandidateObject(raw json.RawMessage) (map[string]string, error) {
 		return nil, ErrInvalidRecord
 	}
 	return fields, nil
+}
+
+func candidateValueMatches(value any, expected candidateFieldType) bool {
+	switch expected {
+	case candidateString:
+		_, ok := value.(string)
+		return ok
+	case candidateInteger:
+		number, ok := value.(json.Number)
+		if !ok {
+			return false
+		}
+		_, err := strconv.ParseInt(number.String(), 10, 64)
+		return err == nil
+	case candidateNumber:
+		_, ok := value.(json.Number)
+		return ok
+	default:
+		return false
+	}
 }
 
 func scalarString(value any) string {

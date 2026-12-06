@@ -129,12 +129,13 @@ func registerFED02Worker(ctx context.Context, pool *pgxpool.Pool, registry *appl
 			if err != nil || dataset.Visibility != "public" || dataset.AdapterVersion != transferegov.CandidateMappingVersion {
 				return applicationfed02.APIRequest{}, errors.New("FED-02 dataset is not verified for the candidate mapper")
 			}
-			if len(claim.PartitionKey) != 4 || claim.PartitionKey < "1800" || claim.PartitionKey > "9999" {
-				return applicationfed02.APIRequest{}, errors.New("FED-02 partition must be a four-digit exercise")
+			query, err := fed02ExerciseQuery(queryParameter, claim.PartitionKey)
+			if err != nil {
+				return applicationfed02.APIRequest{}, err
 			}
 			return applicationfed02.APIRequest{
 				DatasetID: claim.DatasetID, Path: paths[claim.DatasetID],
-				Query:      url.Values{queryParameter: []string{claim.PartitionKey}},
+				Query:      query,
 				Collection: transferegov.APICollectionOptions{MaxTotalBytes: applicationfed02.MaxStagedBytes},
 			}, nil
 		},
@@ -145,6 +146,19 @@ func registerFED02Worker(ctx context.Context, pool *pgxpool.Pool, registry *appl
 		}
 	}
 	return nil
+}
+
+func fed02ExerciseQuery(parameter, partition string) (url.Values, error) {
+	if !validFED02QueryParameter(parameter) {
+		return nil, errors.New("FED-02 API query parameter is invalid")
+	}
+	if partition == "all" {
+		return url.Values{}, nil
+	}
+	if len(partition) != 4 || partition < "1800" || partition > "9999" {
+		return nil, errors.New("FED-02 partition must be all or a four-digit exercise")
+	}
+	return url.Values{parameter: []string{partition}}, nil
 }
 
 func isFED02Dataset(datasetID string) bool {

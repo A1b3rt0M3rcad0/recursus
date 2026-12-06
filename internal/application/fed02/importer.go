@@ -19,7 +19,7 @@ import (
 var ErrCorePublishFailed = errors.New("FED-02 core publication failed")
 
 type SourceIngestor interface {
-	Ingest(context.Context, authorization.Principal, string, string, string, domainsources.UploadInput, string, io.Reader, audit.Event) (domainsources.IngestResult, error)
+	IngestBatch(context.Context, authorization.Principal, string, string, string, []domainsources.UploadInput, string, io.Reader, audit.Event) ([]domainsources.IngestResult, error)
 }
 
 type Importer struct {
@@ -46,7 +46,7 @@ const (
 
 type stagedRecord struct {
 	record transferegov.Record
-	raw    []byte
+	page   int
 }
 
 func (importer Importer) ImportAPI(ctx context.Context, client *transferegov.APIClient, datasetID, path string,
@@ -95,30 +95,47 @@ func (importer Importer) ImportAPI(ctx context.Context, client *transferegov.API
 		if json.Unmarshal(record.Locator, &locator) != nil || locator.PageNumber < 1 || locator.PageNumber > len(pages) {
 			return Result{}, transferegov.ErrInvalidRecord
 		}
-		staged = append(staged, stagedRecord{record: record, raw: pages[locator.PageNumber-1].Body})
+		staged = append(staged, stagedRecord{record: record, page: locator.PageNumber})
 	}
-	return importer.publish(ctx, datasetID, staged, collection.Pages)
+	return importer.publish(ctx, datasetID, staged, pages, collection.Pages)
 }
 
-func (importer Importer) publish(ctx context.Context, datasetID string, staged []stagedRecord, pages int) (Result, error) {
+func (importer Importer) publish(ctx context.Context, datasetID string, staged []stagedRecord, rawPages []transferegov.APIPage, pages int) (Result, error) {
 	result := Result{SourceID: transferegov.SourceID, DatasetID: datasetID, Rows: len(staged), Pages: pages, Coverage: "unknown"}
 	if importer.Source == nil || !authorization.ValidTenantID(importer.TenantID) || len(staged) == 0 {
 		return result, transferegov.ErrInvalidInput
 	}
-	inputs := make([]domainsources.UploadInput, len(staged))
-	for index, item := range staged {
+	inputsByPage := make(map[int][]domainsources.UploadInput)
+	pageOrder := make([]int, 0, len(rawPages))
+	seenPages := make(map[int]bool, len(rawPages))
+	for _, item := range staged {
+		if item.page < 1 || item.page > len(rawPages) {
+			return result, transferegov.ErrInvalidRecord
+		}
 		input, err := item.record.UploadInput(importer.TenantID)
 		if err != nil {
 			return result, err
 		}
-		inputs[index] = input
+		inputsByPage[item.page] = append(inputsByPage[item.page], input)
+		if !seenPages[item.page] {
+			pageOrder = append(pageOrder, item.page)
+			seenPages[item.page] = true
+		}
 	}
-	for index, item := range staged {
+	for _, pageNumber := range pageOrder {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		stored, err := importer.Source.Ingest(ctx, importer.Principal, importer.TenantID,
-			transferegov.SourceID, datasetID, inputs[index], "application/json", bytes.NewReader(item.raw), importer.Event)
+		page := rawPages[pageNumber-1]
+		stored, err := importer.Source.IngestBatch(ctx, importer.Principal, importer.TenantID,
+			transferegov.SourceID, datasetID, inputsByPage[pageNumber], "application/json", bytes.NewReader(page.Body), importer.Event)
+		for _, item := range stored {
+			if item.Duplicate {
+				result.Duplicate++
+			} else {
+				result.Published++
+			}
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return result, ctx.Err()
@@ -130,11 +147,6 @@ func (importer Importer) publish(ctx context.Context, datasetID string, staged [
 				return result, domainsources.ErrInvalid
 			}
 			return result, ErrCorePublishFailed
-		}
-		if stored.Duplicate {
-			result.Duplicate++
-		} else {
-			result.Published++
 		}
 	}
 	return result, nil
