@@ -381,7 +381,7 @@ func safeLocatorValue(value any) bool {
 		}
 		parsed, err := url.Parse(current)
 		if err != nil {
-			if strings.ContainsAny(current, ":/?#") {
+			if strings.ContainsAny(current, ":/?#%") {
 				return false
 			}
 		} else {

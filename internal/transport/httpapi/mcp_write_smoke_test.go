@@ -159,6 +159,7 @@ func TestMCPCommandToolsRequireHumanApprovalAndOnlyRecordExternalResults(t *test
 		{"reconciliation-evidence-unsafe-04", map[string]any{"url": "https://official.example/record?access_token=synthetic%ZZ"}},
 		{"reconciliation-evidence-unsafe-05", map[string]any{"url": "/record%ZZ?access_token=synthetic"}},
 		{"reconciliation-evidence-unsafe-06", map[string]any{"url": "http:/record%ZZ"}},
+		{"reconciliation-evidence-unsafe-07", map[string]any{"url": "record%ZZ"}},
 	} {
 		unsafeLocator := callMCPWrite(t, agentSession, "add_reconciliation_evidence", map[string]any{
 			"id": mcpWriteRecID, "expected_version": 1, "expected_current_snapshot_hash": mcpWriteBeforeHash,
