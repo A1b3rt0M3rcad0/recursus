@@ -53,6 +53,46 @@ func (store CanonicalQueryStore) Search(ctx context.Context, filters queries.Fil
 	return snapshot, nil
 }
 
+func (store CanonicalQueryStore) Series(ctx context.Context, filters queries.Filters) (queries.SeriesSnapshot, error) {
+	if store.pool == nil || ctx == nil || (filters.PeriodFrom == nil) != (filters.PeriodTo == nil) ||
+		(filters.PeriodFrom != nil && filters.PeriodFrom.After(*filters.PeriodTo)) {
+		return queries.SeriesSnapshot{}, queries.ErrInvalidRequest
+	}
+	tx, err := store.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	snapshot := queries.SeriesSnapshot{Rows: []queries.SeriesRow{}}
+	if err := tx.QueryRow(ctx, `SELECT transaction_timestamp()`).Scan(&snapshot.AsOf); err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
+
+	rows, err := tx.Query(ctx, querySeriesSQL, queryFilterArgs(filters)...)
+	if err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var row queries.SeriesRow
+		if err := rows.Scan(&row.Dimension, &row.Key, &row.Label, &row.AmendmentCount,
+			&row.AuthorizedSum, &row.AuthorizedKnown, &row.AuthorizedEligible,
+			&row.DestinedSum, &row.DestinedKnown, &row.DestinedEligible); err != nil {
+			return queries.SeriesSnapshot{}, err
+		}
+		snapshot.Rows = append(snapshot.Rows, row)
+	}
+	if err := rows.Err(); err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return queries.SeriesSnapshot{}, err
+	}
+	snapshot.AsOf = snapshot.AsOf.UTC()
+	return snapshot, nil
+}
+
 func queryFilterArgs(filters queries.Filters) []any {
 	var authorID any
 	if filters.AuthorID != "" {
@@ -461,4 +501,51 @@ SELECT amendment_totals.eligible,amendment_totals.authors,
        transaction_timestamp() AS as_of
 FROM amendment_totals CROSS JOIN allocation_totals CROSS JOIN coverage_rollup CROSS JOIN event_totals CROSS JOIN uncertain_events`
 
+const querySeriesSQL = queryBaseCTE + `,
+series_period AS MATERIALIZED (
+    -- Keep the shared query argument positions typed; event-period filters do not change authorized/destined totals.
+    SELECT $9::date AS period_from, $10::date AS period_to
+),
+grouped_amendments AS MATERIALIZED (
+    SELECT 'year'::text AS dimension, budget_year::text AS dimension_key, budget_year::text AS dimension_label,
+           id AS amendment_id, completeness, authorized_amount
+    FROM matched
+    UNION ALL
+    SELECT 'origin'::text, origin_sphere, CASE origin_sphere
+             WHEN 'federal' THEN 'Federal' WHEN 'state' THEN 'Estadual' ELSE 'Municipal' END,
+           id, completeness, authorized_amount
+    FROM matched
+    UNION ALL
+    SELECT 'area'::text, 'unknown'::text, 'Área não classificada'::text,
+           id, completeness, authorized_amount
+    FROM matched
+), amendment_series AS (
+    SELECT dimension, dimension_key, dimension_label, count(*) AS amendment_count,
+           count(*) FILTER (WHERE completeness='complete' AND authorized_amount IS NOT NULL) AS authorized_known,
+           count(*) AS authorized_eligible,
+           COALESCE(sum(authorized_amount) FILTER (WHERE completeness='complete' AND authorized_amount IS NOT NULL),0.00)::text AS authorized_sum
+    FROM grouped_amendments
+    GROUP BY dimension, dimension_key, dimension_label
+), destination_series AS (
+    SELECT grouped.dimension, grouped.dimension_key,
+           count(*) FILTER (WHERE grouped.completeness='complete' AND scoped_allocations.allocated_amount IS NOT NULL) AS destined_known,
+           count(*) AS destined_eligible,
+           COALESCE(sum(scoped_allocations.allocated_amount) FILTER (WHERE grouped.completeness='complete' AND scoped_allocations.allocated_amount IS NOT NULL),0.00)::text AS destined_sum
+    FROM grouped_amendments grouped
+    JOIN scoped_allocations ON scoped_allocations.amendment_id=grouped.amendment_id
+    WHERE scoped_allocations.status IN ('authorized','allocated')
+    GROUP BY grouped.dimension, grouped.dimension_key
+)
+SELECT amendment_series.dimension, amendment_series.dimension_key, amendment_series.dimension_label,
+       amendment_series.amendment_count, amendment_series.authorized_sum,
+       amendment_series.authorized_known, amendment_series.authorized_eligible,
+       COALESCE(destination_series.destined_sum,'0.00'),
+       COALESCE(destination_series.destined_known,0), COALESCE(destination_series.destined_eligible,0)
+FROM amendment_series
+LEFT JOIN destination_series USING (dimension,dimension_key)
+ORDER BY CASE amendment_series.dimension WHEN 'year' THEN 1 WHEN 'origin' THEN 2 ELSE 3 END,
+         CASE WHEN amendment_series.dimension='year' THEN amendment_series.dimension_key::integer END DESC,
+         amendment_series.dimension_label, amendment_series.dimension_key`
+
 var _ queries.Repository = CanonicalQueryStore{}
+var _ queries.SeriesRepository = CanonicalQueryStore{}

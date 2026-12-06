@@ -75,6 +75,14 @@ const item = {
 };
 
 const summaryResponse = { total: 1, as_of: asOf, metrics, coverage };
+const seriesResponse = {
+  as_of: asOf,
+  items: [
+    { dimension: 'year', key: '2025', label: '2025', amendment_count: 1, authorized: metric('125000.00'), destined: metric('50000.00') },
+    { dimension: 'origin', key: 'state', label: 'Estadual', amendment_count: 1, authorized: metric('125000.00'), destined: metric('50000.00') },
+    { dimension: 'area', key: 'unknown', label: 'Área não classificada', amendment_count: 1, authorized: metric('125000.00'), destined: metric('50000.00') },
+  ],
+};
 const listResponse = { items: [item], total: 1, next_cursor: '', as_of: asOf, metrics, coverage };
 const detailResponse = { item, as_of: asOf, metrics, coverage };
 
@@ -170,7 +178,8 @@ async function configureOIDC(page: Page) {
 async function configureAPI(page: Page) {
   await page.route('**/api/v1/summary**', async (route) => {
     expect(route.request().headers().authorization).toBe('Bearer synthetic-access-token');
-    await response(route, summaryResponse, { 'content-type': 'application/json' });
+    const requestURL = new URL(route.request().url());
+    await response(route, requestURL.pathname.endsWith('/summary/series') ? seriesResponse : summaryResponse, { 'content-type': 'application/json' });
   });
   await page.route('**/api/v1/amendments**', async (route) => {
     expect(route.request().headers().authorization).toBe('Bearer synthetic-access-token');
@@ -192,6 +201,9 @@ test('OIDC login, URL filters, API values, drilldown, keyboard, and accessible s
   await expect(page.getByRole('article', { name: /Autorizado/ }).getByText('R$ 125.000,00')).toBeVisible();
   await expect(page.getByText('Sem dados para este recorte').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Valores por etapa' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Valor autorizado por dimensão' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Valores autorizados por exercício' })).toContainText('R$ 125.000,00');
+  await expect(page.getByText('Área não classificada').first()).toBeVisible();
 
   await page.getByLabel('UF').selectOption('RS');
   await expect(page).toHaveURL(/uf=RS/);

@@ -84,6 +84,27 @@ func run() error {
 		return fmt.Errorf("deduplicated counts mismatch: authors=%d allocations=%d", first.Metrics.AuthorCount, first.Metrics.AllocationCount)
 	}
 
+	series, err := read.Series(ctx, filters)
+	if err != nil || len(series.Items) != 3 {
+		return fmt.Errorf("summary series did not return year/origin/area groups: items=%d err=%v", len(series.Items), err)
+	}
+	for _, dimension := range []string{"year", "origin", "area"} {
+		var match *queries.SeriesPoint
+		for index := range series.Items {
+			if series.Items[index].Dimension == dimension {
+				match = &series.Items[index]
+				break
+			}
+		}
+		if match == nil || match.AmendmentCount != 2 || match.Authorized.Value == nil || *match.Authorized.Value != "1800.00" ||
+			match.Destined.Value == nil || *match.Destined.Value != "1500.00" {
+			return fmt.Errorf("%s series did not reconcile with filtered list: point=%#v", dimension, match)
+		}
+		if dimension == "area" && (match.Key != "unknown" || match.Label != "Área não classificada") {
+			return fmt.Errorf("area series inferred an unclassified area: point=%#v", match)
+		}
+	}
+
 	authorized, err := addAmounts(first.Items[0].AuthorizedAmount, second.Items[0].AuthorizedAmount)
 	if err != nil || first.Metrics.Authorized.Value == nil || authorized != *first.Metrics.Authorized.Value || authorized != "1800.00" {
 		return fmt.Errorf("authorized metric does not reproduce from paged drill-down: drilldown=%s metric=%v err=%v", authorized, first.Metrics.Authorized.Value, err)
@@ -140,6 +161,10 @@ func run() error {
 	if err != nil || noMatch.Total != 0 || len(noMatch.Items) != 0 || noMatch.Metrics.Authorized.Value != nil {
 		return fmt.Errorf("out-of-scope territory did not stay empty/unknown: total=%d items=%d metric=%v err=%v", noMatch.Total, len(noMatch.Items), noMatch.Metrics.Authorized.Value, err)
 	}
+	emptySeries, err := read.Series(ctx, otherUF)
+	if err != nil || len(emptySeries.Items) != 0 || emptySeries.AsOf.IsZero() {
+		return fmt.Errorf("empty series did not preserve an empty result and snapshot time: items=%d as_of=%s err=%v", len(emptySeries.Items), emptySeries.AsOf, err)
+	}
 	withoutPeriod := filters
 	withoutPeriod.PeriodFrom, withoutPeriod.PeriodTo = nil, nil
 	unknownFinancial, err := read.Search(ctx, queries.Request{Filters: withoutPeriod})
@@ -154,6 +179,15 @@ func run() error {
 		partial.Metrics.LocalReceived.Value != nil || partial.Metrics.LocalReceived.Completeness != "partial" ||
 		partial.Metrics.EstimatedBalance.Value != nil || partial.Metrics.EstimatedBalance.Completeness != "partial" {
 		return fmt.Errorf("partial coverage was presented as a complete total: metrics=%#v coverage=%#v err=%v", partial.Metrics, partial.Coverage, err)
+	}
+	partialSeries, err := read.Series(ctx, partialFilter)
+	if err != nil || len(partialSeries.Items) != 3 {
+		return fmt.Errorf("partial series did not return each overview dimension: groups=%d err=%v", len(partialSeries.Items), err)
+	}
+	for _, point := range partialSeries.Items {
+		if !sameAmountMetric(point.Authorized, partial.Metrics.Authorized) || !sameAmountMetric(point.Destined, partial.Metrics.Destined) {
+			return fmt.Errorf("%s series amounts did not match their canonical summary metrics: point=%#v summary=%#v", point.Dimension, point, partial.Metrics)
+		}
 	}
 	zeroFilter := filters
 	zeroFilter.Query = "reforma"
@@ -174,6 +208,7 @@ func run() error {
 	fmt.Println("Canonical query filters: sphere, UF, municipality, exercise, organization, type, status, beneficiary, object, amendment/allocation update time and source PASS")
 	fmt.Println("Canonical query drill-down: author filtering, multiple authors, page cursor and KPI reconciliation PASS")
 	fmt.Println("Canonical query metrics: reversal netting, partial/zero/null handling, separate origin/local phases, coverage and cutoff PASS")
+	fmt.Println("Overview series: year/origin/area groups, explicit unknown area and reconciliation with filtered metrics PASS")
 	fmt.Println("REST API smoke: list/detail/summary/source/CSV, principal territory, KPI parity, CSV metadata and source metadata redaction PASS")
 	return nil
 }
@@ -244,6 +279,19 @@ func smokeReadAPI(ctx context.Context, pool *pgxpool.Pool, read queries.Service,
 	if summaryResponse.Code != http.StatusOK || json.Unmarshal(summaryResponse.Body.Bytes(), &summary) != nil ||
 		summary.Total != page.Total || summary.Metrics.Authorized.Value == nil || *summary.Metrics.Authorized.Value != *page.Metrics.Authorized.Value {
 		return fmt.Errorf("REST summary KPI did not match canonical page: status=%d total=%d metric=%v", summaryResponse.Code, summary.Total, summary.Metrics.Authorized.Value)
+	}
+	seriesResponse := performSmokeHTTPRequest(router, http.MethodGet, "/v1/summary/series?"+summaryValues.Encode(), token)
+	var series queries.SeriesResult
+	if seriesResponse.Code != http.StatusOK || json.Unmarshal(seriesResponse.Body.Bytes(), &series) != nil || len(series.Items) != 3 {
+		return fmt.Errorf("REST summary series returned status=%d groups=%d", seriesResponse.Code, len(series.Items))
+	}
+	for _, item := range series.Items {
+		if item.Authorized.Value == nil || *item.Authorized.Value != *summary.Metrics.Authorized.Value || item.AmendmentCount != summary.Total {
+			return fmt.Errorf("REST %s series did not reconcile with the canonical summary: %#v", item.Dimension, item)
+		}
+		if item.Dimension == "area" && (item.Key != "unknown" || item.Label != "Área não classificada") {
+			return fmt.Errorf("REST summary series inferred an unknown functional area: %#v", item)
+		}
 	}
 	sourceValues := url.Values{}
 	for key, values := range queryValues {
@@ -672,6 +720,15 @@ func addAmounts(values ...*string) (string, error) {
 		}
 	}
 	return string(total), nil
+}
+
+func sameAmountMetric(left, right queries.AmountMetric) bool {
+	if left.Currency != right.Currency || left.Completeness != right.Completeness ||
+		left.KnownRecords != right.KnownRecords || left.EligibleRecords != right.EligibleRecords ||
+		left.Attribution != right.Attribution || (left.Value == nil) != (right.Value == nil) {
+		return false
+	}
+	return left.Value == nil || *left.Value == *right.Value
 }
 
 func date(year int, month time.Month, day int) *time.Time {

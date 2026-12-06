@@ -10,18 +10,69 @@ import (
 )
 
 type fakeRepository struct {
-	filters  Filters
-	position *Position
-	limit    int
-	called   int
-	snapshot Snapshot
-	err      error
+	filters        Filters
+	position       *Position
+	limit          int
+	called         int
+	seriesFilters  Filters
+	seriesCalled   int
+	snapshot       Snapshot
+	seriesSnapshot SeriesSnapshot
+	err            error
 }
 
 func (repository *fakeRepository) Search(_ context.Context, filters Filters, position *Position, limit int) (Snapshot, error) {
 	repository.called++
 	repository.filters, repository.position, repository.limit = filters, position, limit
 	return repository.snapshot, repository.err
+}
+
+func (repository *fakeRepository) Series(_ context.Context, filters Filters) (SeriesSnapshot, error) {
+	repository.seriesCalled++
+	repository.seriesFilters = filters
+	return repository.seriesSnapshot, repository.err
+}
+
+func TestSeriesNormalizesFiltersAndKeepsUnknownDistinctFromZero(t *testing.T) {
+	repository := &fakeRepository{seriesSnapshot: SeriesSnapshot{
+		Rows: []SeriesRow{
+			{Dimension: "year", Key: "2025", Label: "2025", AmendmentCount: 2, AuthorizedSum: "120.00", AuthorizedKnown: 2, AuthorizedEligible: 2, DestinedSum: "0.00", DestinedKnown: 1, DestinedEligible: 2},
+			{Dimension: "origin", Key: "federal", Label: "Federal", AmendmentCount: 1, AuthorizedSum: "0.00", AuthorizedKnown: 1, AuthorizedEligible: 1, DestinedSum: "0.00", DestinedKnown: 1, DestinedEligible: 1},
+			{Dimension: "area", Key: "unknown", Label: "Área não classificada", AmendmentCount: 1, AuthorizedSum: "0.00", AuthorizedKnown: 0, AuthorizedEligible: 1, DestinedSum: "0.00", DestinedKnown: 0, DestinedEligible: 1},
+		},
+		AsOf: time.Date(2026, time.December, 6, 12, 0, 0, 0, time.UTC),
+	}}
+	service := NewService(repository)
+	result, err := service.Series(context.Background(), Filters{OriginSphere: " FEDERAL ", UF: "sc", Query: " SÃO JOSÉ "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if repository.seriesCalled != 1 || repository.seriesFilters.OriginSphere != "federal" || repository.seriesFilters.UF != "SC" || repository.seriesFilters.Query != "sao jose" {
+		t.Fatalf("series filters were not normalized: calls=%d filters=%#v", repository.seriesCalled, repository.seriesFilters)
+	}
+	if len(result.Items) != 3 || result.Items[0].Authorized.Value == nil || *result.Items[0].Authorized.Value != "120.00" || result.Items[0].Destined.Value != nil || result.Items[0].Destined.Completeness != "partial" {
+		t.Fatalf("unexpected complete/partial series metrics: %#v", result.Items)
+	}
+	if result.Items[1].Authorized.Value == nil || *result.Items[1].Authorized.Value != "0.00" || result.Items[1].Authorized.Completeness != "complete" {
+		t.Fatalf("complete zero was not preserved: %#v", result.Items[1].Authorized)
+	}
+	if result.Items[2].Authorized.Value != nil || result.Items[2].Authorized.Completeness != "unknown" {
+		t.Fatalf("unknown was presented as zero: %#v", result.Items[2].Authorized)
+	}
+}
+
+func TestSeriesRejectsInvalidFiltersOrUnavailableRepositoryBeforeReading(t *testing.T) {
+	repository := &fakeRepository{}
+	service := NewService(repository)
+	if _, err := service.Series(context.Background(), Filters{OriginSphere: "planet"}); !errors.Is(err, ErrInvalidRequest) {
+		t.Fatalf("invalid series filters returned %v", err)
+	}
+	if repository.seriesCalled != 0 {
+		t.Fatalf("invalid filters reached series repository %d times", repository.seriesCalled)
+	}
+	if _, err := NewService(nil).Series(context.Background(), Filters{}); !errors.Is(err, ErrInvalidRequest) {
+		t.Fatal("series query without a repository was accepted")
+	}
 }
 
 func TestSearchNormalizesAccentsAndReturnsStableFilterBoundCursor(t *testing.T) {

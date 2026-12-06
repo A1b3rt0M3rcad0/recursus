@@ -10,7 +10,7 @@ O shell inicial publica `/overview`, `/amendments`, `/amendments/:id` e `/source
 
 | Rota | Conteúdo | Interações / aceite |
 |---|---|---|
-| `/overview` | KPIs destinado, autorizado, repassado, recebido, executado, saldo estimado; séries por ano, origem e área | drilldown preserva filtros; totais conciliam com tabela; cartões mostram desconhecido e cobertura |
+| `/overview` | KPIs destinado, autorizado, repassado, recebido, executado, saldo estimado; séries por exercício, esfera de origem e área | drilldown preserva filtros; totais conciliam com tabela; cartões mostram desconhecido e cobertura |
 | `/amendments` | código, ano, esfera de origem, autor, beneficiário, município papel, objeto, valor, status, fonte | busca, multi-filtro, paginação server-side, exportação; clique abre detalhe |
 | `/amendments/:id` | cabeçalho + valores por estágio + timeline, destinações, instrumentos, transferências, execução, documentos, vínculos, histórico | comparar fontes por campo; distinguir confirmados/candidatos; abrir evidência; valores não duplicam |
 | `/agreements` e detalhe | instrumento, proposta, tipo, concedente, vigência, valor global/repasse/contrapartida, prestação de contas | filtro vencimento, modalidade, fonte, status, documentos e aditivos |
@@ -37,3 +37,5 @@ Conflitos por campo: fonte A / fonte B / valor selecionado / motivo
 
 ## Estado e desempenho
 Skeleton/loading, empty (nenhum registro no recorte), unknown (sem cobertura), partial/stale, erro recuperável, sem permissão. Não confundir vazio com zero. Gráficos de barras empilhadas apenas para categorias mutuamente exclusivas, linhas por exercício e estágio, tabela acessível de dados. Comparações de exercícios usam recorte/coverage compatíveis. MVP: KPIs, emendas, convênios, fonte/qualidade, links/reconciliação, execução simples. Export CSV com UTF-8 BOM e proteção contra formula injection; filtros, moeda, data de corte e cobertura incluídos. Testes Playwright para filtros, drilldown, auth e fluxos de aprovação; tabela virtualizada ou paginação, sem renderizar toda base.
+
+O endpoint `GET /v1/summary/series` publica os valores autorizados e destinados agrupados por exercício e esfera de origem. Como o modelo canônico ainda não contém classificação funcional, a série por área identifica o recorte como “Área não classificada”; não se deduz área pelo texto do objeto.

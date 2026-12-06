@@ -21,6 +21,7 @@ import (
 
 type CanonicalAmendmentQuery interface {
 	Search(context.Context, queries.Request) (queries.Result, error)
+	Series(context.Context, queries.Filters) (queries.SeriesResult, error)
 }
 
 type SourceCatalogReader interface {
@@ -135,6 +136,25 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 				Metrics  queries.Metrics  `json:"metrics"`
 				Coverage queries.Coverage `json:"coverage"`
 			}{Total: result.Total, AsOf: result.AsOf, Metrics: result.Metrics, Coverage: result.Coverage})
+		})
+
+		router.GET("/v1/summary/series", authenticatedRequest(verifier, auditSink, "amendment.summary.series", "amendment"), requireFundingRead(auditSink, "amendment.summary.series", "amendment"), func(c *gin.Context) {
+			filters, _, _, err := parseReadQuery(c.Request.URL.Query(), false)
+			if err != nil {
+				writeReadAPIError(c, auditSink, "amendment.summary.series", "amendment", "", err)
+				return
+			}
+			filters = queries.ApplyPrincipalTerritory(filters, principalFromContext(c))
+			result, err := amendmentQuery.Series(c.Request.Context(), filters)
+			if err != nil {
+				writeReadAPIError(c, auditSink, "amendment.summary.series", "amendment", "", err)
+				return
+			}
+			if !recordResourceEvent(c, auditSink, "amendment.summary.series", "amendment", "", "", audit.OutcomeAllowed, "success") {
+				writeAPIError(c, http.StatusServiceUnavailable, "audit_unavailable", "Request unavailable")
+				return
+			}
+			c.JSON(http.StatusOK, result)
 		})
 
 		router.GET("/v1/amendments/:amendmentID", authenticatedRequest(verifier, auditSink, "amendment.read", "amendment"), requireFundingRead(auditSink, "amendment.read", "amendment"), func(c *gin.Context) {

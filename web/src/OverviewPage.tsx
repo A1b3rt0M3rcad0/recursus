@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, getAmendments, getSummary, type Amendment, type AmountMetric, type SummaryResponse } from './api';
+import { ApiError, getAmendments, getSummary, getSummarySeries, type Amendment, type AmountMetric, type SummaryResponse, type SummarySeriesResponse } from './api';
 import { completenessLabel } from './money';
 import { formatAmount } from './money';
 import { filtersToSearch, type DashboardFilters } from './filters';
@@ -115,6 +115,64 @@ function StageChart({ summary }: { summary: SummaryResponse }) {
         <tbody>{stages.map(({ label, metric }) => <tr key={label}><th scope="row">{label}</th><td>{formatAmount(metric.value, metric.currency || 'BRL')}</td><td>{coverageText(metric)}</td></tr>)}</tbody>
       </table>
     </figure>
+  );
+}
+
+const seriesDimensions = [
+  { key: 'year', heading: 'por exercício', description: 'O exercício do orçamento informado pela fonte.' },
+  { key: 'origin', heading: 'por esfera de origem', description: 'A esfera que destinou o recurso.' },
+  { key: 'area', heading: 'por área funcional', description: 'Área funcional não disponível no cadastro canônico aparece sem classificação.' },
+] as const;
+
+function SeriesPanel({ data, onRetry }: { data: Resource<SummarySeriesResponse>; onRetry: () => void }) {
+  if (data.status === 'loading') return <section className="state-panel" aria-busy="true" aria-live="polite"><span className="loading-dot" aria-hidden="true" />Carregando séries por exercício, origem e área…</section>;
+  if (data.status === 'error') return (
+    <section className="state-panel state-panel--error" role="alert">
+      <div><p className="section-kicker">Séries indisponíveis</p><h2>Não foi possível carregar as séries</h2><p>Os indicadores principais seguem disponíveis. Tente carregar as séries novamente.</p></div>
+      <div className="state-actions"><button className="button button--primary" onClick={onRetry}>Tentar novamente</button></div>
+    </section>
+  );
+
+  return (
+    <section className="series-section" aria-labelledby="series-title">
+      <div className="section-heading"><div><p className="section-kicker">Distribuição do recorte</p><h2 id="series-title">Valor autorizado por dimensão</h2></div><span className="result-count">Séries da API</span></div>
+      <div className="series-grid">
+        {seriesDimensions.map(({ key, heading, description }) => {
+          const points = data.value.items.filter((point) => point.dimension === key);
+          const values = points.map((point) => amountInMinorUnits(point.authorized.value)).filter((value): value is bigint => value !== null);
+          const maximum = values.reduce((current, value) => {
+            const magnitude = value < 0n ? -value : value;
+            return magnitude > current ? magnitude : current;
+          }, 0n);
+          return (
+            <figure className="chart-card series-card" key={key}>
+              <figcaption><div><p className="section-kicker">{heading}</p><h3>Emendas agrupadas</h3></div><p className="chart-caption">{description}</p></figcaption>
+              {points.length === 0 ? <p className="series-empty">Não há registros agrupados neste recorte.</p> : (
+                <div className="series-chart" role="img" aria-label={`Gráfico de valor autorizado ${heading}`}>
+                  {points.map((point) => {
+                    const amount = amountInMinorUnits(point.authorized.value);
+                    const magnitude = amount === null ? 0n : amount < 0n ? -amount : amount;
+                    const rawWidth = magnitude > 0n && maximum > 0n ? Number((magnitude * 100n) / maximum) : 0;
+                    const width = magnitude > 0n ? Math.max(1, rawWidth) : 0;
+                    return <div className="series-row" key={`${point.dimension}:${point.key}`}>
+                      <span className="chart-label">{point.label}</span>
+                      <div className="series-track" aria-hidden="true">{amount === null ? <span className="chart-unknown">Sem dados</span> : <span className={`series-fill${amount < 0n ? ' series-fill--negative' : ''}`} style={{ width: `${width}%` }} />}</div>
+                      <span className="chart-value">{formatAmount(point.authorized.value, point.authorized.currency || 'BRL')}</span>
+                    </div>;
+                  })}
+                </div>
+              )}
+              <table className="sr-only">
+                <caption>Valores autorizados {heading}</caption>
+                <thead><tr><th scope="col">Grupo</th><th scope="col">Emendas</th><th scope="col">Autorizado</th><th scope="col">Destinado</th><th scope="col">Cobertura autorizada</th></tr></thead>
+                <tbody>{points.map((point) => <tr key={`${point.dimension}:${point.key}`}><th scope="row">{point.label}</th><td>{formatCount(point.amendment_count)}</td><td>{formatAmount(point.authorized.value, point.authorized.currency || 'BRL')}</td><td>{formatAmount(point.destined.value, point.destined.currency || 'BRL')}</td><td>{coverageText(point.authorized)}</td></tr>)}</tbody>
+              </table>
+            </figure>
+          );
+        })}
+      </div>
+      <p className="series-note">A área funcional não existe como classificação no cadastro atual; por isso a série mostra “Área não classificada” sem inferir a partir do objeto da emenda.</p>
+    </section>
   );
 }
 
@@ -248,16 +306,21 @@ export function OverviewPage({ accessToken, onSignIn }: { accessToken: string; o
   const query = useMemo(() => filtersToSearch(filters), [filters]);
   const [retry, setRetry] = useState(0);
   const [summary, setSummary] = useState<Resource<SummaryResponse>>({ status: 'loading' });
+  const [series, setSeries] = useState<Resource<SummarySeriesResponse>>({ status: 'loading' });
   const [amendments, setAmendments] = useState<Resource<Awaited<ReturnType<typeof getAmendments>>>>({ status: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
     setSummary({ status: 'loading' });
+    setSeries({ status: 'loading' });
     setAmendments({ status: 'loading' });
 
     void getSummary(accessToken, filters, controller.signal)
       .then((value) => setSummary({ status: 'ready', value }))
       .catch((error: unknown) => { if (!controller.signal.aborted) setSummary({ status: 'error', error }); });
+    void getSummarySeries(accessToken, filters, controller.signal)
+      .then((value) => setSeries({ status: 'ready', value }))
+      .catch((error: unknown) => { if (!controller.signal.aborted) setSeries({ status: 'error', error }); });
     void getAmendments(accessToken, filters, { signal: controller.signal, limit: 10 })
       .then((value) => setAmendments({ status: 'ready', value }))
       .catch((error: unknown) => { if (!controller.signal.aborted) setAmendments({ status: 'error', error }); });
@@ -269,6 +332,9 @@ export function OverviewPage({ accessToken, onSignIn }: { accessToken: string; o
   if (summary.status === 'error') return <ErrorPanel error={summary.error} onRetry={() => setRetry((value) => value + 1)} onSignIn={onSignIn} />;
   if (amendments.status === 'error' && amendments.error instanceof ApiError && amendments.error.status === 401) {
     return <ErrorPanel error={amendments.error} onRetry={() => setRetry((value) => value + 1)} onSignIn={onSignIn} />;
+  }
+  if (series.status === 'error' && series.error instanceof ApiError && (series.error.status === 401 || series.error.status === 403)) {
+    return <ErrorPanel error={series.error} onRetry={() => setRetry((value) => value + 1)} onSignIn={onSignIn} />;
   }
 
   const snapshot = summary.value;
@@ -292,6 +358,8 @@ export function OverviewPage({ accessToken, onSignIn }: { accessToken: string; o
         <StageChart summary={snapshot} />
         <CoveragePanel summary={snapshot} />
       </div>
+
+      <SeriesPanel data={series} onRetry={() => setRetry((value) => value + 1)} />
 
       <section className="recent-section" aria-labelledby="recent-title">
         <div className="section-heading"><div><p className="section-kicker">Drilldown</p><h2 id="recent-title">Emendas do recorte</h2></div><a className="text-link" href={updateParams(filters, '/amendments')}>Ver lista completa <span aria-hidden="true">→</span></a></div>

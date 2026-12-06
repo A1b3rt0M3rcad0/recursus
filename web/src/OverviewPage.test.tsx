@@ -40,6 +40,15 @@ const summary = {
   },
 };
 
+const series = {
+  as_of: '2026-12-06T12:00:00Z',
+  items: [
+    { dimension: 'year', key: '2025', label: '2025', amendment_count: 1, authorized: complete('125000.00'), destined: complete('50000.00') },
+    { dimension: 'origin', key: 'state', label: 'Estadual', amendment_count: 1, authorized: complete('125000.00'), destined: complete('50000.00') },
+    { dimension: 'area', key: 'unknown', label: 'Área não classificada', amendment_count: 1, authorized: complete('125000.00'), destined: complete('50000.00') },
+  ],
+};
+
 const amendments = {
   items: [{
     id: 'e00b0c5c-6c5a-4cb2-90d9-82f6ad933877',
@@ -68,7 +77,7 @@ function installApiStub() {
   const fetchStub = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), window.location.origin);
     requests.push({ url: `${url.pathname}${url.search}`, authorization: new Headers(init?.headers).get('Authorization') });
-    const body = url.pathname.endsWith('/summary') ? summary : amendments;
+    const body = url.pathname.endsWith('/summary/series') ? series : url.pathname.endsWith('/summary') ? summary : amendments;
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   vi.stubGlobal('fetch', fetchStub as unknown as typeof fetch);
@@ -94,6 +103,9 @@ describe('OverviewPage', () => {
     expect(zeroCard.querySelector('.metric-value')?.textContent).toBe('R$\u00a00,00');
     expect(screen.getByRole('heading', { name: 'Valores por etapa' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Valores por etapa do fluxo financeiro' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Valor autorizado por dimensão' })).toBeTruthy();
+    expect(screen.getAllByText('Área não classificada').length).toBeGreaterThan(0);
+    expect(screen.getByText(/não existe como classificação no cadastro atual/)).toBeTruthy();
     expect(screen.getByRole('img', { name: /Gráfico de valores financeiros por etapa/ }).querySelector('.chart-fill--negative')?.getAttribute('style')).toContain('width:');
   });
 
@@ -129,7 +141,7 @@ describe('OverviewPage', () => {
 
     fireEvent.change(municipality, { target: { value: '4207304' } });
     await waitFor(() => expect(window.location.search).toContain('municipality_ibge=4207304'));
-    await waitFor(() => expect(requests).toHaveLength(initialRequestCount + 2));
+    await waitFor(() => expect(requests).toHaveLength(initialRequestCount + 3));
     expect(requests.every((request) => !request.url.includes('municipality_ibge=') || /municipality_ibge=\d{7}/.test(request.url))).toBe(true);
   });
 
@@ -147,6 +159,9 @@ describe('OverviewPage', () => {
       const url = new URL(String(input), window.location.origin);
       if (url.pathname.endsWith('/summary')) {
         return new Response(JSON.stringify(summary), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.pathname.endsWith('/summary/series')) {
+        return new Response(JSON.stringify(series), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       amendmentRequests += 1;
       if (amendmentRequests === 1) return new Response('{}', { status: 503 });
@@ -178,6 +193,7 @@ describe('OverviewPage', () => {
   it('hides overview metrics if the amendment list returns 401', async () => {
     const fetchStub = vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), window.location.origin);
+      if (url.pathname.endsWith('/summary/series')) return new Response(JSON.stringify(series), { status: 200, headers: { 'Content-Type': 'application/json' } });
       return url.pathname.endsWith('/summary')
         ? new Response(JSON.stringify(summary), { status: 200, headers: { 'Content-Type': 'application/json' } })
         : new Response('{}', { status: 401 });

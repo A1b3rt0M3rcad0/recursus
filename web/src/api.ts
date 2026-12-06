@@ -44,6 +44,20 @@ export type SummaryResponse = {
   coverage: Coverage;
 };
 
+export type SummarySeriesPoint = {
+  dimension: 'year' | 'origin' | 'area';
+  key: string;
+  label: string;
+  amendment_count: number;
+  authorized: AmountMetric;
+  destined: AmountMetric;
+};
+
+export type SummarySeriesResponse = {
+  items: SummarySeriesPoint[];
+  as_of: string;
+};
+
 export type Amendment = {
   id: string;
   origin_sphere: string;
@@ -108,6 +122,10 @@ async function getJSON<T>(path: string, accessToken: string, signal?: AbortSigna
 
 export function getSummary(accessToken: string, filters: DashboardFilters, signal?: AbortSignal): Promise<SummaryResponse> {
   return getJSON<SummaryResponse>(`/v1/summary${filtersToSearch(filters)}`, accessToken, signal);
+}
+
+export function getSummarySeries(accessToken: string, filters: DashboardFilters, signal?: AbortSignal): Promise<SummarySeriesResponse> {
+  return getJSON<SummarySeriesResponse>(`/v1/summary/series${filtersToSearch(filters)}`, accessToken, signal);
 }
 
 export function getAmendments(
