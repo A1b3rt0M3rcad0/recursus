@@ -569,8 +569,14 @@ func splitLinkHeader(header string) ([]string, error) {
 		}
 		switch value {
 		case '<':
+			if inAngle {
+				return nil, ErrInvalidPagination
+			}
 			inAngle = true
 		case '>':
+			if !inAngle {
+				return nil, ErrInvalidPagination
+			}
 			inAngle = false
 		case '"':
 			inQuote = true

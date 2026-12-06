@@ -377,6 +377,11 @@ func TestNextPageCursorParsesQuotedLinkParameters(t *testing.T) {
 			header:  `</api/v1/previous>; rel="prev"; title="x, </api/v1/plans?page=2>; rel="next"`,
 			wantErr: true,
 		},
+		{
+			name:    "stray target closing delimiter is invalid",
+			header:  `</api/v1/plans?page=2>>; rel="next"`,
+			wantErr: true,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cursor, err := nextPageCursor([]string{test.header}, current)
