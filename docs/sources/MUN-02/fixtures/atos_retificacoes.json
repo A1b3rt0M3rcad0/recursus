@@ -27,7 +27,8 @@
         "edition": "SYN-ED-004",
         "page_number": "SYN-PG-004",
         "document_url": "https://example.invalid/atos/synthetic-001",
-        "document_hash": "sha256-synthetic-act-001"
+        "document_hash": "sha256-synthetic-act-001",
+        "municipality_ibge_code": "4207304"
       }
     },
     {
@@ -42,7 +43,8 @@
         "edition": "SYN-ED-005",
         "page_number": "SYN-PG-005",
         "document_url": "https://example.invalid/atos/synthetic-002",
-        "document_hash": "sha256-synthetic-act-002"
+        "document_hash": "sha256-synthetic-act-002",
+        "municipality_ibge_code": "4207304"
       }
     },
     {
@@ -57,7 +59,8 @@
         "edition": "SYN-ED-006",
         "page_number": "SYN-PG-006",
         "document_url": "https://example.invalid/atos/synthetic-003",
-        "document_hash": "sha256-synthetic-act-003"
+        "document_hash": "sha256-synthetic-act-003",
+        "municipality_ibge_code": "4207304"
       }
     }
   ]

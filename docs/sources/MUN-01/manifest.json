@@ -99,6 +99,13 @@
       ],
       "candidate_schema": [
         {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Import CSV requer código municipal explícito e consistente; não foi observado no export de origem."
+        },
+        {
           "name": "exercise",
           "type": "integer",
           "required_in_fixture": true,
@@ -178,6 +185,13 @@
         "Receita é contexto orçamentário; não deve ser somada como transferência de emenda sem vínculo documentado."
       ],
       "candidate_schema": [
+        {
+          "name": "municipality_ibge_code",
+          "type": "string",
+          "required_in_fixture": true,
+          "status": "UNVERIFIED_CANDIDATE",
+          "note": "Import CSV requer código municipal explícito e consistente; não foi observado no export de origem."
+        },
         {
           "name": "exercise",
           "type": "integer",
