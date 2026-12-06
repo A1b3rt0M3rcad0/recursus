@@ -21,6 +21,14 @@ Cada resultado contém emenda, autores e alocações do recorte territorial. A o
 
 Uma chamada lê a página e os indicadores na mesma transação PostgreSQL `REPEATABLE READ`, com `as_of` do snapshot. O cursor não mantém uma transação aberta entre páginas; gravações concorrentes podem alterar páginas futuras, enquanto a ordenação keyset evita deslocamento por offset.
 
+## Catálogos e trilha de origem
+
+`GET /v1/catalog/instruments`, `/authors`, `/transfers` e `/events` expõem os recursos ligados às emendas do recorte. As rotas com `/{resourceID}` retornam o recurso dentro do mesmo escopo e usam 404 para IDs ausentes ou fora dele. Os filtros canônicos se aplicam antes da paginação; `status` filtra o estado do instrumento ou o estágio do evento. O cursor é vinculado ao tipo, status e filtros normalizados.
+
+O detalhe da emenda liga autores, alocações, instrumentos, prestação de contas, transferências, eventos, documentos, revisões e observações de origem. Fontes carregam o município da observação. Instrumentos compartilhados podem mostrar seus vínculos locais, mas não expõem totais agregados nem ciclos de prestação de contas sem rateio canônico por município. Transferências e eventos atribuídos a mais de um município ou a uma atribuição sem município ficam fora de respostas municipais. Metadados de observação são lidos sob a política RLS e o município efetivo do principal.
+
+O CSV de emendas aplica os filtros e o escopo efetivo do principal, inclui BOM UTF-8 e metadados de cobertura/data de corte, e escapa células de fórmula. A resposta é uma página de até 100 linhas; `X-Next-Cursor` indica continuação.
+
 ## Indicadores
 
 - Contagem de emendas, autores distintos e alocações vigentes do recorte. Coautoria não multiplica a contagem nem o total autorizado.
@@ -37,3 +45,11 @@ Uma chamada lê a página e os indicadores na mesma transação PostgreSQL `REPE
 A dimensão `area` é publicada no bucket `unknown` / “Área não classificada” até haver classificação funcional canônica. Não usar texto livre do objeto, secretaria ou beneficiário para inferir uma função orçamentária. Séries refletem os filtros de recorte; `period_from`/`period_to` continuam aplicáveis às métricas de eventos financeiros, não alteram montantes autorizados/destinados.
 
 O serviço de aplicação não publica uma rota HTTP própria; R-021 define a API e sua autorização de transporte.
+
+## Detalhe e trilha de evidências
+
+`GET /v1/amendments/{amendmentID}` inclui `trace`: autores e mandatos quando informados, instrumentos e links de funding para alocações, ciclos de prestação de contas, transferências e eventos financeiros, documentos públicos, metadados de revisão canônica e observações de origem visíveis. Cada registro financeiro preserva fase, estágio, valor, reversão e atribuição. Consumidores não devem somar eventos de estágios diferentes nem somar transferências aos eventos. Eventos sem instrumento conhecido permanecem visíveis quando a atribuição aponta para uma alocação da emenda. O contrato não deduz vínculos pelo texto de objeto.
+
+A API passa o município efetivo do principal para a consulta de detalhe. O funding só inclui alocações do município autorizado; eventos com atribuições fora desse recorte não entram na trilha. A transferência permanece visível quando o instrumento pertence ao recorte ou quando há evento atribuível a uma alocação autorizada. Um detalhe fora do território autorizado retorna `404` antes da leitura da trilha.
+
+Documentos incluem entidade e papel do vínculo, identificador, URL pública quando cadastrada e observações ligadas ao documento ou à revisão do vínculo. Evidências podem ser vinculadas a emendas, alocações, instrumentos, prestação de contas, transferências e eventos financeiros. O histórico informa entidade, versão, tipo de alteração, instante e observação de origem, sem expor artefatos brutos ou campos privados de observação. `sources` resolve IDs de observação visíveis em fonte, dataset, tipo de entidade, instante e checksum. Quando uma observação não pode ser lida pelo principal, o registro ainda preserva o ID de evidência sem expor os metadados da observação.

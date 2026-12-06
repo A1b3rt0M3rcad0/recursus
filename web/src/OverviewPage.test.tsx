@@ -64,6 +64,7 @@ const amendments = {
     authors: [{ id: 'AUTHOR-1', name: 'Pessoa de teste', role: 'author' }],
     allocations: [],
     destined_amount: '50000.00',
+    sources: ['SYNTHETIC'],
   }],
   total: 1,
   next_cursor: '',

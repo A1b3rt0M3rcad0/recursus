@@ -73,6 +73,7 @@ type Amendment struct {
 	Authors            []Author     `json:"authors"`
 	Allocations        []Allocation `json:"allocations"`
 	DestinedAmount     *string      `json:"destined_amount,omitempty"`
+	Sources            []string     `json:"sources"`
 }
 
 type Author struct {
@@ -85,6 +86,7 @@ type Allocation struct {
 	ID               string  `json:"id"`
 	MunicipalityIBGE *string `json:"municipality_ibge,omitempty"`
 	MunicipalityName *string `json:"municipality_name,omitempty"`
+	BeneficiaryName  *string `json:"beneficiary_name,omitempty"`
 	UF               *string `json:"uf,omitempty"`
 	TerritoryRole    string  `json:"territory_role"`
 	ObjectOriginal   *string `json:"object_original,omitempty"`

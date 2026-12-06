@@ -4,6 +4,7 @@ import { useAuth } from './useAuth';
 import { AmendmentDetailPage } from './AmendmentDetailPage';
 import { AmendmentsPage } from './AmendmentsPage';
 import { OverviewPage } from './OverviewPage';
+import { TraceCatalogPage } from './TraceCatalogPage';
 import { LOCATION_CHANGE_EVENT } from './filters';
 
 function LoadingScreen() {
@@ -44,6 +45,23 @@ function useCurrentPath(): string {
   return path;
 }
 
+function statusScope(path: string): string {
+  if (path === '/' || path === '/overview' || path === '/amendments' || path.startsWith('/amendments/')) return 'amendments';
+  if (path === '/agreements' || path.startsWith('/agreements/')) return 'instruments';
+  if (path === '/transfers' || path.startsWith('/transfers/')) return 'transfers';
+  if (path === '/financial' || path.startsWith('/financial/')) return 'events';
+  if (path === '/authors' || path.startsWith('/authors/')) return 'authors';
+  return '';
+}
+
+function navigationHref(targetPath: string, currentPath: string, currentSearch: string): string {
+  const params = new URLSearchParams(currentSearch);
+  params.delete('cursor');
+  if (statusScope(targetPath) !== statusScope(currentPath)) params.delete('status');
+  const search = params.toString();
+  return `${targetPath}${search ? `?${search}` : ''}`;
+}
+
 function DashboardShell({ children, currentPath, userName, onSignOut }: { children: React.ReactNode; currentPath: string; userName: string; onSignOut: () => void }) {
   const [currentSearch, setCurrentSearch] = useState(() => window.location.search);
   const overviewActive = currentPath === '/' || currentPath === '/overview';
@@ -63,7 +81,7 @@ function DashboardShell({ children, currentPath, userName, onSignOut }: { childr
     <div className="app-frame">
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
       <header className="topbar">
-        <a className="brand-lockup" href={`/overview${currentSearch}`}>
+        <a className="brand-lockup" href={navigationHref('/overview', currentPath, currentSearch)}>
           <span className="brand-mark" aria-hidden="true">R</span>
           <span><strong>RECURSUS</strong><small>Recursos públicos</small></span>
         </a>
@@ -76,12 +94,16 @@ function DashboardShell({ children, currentPath, userName, onSignOut }: { childr
         <aside className="sidebar" aria-label="Navegação principal">
           <p className="sidebar-label">Painel</p>
           <nav>
-            <a className={`nav-link${overviewActive ? ' nav-link--active' : ''}`} href={`/overview${currentSearch}`} aria-current={overviewActive ? 'page' : undefined}>
+            <a className={`nav-link${overviewActive ? ' nav-link--active' : ''}`} href={navigationHref('/overview', currentPath, currentSearch)} aria-current={overviewActive ? 'page' : undefined}>
               <span className="nav-symbol" aria-hidden="true">⌂</span>Visão geral
             </a>
-            <a className={`nav-link${amendmentsActive ? ' nav-link--active' : ''}`} href={`/amendments${currentSearch}`} aria-current={amendmentsActive ? 'page' : undefined}>
+            <a className={`nav-link${amendmentsActive ? ' nav-link--active' : ''}`} href={navigationHref('/amendments', currentPath, currentSearch)} aria-current={amendmentsActive ? 'page' : undefined}>
               <span className="nav-symbol" aria-hidden="true">▤</span>Emendas
             </a>
+            <a className={`nav-link${currentPath.startsWith('/agreements') ? ' nav-link--active' : ''}`} href={navigationHref('/agreements', currentPath, currentSearch)} aria-current={currentPath.startsWith('/agreements') ? 'page' : undefined}><span className="nav-symbol" aria-hidden="true">▣</span>Instrumentos</a>
+            <a className={`nav-link${currentPath.startsWith('/transfers') ? ' nav-link--active' : ''}`} href={navigationHref('/transfers', currentPath, currentSearch)} aria-current={currentPath.startsWith('/transfers') ? 'page' : undefined}><span className="nav-symbol" aria-hidden="true">⇄</span>Transferências</a>
+            <a className={`nav-link${currentPath.startsWith('/financial') ? ' nav-link--active' : ''}`} href={navigationHref('/financial', currentPath, currentSearch)} aria-current={currentPath.startsWith('/financial') ? 'page' : undefined}><span className="nav-symbol" aria-hidden="true">▥</span>Execução</a>
+            <a className={`nav-link${currentPath.startsWith('/authors') ? ' nav-link--active' : ''}`} href={navigationHref('/authors', currentPath, currentSearch)} aria-current={currentPath.startsWith('/authors') ? 'page' : undefined}><span className="nav-symbol" aria-hidden="true">♙</span>Autores</a>
           </nav>
           <div className="sidebar-note"><span className="sidebar-note-mark" aria-hidden="true">i</span><p>Valores preservam o recorte, a cobertura e a origem informados pela API.</p></div>
         </aside>
@@ -110,6 +132,7 @@ function DashboardApp() {
       ? auth.user.profile.email
       : 'Conta conectada';
   const amendmentMatch = currentPath.match(/^\/amendments\/([^/]+)$/);
+  const catalogMatch = currentPath.match(/^\/(agreements|transfers|financial|authors)(?:\/([^/]+))?$/);
   let page: React.ReactNode;
   if (amendmentMatch) {
     let amendmentId = amendmentMatch[1];
@@ -117,6 +140,13 @@ function DashboardApp() {
     page = <AmendmentDetailPage amendmentId={amendmentId} accessToken={accessToken} onSignIn={() => { void auth.login(); }} />;
   } else if (currentPath === '/amendments') {
     page = <AmendmentsPage accessToken={accessToken} onSignIn={() => { void auth.login(); }} />;
+  } else if (catalogMatch) {
+    const config = { agreements: 'instruments', transfers: 'transfers', financial: 'events', authors: 'authors' } as const;
+    let resourceID = catalogMatch[2];
+    if (resourceID) {
+      try { resourceID = decodeURIComponent(resourceID); } catch { /* keep the encoded identifier for a safe 404 */ }
+    }
+    page = <TraceCatalogPage accessToken={accessToken} onSignIn={() => { void auth.login(); }} kind={config[catalogMatch[1] as keyof typeof config]} resourceID={resourceID} />;
   } else if (currentPath === '/sources') {
     page = <section className="state-panel state-panel--empty"><p className="section-kicker">Catálogo de fontes</p><h1>Fontes em preparação</h1><p>A visão geral mostra somente dados publicados pela API para o seu perfil.</p></section>;
   } else {

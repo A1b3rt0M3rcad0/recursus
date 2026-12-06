@@ -16,9 +16,9 @@ Dashboard de emendas, instrumentos e execução. Implementar apenas a capacidade
 Listagem e detalhes, transferências, eventos, autores, documentos, histórico e filtros/export.
 
 ## Implementação
-- [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
-- [ ] **I02 —** Implementar listagens/detalhes de emenda, instrumento, autor, transferências e execução.
-- [ ] **I03 —** Expor documentos e origem por campo/evento, filtros, histórico e export autorizado.
+- [x] **I01 — Preparação:** base `a27bbc00b2c89af204941baaa1ce81fdc045b5d9`; dependência #27 mergeada; worktree exclusiva `/workspace/recursos-wt-R-026`, branch `feat/R-026-dashboard-amendments`; specs 08 e contratos de consulta verificados. Project v2 sem readback pela integração.
+- [x] **I02 —** Implementar listagens/detalhes de emenda, instrumento, autor, transferências e execução, com rotas de catálogo e links de drill-down.
+- [x] **I03 —** Expor documentos e proveniência de observação por entidade/evento, filtros avançados, histórico e export CSV autenticado.
 - [ ] **I04 —** Garantir drill-down rastreável e consistência numérica; validar telas com dados sintéticos e recorte autorizado.
 
 **Fronteira indicativa de escrita:** web/funding, web/financial. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
@@ -29,8 +29,8 @@ Listagem e detalhes, transferências, eventos, autores, documentos, histórico e
 - Não incluir informações operacionais privadas nem credenciais no repositório.
 
 ## Testes específicos
-- [ ] **T01 —** Testes de contrato/unitários/integração pertinentes: executar os casos abaixo, registrar comandos e resultados.
-- [ ] **T02 —** Testes negativos, fronteiras de autorização e regressão dos fluxos afetados; justificar N/A com evidência, não marcar teste não executado como verde.
+- [x] **T01 —** Testes Go, web, Playwright e PostgreSQL específicos executados; resultados registrados no recibo abaixo.
+- [x] **T02 —** Casos negativos de escopo municipal/RLS, filtros, paginação, erro 401/403, export autenticado e consistência financeira executados com fixtures sintéticas.
 
 Navegação, paginação, tabela/gráfico consistente, campos ausentes, export.
 
@@ -58,3 +58,13 @@ Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente 
 
 ## Fora de escopo
 Tickets posteriores, alterações em sistemas externos não autorizadas e qualquer publicação de dados internos.
+
+## Execução candidata — 2026-12-06
+
+- `go test ./...` e `go vet ./cmd/... ./internal/...` passaram em Go 1.27 Alpine; `gofmt -l cmd internal` sem arquivos pendentes.
+- Web: `npm run lint`, `npm test` (8 arquivos/25 testes), `npm run build`, `npm audit --audit-level=high` (0 vulnerabilidades) e Playwright Chromium (`test:e2e`, 1 teste) passaram.
+- `make docs-check` passou: 13 manifests, 39 candidatos, 117 registros sintéticos e 20 testes Python; `python3 -m json.tool contracts/openapi.v1.json`, `git diff --check` e `make schema-migration-test` (v1→v14) passaram.
+- `make query-smoke` passou em PostgreSQL com quatro catálogos, filtros, drill-down, métricas, proveniência e redaction sob fixture sintética. A primeira execução revelou placeholders SQL sem tipo explícito para os catálogos de autores/transferências; o cast foi corrigido e o smoke completo repetido com sucesso.
+- `make ci` foi tentado, mas parou antes dos alvos por falta de espaço ao registrar a imagem `golang:1.27.4-bookworm` no daemon Docker; nenhuma imagem ou volume compartilhado foi removido. CI hospedada da PR ainda deve validar o HEAD candidato.
+- **S01 bloqueado:** não há recorte/export oficial autorizado fornecido para o smoke real de emenda→destinação→instrumento→evento→fonte. A execução sintética acima não comprova integração de fonte real. Manter issue aberta e integração automática/claim de cobertura real pendentes.
+- Project v2 continua inacessível pela integração (`Resource not accessible by integration`); o cartão não foi movido nem lido de volta.

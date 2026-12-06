@@ -60,11 +60,12 @@ const item = {
   status: 'authorized',
   authorized_amount: '125000.00',
   completeness: 'partial',
-  authors: [{ id: 'AUTHOR-1', name: 'Pessoa de teste', role: 'author' }],
+  authors: [{ id: 'b00b0c5c-6c5a-4cb2-90d9-82f6ad933877', name: 'Pessoa de teste', role: 'author' }],
   allocations: [{
     id: 'ALLOCATION-1',
     municipality_ibge: '4207304',
     municipality_name: 'Imbituba',
+    beneficiary_name: 'Fundo Municipal de Saúde',
     uf: 'SC',
     territory_role: 'beneficiary',
     object_original: 'Hospital municipal',
@@ -72,6 +73,7 @@ const item = {
     status: 'allocated',
   }],
   destined_amount: '50000.00',
+  sources: ['r025-synthetic-fixture'],
 };
 
 const summaryResponse = { total: 1, as_of: asOf, metrics, coverage };
@@ -84,7 +86,20 @@ const seriesResponse = {
   ],
 };
 const listResponse = { items: [item], total: 1, next_cursor: '', as_of: asOf, metrics, coverage };
-const detailResponse = { item, as_of: asOf, metrics, coverage };
+const instrumentID = 'c00b0c5c-6c5a-4cb2-90d9-82f6ad933877';
+const transferID = 'f00b0c5c-6c5a-4cb2-90d9-82f6ad933877';
+const eventID = 'd00b0c5c-6c5a-4cb2-90d9-82f6ad933877';
+const sourceObservationID = 'a00b0c5c-6c5a-4cb2-90d9-82f6ad933877';
+const trace = {
+  authors: [{ id: item.authors[0].id, name: item.authors[0].name, kind: 'person', role: 'author', source_observation_id: sourceObservationID }],
+  instruments: [{ id: instrumentID, namespace: 'r025-synthetic-fixture', code: 'CONV-TEST-001', kind: 'agreement', status: 'active', total_amount: '50000.00', planned_transfer: '50000.00', source_observation_id: sourceObservationID, funding: [], accountability: [] }],
+  transfers: [{ id: transferID, namespace: 'r025-synthetic-fixture', instrument_id: instrumentID, sender: 'Concedente sintético', receiver: 'Município sintético', transfer_date: '2026-02-01T00:00:00Z', amount: '100.00', source_observation_id: sourceObservationID }],
+  events: [{ id: eventID, stage: 'paid', phase: 'local', event_date: '2026-02-02T00:00:00Z', amount: '100.00', source_observation_id: sourceObservationID, attributions: [{ allocation_id: 'ALLOCATION-1', amount: '100.00', evidence_observation_id: sourceObservationID }] }],
+  documents: [],
+  history: [],
+  sources: [{ observation_id: sourceObservationID, source_id: 'R025-SYNTHETIC', dataset_id: 'fixture', entity_type: 'financial_event', municipality_ibge: '4207304', observed_at: asOf, content_sha256: 'a'.repeat(64) }],
+};
+const detailResponse = { item, as_of: asOf, metrics, coverage, trace };
 
 function base64url(value: string | Buffer): string {
   return Buffer.from(value).toString('base64url');
@@ -186,6 +201,28 @@ async function configureAPI(page: Page) {
     const requestURL = new URL(route.request().url());
     await response(route, requestURL.pathname.endsWith(`/${amendmentID}`) ? detailResponse : listResponse, { 'content-type': 'application/json' });
   });
+  await page.route('**/api/v1/amendments/export.csv**', async (route) => {
+    expect(route.request().headers().authorization).toBe('Bearer synthetic-access-token');
+    await route.fulfill({ status: 200, headers: { 'content-type': 'text/csv; charset=utf-8' }, body: '\uFEFFid,status\nSYN-2025-001,authorized\n' });
+  });
+  await page.route('**/api/v1/catalog/**', async (route) => {
+    expect(route.request().headers().authorization).toBe('Bearer synthetic-access-token');
+    const requestURL = new URL(route.request().url());
+    const [kind, resourceID] = requestURL.pathname.split('/').slice(4);
+    const catalogItems: Record<string, Record<string, unknown>> = {
+      instruments: { id: instrumentID, relation_id: instrumentID, label: 'CONV-TEST-001', kind: 'agreement', namespace: 'r025-synthetic-fixture', related_label: 'Concedente sintético → Município sintético', amount: '50000.00', status: 'active' },
+      authors: { id: item.authors[0].id, relation_id: 'b10b0c5c-6c5a-4cb2-90d9-82f6ad933877', label: 'Pessoa de teste', kind: 'person', namespace: 'synthetic', related_label: 'Mandato 2023–atual · PDT', amount: null, status: 'author' },
+      transfers: { id: transferID, relation_id: transferID, label: 'SYN-TRANSFER-1', kind: 'transfer', namespace: 'r025-synthetic-fixture', related_label: 'Concedente sintético → Município sintético', amount: '100.00', status: 'reported' },
+      events: { id: eventID, relation_id: eventID, label: 'SYN-EVENT-1', kind: 'paid', namespace: 'r025-synthetic-fixture', related_label: 'local / paid', amount: '100.00', status: 'paid', stage: 'paid', phase: 'local' },
+    };
+    const catalogItem = {
+      ...catalogItems[kind], amendment_id: amendmentID, amendment_code: 'SYN-2025-001', budget_year: 2025,
+      municipality_ibge: '4207304', date: '2026-02-02T00:00:00Z', source_id: 'R025-SYNTHETIC', source_observation_id: sourceObservationID,
+    };
+    expect(catalogItem.id).toBeTruthy();
+    expect(resourceID === undefined || resourceID === catalogItem.id).toBe(true);
+    await response(route, { kind, items: [catalogItem], next_cursor: '', as_of: asOf }, { 'content-type': 'application/json' });
+  });
 }
 
 test('OIDC login, URL filters, API values, drilldown, keyboard, and accessible states', async ({ page }) => {
@@ -233,6 +270,31 @@ test('OIDC login, URL filters, API values, drilldown, keyboard, and accessible s
   await expect(page.locator('.skip-link')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main-content')).toBeFocused();
+
+  await page.getByRole('link', { name: 'Instrumentos', exact: true }).click();
+  await expect(page).toHaveURL(/\/agreements\?/);
+  await expect(page.getByRole('heading', { name: 'Instrumentos e convênios' })).toBeVisible();
+  await page.getByRole('link', { name: /CONV-TEST-001/ }).click();
+  await expect(page.getByRole('heading', { name: 'Instrumentos e convênios: detalhe' })).toBeVisible();
+  await page.getByRole('link', { name: /SYN-2025-001/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/amendments/${amendmentID}.*#instrument-${instrumentID}$`));
+  await expect(page.locator(`#instrument-${instrumentID}`)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Transferências', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Transferências' })).toBeVisible();
+  await page.getByRole('link', { name: 'Execução', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Execução financeira' })).toBeVisible();
+  await page.getByRole('link', { name: 'Autores', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Autores' })).toBeVisible();
+
+  await page.goto('/agreements?uf=SC&status=active');
+  await expect(page.getByRole('heading', { name: 'Instrumentos e convênios' })).toBeVisible();
+  await expect(page).toHaveURL('/agreements?uf=SC&status=active');
+  await page.getByRole('link', { name: 'Autores', exact: true }).click();
+  await expect(page).toHaveURL('/authors?uf=SC');
+  await page.getByRole('link', { name: 'Emendas', exact: true }).click();
+  await page.getByRole('button', { name: 'Exportar CSV' }).click();
+  await expect(page.getByText(/O CSV dos filtros atuais foi baixado/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/login$/);

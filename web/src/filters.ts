@@ -49,3 +49,7 @@ export function filtersToSearch(filters: DashboardFilters): string {
   const search = params.toString();
   return search ? `?${search}` : '';
 }
+
+export function filtersToSearchWithoutStatus(filters: DashboardFilters): string {
+  return filtersToSearch({ ...filters, status: '' });
+}

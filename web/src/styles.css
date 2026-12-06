@@ -175,6 +175,11 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
 .filter-panel, .metric-card, .chart-card, .coverage-card, .recent-section, .detail-card { border: 1px solid var(--line); border-radius: 0.8rem; background: var(--surface); box-shadow: var(--shadow); }
 .filter-panel { margin-bottom: 2rem; padding: 1rem; }
 .filter-grid { display: grid; grid-template-columns: minmax(13rem, 2fr) repeat(4, minmax(8.5rem, 1fr)) auto auto; align-items: end; gap: 0.75rem; }
+.filter-advanced { grid-column: 1 / -1; padding-top: 0.25rem; }
+.filter-advanced summary { width: fit-content; min-height: 2.5rem; display: flex; align-items: center; color: var(--rust); font-size: 0.78rem; font-weight: 750; cursor: pointer; }
+.filter-advanced summary:focus-visible { outline: 3px solid var(--rust); outline-offset: 3px; border-radius: 0.2rem; }
+.filter-advanced-grid { display: grid; grid-template-columns: repeat(4, minmax(8rem, 1fr)); gap: 0.75rem; padding: 0.65rem 0 0.4rem; }
+.page-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .filter-field { display: grid; min-width: 0; gap: 0.38rem; }
 .filter-field span { color: #42382d; font-size: 0.74rem; font-weight: 700; }
 .filter-field input, .filter-field select { width: 100%; min-height: 42px; padding: 0.62rem 0.7rem; border: 1px solid #8e8476; border-radius: 0.45rem; color: var(--ink); background: #fff; font-size: 0.82rem; }
@@ -260,6 +265,11 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
 .amendment-table tbody tr:hover { background: #fdf9f2; }
 .amendment-table tbody th { min-width: 10rem; color: #3a3026; font-weight: 700; }
 .amendment-table small { display: block; max-width: 22rem; margin-top: 0.28rem; overflow: hidden; color: #6a6054; font-size: 0.67rem; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-detail-list { display: grid; gap: 1rem; }
+.trace-catalog-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin: 1rem 0 0; }
+.trace-catalog-details > div { min-width: 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: #fdfbf7; }
+.trace-catalog-details dt { color: var(--muted); font-size: 0.67rem; font-weight: 750; }
+.trace-catalog-details dd { margin: 0.35rem 0 0; color: var(--ink); font-size: 0.78rem; overflow-wrap: anywhere; }
 .table-link { color: #723014; font-weight: 800; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .status-chip { display: inline-flex; max-width: 12rem; overflow: hidden; padding: 0.25rem 0.5rem; border: 1px solid #cbb994; border-radius: 999px; color: #543d1c; background: #faf2df; font-size: 0.66rem; text-overflow: ellipsis; white-space: nowrap; }
 .table-footnote { margin: 0.75rem 0 0; color: #655b4f; font-size: 0.68rem; line-height: 1.45; }
@@ -283,6 +293,17 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
 .detail-stat strong { color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .detail-card { padding: 1.2rem; }
 .detail-card .section-heading { align-items: center; }
+.detail-card h3 { margin: 1.1rem 0 0.55rem; color: var(--ink); font-family: var(--display); font-size: 1rem; }
+.detail-card h4 { margin: 1rem 0 0.45rem; color: var(--ink); font-size: 0.8rem; }
+.trace-list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.trace-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: #fdfbf7; }
+.trace-list li > div { display: grid; gap: 0.25rem; min-width: 0; }
+.trace-list strong { color: var(--ink); font-size: 0.76rem; }
+.trace-list span, .trace-list small { color: var(--muted); font-size: 0.68rem; line-height: 1.45; overflow-wrap: anywhere; }
+.trace-list small { flex: 0 1 15rem; text-align: right; }
+.inline-documents { display: grid; gap: 0.25rem; min-width: 10rem; margin: 0; padding-left: 1rem; }
+.inline-documents a { color: var(--brand-strong); text-decoration: underline; text-underline-offset: 0.12em; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .empty-inline { margin: 1rem 0 0; padding: 1rem; border: 1px dashed var(--line-strong); color: var(--muted); font-size: 0.8rem; text-align: center; }
 
 .auth-screen { display: grid; min-height: 100vh; place-items: center; padding: 1.5rem; background: linear-gradient(135deg, #f7f3eb 0%, #f7f3eb 56%, #f0e0c7 56%, #f0e0c7 100%); }
@@ -297,6 +318,8 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
 
 @media (max-width: 1240px) {
   .filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .filter-advanced-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .trace-catalog-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-field--wide { grid-column: span 2; }
   .filter-submit, .filter-reset { min-width: 8rem; }
 }
@@ -308,6 +331,8 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
   .coverage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
   .coverage-row { border-top: 1px solid #e9e2d8; }
   .detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trace-list li { flex-direction: column; gap: 0.4rem; }
+  .trace-list small { flex-basis: auto; text-align: left; }
 }
 
 @media (max-width: 720px) {
@@ -324,6 +349,8 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 0.8rem; margin-bottom: 1.1rem; }
   .data-as-of { white-space: normal; }
   .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .filter-advanced-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-heading-actions { align-items: flex-start; }
   .filter-field--wide { grid-column: 1 / -1; }
   .filter-submit, .filter-reset { width: 100%; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
@@ -351,6 +378,8 @@ h3 { margin-bottom: 0.7rem; font-size: 0.92rem; }
   .brand-lockup strong { font-size: 0.75rem; }
   .brand-mark { width: 2.2rem; height: 2.2rem; }
   .filter-grid { grid-template-columns: 1fr 1fr; }
+  .filter-advanced-grid { grid-template-columns: 1fr; }
+  .trace-catalog-details { grid-template-columns: 1fr; }
   .filter-field { grid-column: span 1; }
   .filter-field--wide { grid-column: 1 / -1; }
   .filter-reset, .filter-submit { grid-column: span 1; min-width: 0; padding-inline: 0.5rem; font-size: 0.73rem; }

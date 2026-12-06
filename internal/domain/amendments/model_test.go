@@ -120,4 +120,13 @@ func TestDocumentRequiresOneStableOriginIdentifier(t *testing.T) {
 	}
 }
 
+func TestDocumentLinksSupportTransferAndFinancialEventEvidence(t *testing.T) {
+	for _, entityType := range []string{"transfer", "financial_event"} {
+		link := DocumentLink{ID: testUUID, EntityType: entityType, EntityID: testUUID, DocumentID: testUUID, Role: "evidence", Version: 1}
+		if err := link.Validate(); err != nil {
+			t.Errorf("%s evidence link should validate: %v", entityType, err)
+		}
+	}
+}
+
 func intPointer(value int) *int { return &value }
