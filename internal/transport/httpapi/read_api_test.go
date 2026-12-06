@@ -25,14 +25,21 @@ import (
 const readAmendmentID = "123e4567-e89b-42d3-a456-426614174000"
 
 type readQueryStub struct {
-	requests []queries.Request
-	result   queries.Result
-	err      error
+	requests      []queries.Request
+	seriesFilters []queries.Filters
+	result        queries.Result
+	seriesResult  queries.SeriesResult
+	err           error
 }
 
 func (stub *readQueryStub) Search(_ context.Context, request queries.Request) (queries.Result, error) {
 	stub.requests = append(stub.requests, request)
 	return stub.result, stub.err
+}
+
+func (stub *readQueryStub) Series(_ context.Context, filters queries.Filters) (queries.SeriesResult, error) {
+	stub.seriesFilters = append(stub.seriesFilters, filters)
+	return stub.seriesResult, stub.err
 }
 
 type sourceCatalogStub struct {
@@ -61,7 +68,7 @@ func TestReadAPIRoutesShareCanonicalFiltersAndPrincipalTerritory(t *testing.T) {
 		Items: []queries.Amendment{item}, Total: 1, AsOf: time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC),
 		Metrics:  queries.Metrics{AmendmentCount: 1, Authorized: queries.AmountMetric{Value: readString("100.00"), Currency: "BRL", Completeness: "complete"}},
 		Coverage: queries.Coverage{EligibleAllocations: 1, SourceNamespaces: []string{"synthetic"}},
-	}}
+	}, seriesResult: queries.SeriesResult{Items: []queries.SeriesPoint{{Dimension: "area", Key: "unknown", Label: "Área não classificada"}}}}
 	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog, nil, nil, nil, nil, query, nil)
 
 	list := performReadRequest(router, http.MethodGet, "/v1/amendments?origin_sphere=municipal&uf=SC&municipality_ibge=3550308&budget_year=2025&amendment_type=transfer&status=authorized&beneficiary=Prefeitura&object=Hospital&source_id=SOURCE-A&updated_since=2026-01-02T03%3A04%3A05Z&limit=1", token)
@@ -90,8 +97,13 @@ func TestReadAPIRoutesShareCanonicalFiltersAndPrincipalTerritory(t *testing.T) {
 	if len(query.requests) != 3 || query.requests[2].Filters.Municipality != "4207304" || query.requests[2].Limit != 1 {
 		t.Fatalf("summary request does not use canonical scoped query: %#v", query.requests)
 	}
-	if len(auditLog.events) != 3 {
-		t.Fatalf("successful read routes wrote %d audit events, want 3", len(auditLog.events))
+	series := performReadRequest(router, http.MethodGet, "/v1/summary/series?origin_sphere=municipal", token)
+	if series.Code != http.StatusOK || !strings.Contains(series.Body.String(), `"dimension":"area"`) ||
+		len(query.seriesFilters) != 1 || query.seriesFilters[0].Municipality != "4207304" || query.seriesFilters[0].OriginSphere != "municipal" {
+		t.Fatalf("series status/body or canonical scoped filters mismatch: status=%d body=%q filters=%#v", series.Code, series.Body.String(), query.seriesFilters)
+	}
+	if len(auditLog.events) != 4 {
+		t.Fatalf("successful read routes wrote %d audit events, want 4", len(auditLog.events))
 	}
 }
 
@@ -121,11 +133,19 @@ func TestReadAPIRoutesRejectMissingScopeMalformedQueriesAndOutOfScopeDetail(t *t
 	if badTimestamp.Code != http.StatusBadRequest || !strings.Contains(badTimestamp.Body.String(), `"details":{}`) || len(query.requests) != 0 {
 		t.Fatalf("invalid updated_since status=%d query calls=%d body=%q", badTimestamp.Code, len(query.requests), badTimestamp.Body.String())
 	}
+	badSeriesFilter := performReadRequest(router, http.MethodGet, "/v1/summary/series?private=true", publicToken)
+	if badSeriesFilter.Code != http.StatusBadRequest || len(query.requests) != 0 || len(query.seriesFilters) != 0 {
+		t.Fatalf("invalid series filter status=%d search calls=%d series calls=%d", badSeriesFilter.Code, len(query.requests), len(query.seriesFilters))
+	}
 	notFound := performReadRequest(router, http.MethodGet, "/v1/amendments/"+readAmendmentID, publicToken)
 	if notFound.Code != http.StatusNotFound || len(query.requests) != 1 {
 		t.Fatalf("out-of-scope detail status=%d query calls=%d", notFound.Code, len(query.requests))
 	}
-	if len(auditLog.events) != 5 || auditLog.events[0].Outcome != "denied" || auditLog.events[1].ReasonCode != "invalid_request" {
+	deniedSeries := performReadRequest(router, http.MethodGet, "/v1/summary/series", tenantToken)
+	if deniedSeries.Code != http.StatusForbidden || len(query.seriesFilters) != 0 {
+		t.Fatalf("summary series without funding scope status=%d series calls=%d", deniedSeries.Code, len(query.seriesFilters))
+	}
+	if len(auditLog.events) != 7 || auditLog.events[0].Outcome != "denied" || auditLog.events[1].ReasonCode != "invalid_request" {
 		t.Fatalf("denials were not audited consistently: %#v", auditLog.events)
 	}
 }
@@ -209,7 +229,7 @@ func TestReadAPIOpenAPISchemaMatchesImplementedRoutesAndSafeSourceFields(t *test
 	if !ok {
 		t.Fatalf("OpenAPI paths have type %T", document["paths"])
 	}
-	for _, path := range []string{"/v1/amendments", "/v1/amendments/{amendmentID}", "/v1/summary", "/v1/sources", "/v1/amendments/export.csv"} {
+	for _, path := range []string{"/v1/amendments", "/v1/amendments/{amendmentID}", "/v1/summary", "/v1/summary/series", "/v1/sources", "/v1/amendments/export.csv"} {
 		operations, exists := paths[path].(map[string]any)
 		if !exists {
 			t.Fatalf("OpenAPI is missing route %s", path)
@@ -256,6 +276,11 @@ func TestReadAPIOpenAPISchemaMatchesImplementedRoutesAndSafeSourceFields(t *test
 	sourceProps := source["properties"].(map[string]any)
 	if sourceProps["metadata"] != nil || sourceProps["auth_ref"] != nil || sourceProps["storage_key"] != nil {
 		t.Fatal("OpenAPI exposes internal source metadata")
+	}
+	seriesPoint := schemas["SummarySeriesPoint"].(map[string]any)
+	seriesPointProps := seriesPoint["properties"].(map[string]any)
+	if seriesPointProps["dimension"] == nil || seriesPointProps["authorized"] == nil || seriesPointProps["destined"] == nil {
+		t.Fatal("OpenAPI summary series is missing dimensions or canonical amounts")
 	}
 }
 

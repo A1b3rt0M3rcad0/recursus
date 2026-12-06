@@ -61,6 +61,12 @@ func (stub *queryStub) Search(_ context.Context, request queries.Request) (queri
 	return stub.result, stub.err
 }
 
+func (stub *queryStub) Series(_ context.Context, _ queries.Filters) (queries.SeriesResult, error) {
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
+	return queries.SeriesResult{Items: []queries.SeriesPoint{}}, stub.err
+}
+
 type sourceCatalogStub struct {
 	mu        sync.Mutex
 	page      sourceapplication.SourcePage

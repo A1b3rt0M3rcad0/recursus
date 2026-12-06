@@ -30,4 +30,10 @@ Uma chamada lê a página e os indicadores na mesma transação PostgreSQL `REPE
 - Métricas financeiras só são completas quando todas as alocações elegíveis têm cobertura `complete` cobrindo todo o período e não há eventos financeiros incertos associados ao recorte.
 - `coverage` inclui contagens por fase/estágio, período solicitado, namespaces de origem e o timestamp `as_of`. Ausência de cobertura nunca equivale a zero.
 
+## Séries da visão geral
+
+`GET /v1/summary/series` aplica os mesmos filtros, escopo territorial e autorização `funding:read` da consulta canônica. Retorna os valores `authorized` e `destined` agrupados por exercício orçamentário e esfera de origem, com contagem de emendas para conferir a escala. Cada grupo mantém `known_records`, `eligible_records` e `completeness`; zero completo permanece `0.00` e grupos sem cobertura permanecem com `value: null`.
+
+A dimensão `area` é publicada no bucket `unknown` / “Área não classificada” até haver classificação funcional canônica. Não usar texto livre do objeto, secretaria ou beneficiário para inferir uma função orçamentária. Séries refletem os filtros de recorte; `period_from`/`period_to` continuam aplicáveis às métricas de eventos financeiros, não alteram montantes autorizados/destinados.
+
 O serviço de aplicação não publica uma rota HTTP própria; R-021 define a API e sua autorização de transporte.

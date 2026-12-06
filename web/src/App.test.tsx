@@ -5,23 +5,22 @@ import { App } from './App';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  window.history.replaceState({}, '', '/');
 });
 
-describe('App', () => {
-  it('shows the API status returned by its health endpoint', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })) as unknown as typeof fetch);
+describe('App authentication boundary', () => {
+  it('explains when the organization has not configured an identity provider', async () => {
+    vi.stubEnv('VITE_OIDC_ISSUER', '');
+    vi.stubEnv('VITE_OIDC_CLIENT_ID', '');
+    const fetchStub = vi.fn();
+    vi.stubGlobal('fetch', fetchStub as unknown as typeof fetch);
 
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'RECURSUS' })).toBeTruthy();
-    expect((await screen.findByRole('status')).textContent).toBe('Disponível');
-  });
-
-  it('shows the API as unavailable when the health endpoint fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')) as unknown as typeof fetch);
-
-    render(<App />);
-
-    expect((await screen.findByRole('status')).textContent).toBe('Indisponível');
+    expect(await screen.findByRole('heading', { name: 'Entrar no RECURSUS' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('ainda não foi configurada');
+    expect(screen.getByRole('button', { name: 'Entrar com minha conta' })).toHaveProperty('disabled', true);
+    expect(fetchStub).not.toHaveBeenCalled();
   });
 });

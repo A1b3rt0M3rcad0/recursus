@@ -2,6 +2,12 @@
 
 Este contrato descreve a autenticação e a autorização da primeira superfície REST privada. Um provedor OIDC específico ainda precisa ser selecionado e configurado por ambiente; issuer, audience e URL JWKS não são credenciais nem valores padrão do repositório.
 
+## Cliente OIDC do navegador
+
+O web usa cliente OIDC público com Authorization Code + PKCE e nonce; não recebe `client_secret`. `VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID` e, opcionalmente, `VITE_OIDC_SCOPE` são valores públicos de build. O escopo padrão do navegador é `openid profile email funding:read`. O provedor deve registrar `/auth/callback` como redirect URI e `/login` como post-logout redirect URI na origem publicada. Issuer sem HTTPS só é permitido em `localhost`/`127.0.0.1`. Sem issuer ou client ID válidos, o web mantém a tela sem sessão e não chama a API privada.
+
+O shell encaminha requests por `/api` na mesma origem; o bearer access token nunca é persistido em URL ou incluído em logs pelo cliente. A API valida assinatura, issuer, audience e claims conforme este contrato e continua negando por padrão quando OIDC de servidor não está configurado.
+
 ## Token de acesso
 
 A API aceita somente JWT assinado com `RS256`, usando `kid` publicado no JWKS configurado. A chave pública é buscada por HTTPS, limitada a 1 MiB e armazenada em cache por cinco minutos. Redirecionamentos do JWKS são recusados. Um `kid` novo força atualização imediata do JWKS, com no máximo uma atualização por cinco segundos. Algoritmos alternativos, tokens opacos, claims JSON duplicados e chaves RSA menores que 2048 bits são recusados.

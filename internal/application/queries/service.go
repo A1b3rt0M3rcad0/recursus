@@ -147,6 +147,41 @@ type Result struct {
 	Coverage   Coverage    `json:"coverage"`
 }
 
+// SeriesRow contains grouped authorized and destined values from the same
+// canonical filter set. Financial execution stages remain available through
+// the summary endpoint and are not inferred from amendment allocations.
+type SeriesRow struct {
+	Dimension          string `json:"dimension"`
+	Key                string `json:"key"`
+	Label              string `json:"label"`
+	AmendmentCount     int64  `json:"amendment_count"`
+	AuthorizedSum      string `json:"authorized_sum"`
+	AuthorizedKnown    int64  `json:"authorized_known"`
+	AuthorizedEligible int64  `json:"authorized_eligible"`
+	DestinedSum        string `json:"destined_sum"`
+	DestinedKnown      int64  `json:"destined_known"`
+	DestinedEligible   int64  `json:"destined_eligible"`
+}
+
+type SeriesSnapshot struct {
+	Rows []SeriesRow `json:"rows"`
+	AsOf time.Time   `json:"as_of"`
+}
+
+type SeriesPoint struct {
+	Dimension      string       `json:"dimension"`
+	Key            string       `json:"key"`
+	Label          string       `json:"label"`
+	AmendmentCount int64        `json:"amendment_count"`
+	Authorized     AmountMetric `json:"authorized"`
+	Destined       AmountMetric `json:"destined"`
+}
+
+type SeriesResult struct {
+	Items []SeriesPoint `json:"items"`
+	AsOf  time.Time     `json:"as_of"`
+}
+
 type Position struct {
 	BudgetYear int
 	ID         string
@@ -154,6 +189,10 @@ type Position struct {
 
 type Repository interface {
 	Search(context.Context, Filters, *Position, int) (Snapshot, error)
+}
+
+type SeriesRepository interface {
+	Series(context.Context, Filters) (SeriesSnapshot, error)
 }
 
 type Service struct{ repository Repository }
@@ -202,6 +241,48 @@ func (service Service) Search(ctx context.Context, request Request) (Result, err
 		}
 	}
 	return result, nil
+}
+
+func (service Service) Series(ctx context.Context, filters Filters) (SeriesResult, error) {
+	normalized, err := NormalizeFilters(filters)
+	repository, ok := service.repository.(SeriesRepository)
+	if err != nil || ctx == nil || !ok {
+		return SeriesResult{}, ErrInvalidRequest
+	}
+	snapshot, err := repository.Series(ctx, normalized)
+	if err != nil {
+		return SeriesResult{}, err
+	}
+	result := SeriesResult{Items: make([]SeriesPoint, 0, len(snapshot.Rows)), AsOf: snapshot.AsOf.UTC()}
+	for _, row := range snapshot.Rows {
+		result.Items = append(result.Items, SeriesPoint{
+			Dimension: row.Dimension, Key: row.Key, Label: row.Label, AmendmentCount: row.AmendmentCount,
+			Authorized: aggregateAmountMetric(row.AuthorizedSum, row.AuthorizedKnown, row.AuthorizedEligible, "AMENDMENT_AUTHORIZED_AMOUNT_ONCE"),
+			Destined:   aggregateAmountMetric(row.DestinedSum, row.DestinedKnown, row.DestinedEligible, "UNIQUE_CURRENT_ALLOCATION_AMOUNT_IN_FILTERED_TERRITORY"),
+		})
+	}
+	return result, nil
+}
+
+func aggregateAmountMetric(value string, known, eligible int64, attribution string) AmountMetric {
+	metric := AmountMetric{Currency: "BRL", Completeness: "unknown", KnownRecords: known, EligibleRecords: eligible, Attribution: attribution}
+	if eligible <= 0 || known <= 0 {
+		return metric
+	}
+	if known == eligible {
+		metric.Completeness = "complete"
+		metric.Value = optionalMetricValue(value)
+	} else {
+		metric.Completeness = "partial"
+	}
+	return metric
+}
+
+func optionalMetricValue(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func NormalizeFilters(filters Filters) (Filters, error) {

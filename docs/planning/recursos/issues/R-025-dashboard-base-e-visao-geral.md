@@ -18,7 +18,7 @@ Shell, login, filtros na URL, KPIs, gráficos acessíveis, cobertura e estados v
 ## Implementação
 - [ ] **I01 — Preparação:** base/head, dependências mergeadas, worktree exclusiva, contrato e escopo registrados no card.
 - [ ] **I02 —** Construir shell, login, rotas, filtros persistidos na URL e componentes acessíveis.
-- [ ] **I03 —** Consumir KPIs e gráficos da API com período, cobertura, loading/erro/vazio e desconhecido distinto de zero.
+- [x] **I03 —** Consumir KPIs, gráfico por etapa e `GET /v1/summary/series` da API. Séries agrupadas por exercício e esfera de origem; a dimensão de área aparece como “Área não classificada” até existir classificação canônica. Loading/erro/vazio, filtros, período, cobertura e desconhecido distinto de zero foram preservados.
 - [ ] **I04 —** Validar navegação, teclado/contraste e valores da UI contra a API com navegador.
 
 **Fronteira indicativa de escrita:** web/shell, web/overview. Confirmar caminhos reais no código e reservar locks antes de despachar. Se precisar tocar arquivo compartilhado, coordenar com o orquestrador.
@@ -36,6 +36,8 @@ React unit, Playwright login/filtros/drilldown, contraste e teclado.
 
 ## Smoke e evidência
 - [ ] **S01 —** Executar o smoke descrito abaixo, no HEAD da PR, com resultado observável e evidência sanitizada.
+
+Validação sintética de séries confirma que os totais agrupados conciliam com a consulta filtrada; continua faltando recorte oficial autorizado de Imbituba para declarar smoke real.
 
 Abrir recorte piloto e comparar API/visual.
 Anexar comandos, resultados e evidências sanitizadas à PR. Smoke real somente autorizado; se indisponível, registrar bloqueio e não declarar integração validada.

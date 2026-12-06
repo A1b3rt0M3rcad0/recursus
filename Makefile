@@ -29,6 +29,7 @@ GO_BUILD_CACHE ?= $(CURDIR)/.cache/go-build
 QUERY_SMOKE_BINARY ?= $(GO_BUILD_CACHE)/recursus-query-smoke
 GO_DOCKER_ARGS ?=
 NPM_CACHE := $(CURDIR)/.cache/npm
+PLAYWRIGHT_BROWSERS_CACHE := $(CURDIR)/.cache/playwright
 export GO_MOD_CACHE GO_BUILD_CACHE QUERY_SMOKE_BINARY
 GO_RUN = docker run --rm $(GO_DOCKER_ARGS) --user "$$(id -u):$$(id -g)" -e GOPATH=/tmp/go -e GOMODCACHE=/go/pkg/mod -e GOCACHE=/go/cache -v "$(CURDIR):/workspace" -v "$(GO_MOD_CACHE):/go/pkg/mod" -v "$(GO_BUILD_CACHE):/go/cache" -w /workspace $(GO_IMAGE)
 QUERY_GO_RUN = docker run --rm $(GO_DOCKER_ARGS) --user "$$(id -u):$$(id -g)" -e GOPATH=/tmp/go -e GOMODCACHE=/go/pkg/mod -e GOCACHE=/go/cache -e CGO_ENABLED=0 -v "$(CURDIR):/workspace" -v "$(GO_MOD_CACHE):/go/pkg/mod" -v "$(GO_BUILD_CACHE):/go/cache" -w /workspace golang:1.27.4-alpine
@@ -138,7 +139,9 @@ web-lint: web-deps
 	npm --cache "$(NPM_CACHE)" --prefix web run lint
 
 web-test: web-deps
-	npm --cache "$(NPM_CACHE)" --prefix web test
+	@if [ -z "$$PLAYWRIGHT_CHROMIUM_PATH" ]; then PLAYWRIGHT_BROWSERS_PATH="$(PLAYWRIGHT_BROWSERS_CACHE)" npm --cache "$(NPM_CACHE)" --prefix web exec -- playwright install --with-deps chromium; fi
+	PLAYWRIGHT_BROWSERS_PATH="$(PLAYWRIGHT_BROWSERS_CACHE)" npm --cache "$(NPM_CACHE)" --prefix web test
+	PLAYWRIGHT_BROWSERS_PATH="$(PLAYWRIGHT_BROWSERS_CACHE)" npm --cache "$(NPM_CACHE)" --prefix web run test:e2e
 
 web-build: web-deps
 	npm --cache "$(NPM_CACHE)" --prefix web run build
