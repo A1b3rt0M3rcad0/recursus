@@ -1366,7 +1366,8 @@
             "format": "uuid"
           },
           "external_locator": {
-            "type": "object"
+            "type": "object",
+            "description": "Somente campos de referência; rejeita nomes de credenciais, userinfo, queries assinadas e strings de URL/path malformadas."
           },
           "rationale": {
             "type": "string",

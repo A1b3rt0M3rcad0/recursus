@@ -6,7 +6,7 @@ fb0e88ae2c9f0302f7d6af6eb00e543f2547c64801e75d1ee361c06e95d568e6  ./contracts/ca
 581708ef3507ebaf0b17598a91305e295ccf7b93d588d39d229572b0a52c9304  ./contracts/financial-events.md
 4271b4448a32004f8e125570aa6fecfe0d88324e7f3ae648e3fbdccc66262a5c  ./contracts/fontes.json
 5a00a9d1dac0c676fdd5389818c2b83ef967372038f857e667f5cd0a8e2c2cce  ./contracts/identity-resolution.md
-60f6cda0a4c211d40dd86d1bde6f5ca727c3858cca929c54086127c903910ea9  ./contracts/mcp-tools.json
+6af28c48e593d15dc8d0c6be621c2e4f949a379b0cea2b2364d9f2fe63c93dfb  ./contracts/mcp-tools.json
 655d64f60e8c21f71ff4f6653efd7e7220855e75032945edff2f229f37f51899  ./contracts/observation.schema.json
 fcf7e50836ca860214be870cfe8bf7794243d59474532d4110cb987206a610ce  ./contracts/openapi.initial.json
 ee800e4d48957a06b1e5a387bb3ae5d0379097728c87d6cffcdeecfc87f7d5d6  ./contracts/openapi.v1.json
