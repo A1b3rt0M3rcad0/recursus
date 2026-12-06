@@ -2,7 +2,7 @@
 
 ## Limite da integração
 
-O RECURSOS persiste candidatos, evidências, decisões humanas, vínculos e resultados fornecidos pelo consumidor. Ele não possui cliente estrutural nem executa escrita no CONGRES. O consumidor deve buscar o snapshot externo, apresentar a evidência para aprovação e, se autorizado, aplicar a mudança no sistema de origem. O resultado e o readback são registrados depois, com versão e hash.
+O RECURSOS persiste candidatos, evidências, decisões humanas, vínculos e resultados fornecidos pelo consumidor. Ele não possui cliente estrutural nem executa escrita no CONGRES. O consumidor deve buscar o snapshot externo, apresentar a evidência para aprovação e, se autorizado, aplicar a mudança no sistema de origem. O resultado e o readback são registrados depois, com versão, hash observado e hash corrente esperado.
 
 ## Sequência e estados
 
@@ -22,7 +22,7 @@ Somente um vínculo `failed`, confirmado sem efeito externo, pode ser encerrado 
 
 Comandos exigem `Idempotency-Key` entre 16 e 128 caracteres. A chave, nome do comando e hash canônico da solicitação são persistidos por tenant na mesma transação que a mudança. Retry idêntico reproduz o resultado; reutilização com outro conteúdo retorna conflito.
 
-Cada alteração exige `expected_version`. A atualização de snapshot compartilhado também exige `expected_current_snapshot_hash`, comparado sob lock da referência externa para impedir que uma leitura antiga de uma conciliação irmã sobrescreva um snapshot mais recente. O serviço valida autorização antes do repositório; o PostgreSQL aplica RLS forçada por tenant. Referências a observações privadas devem pertencer ao tenant solicitado; observações públicas podem ser anexadas. Dados de decisão, evidência e eventos são append-only. Nenhuma requisição permite escolher ator ou tenant no corpo.
+Cada alteração exige `expected_version`. A atualização de snapshot compartilhado e qualquer resultado que envie `snapshot_hash` também exige `expected_current_snapshot_hash`, comparado sob lock da referência externa para impedir que um refresh ou readback atrasado sobrescreva um snapshot mais recente ou libere uma reserva. O serviço valida autorização antes do repositório; o PostgreSQL aplica RLS forçada por tenant. Referências a observações privadas devem pertencer ao tenant solicitado; observações públicas podem ser anexadas. Dados de decisão, evidência e eventos são append-only. Nenhuma requisição permite escolher ator ou tenant no corpo.
 
 ## Rotas REST
 

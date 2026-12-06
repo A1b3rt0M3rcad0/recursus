@@ -1469,6 +1469,11 @@
         "RecordExternalResultRequest": {
           "type": "object",
           "additionalProperties": false,
+          "dependentRequired": {
+            "snapshot_hash": [
+              "expected_current_snapshot_hash"
+            ]
+          },
           "required": [
             "expected_version",
             "outcome",
@@ -1487,6 +1492,11 @@
                 "failed",
                 "reversed"
               ]
+            },
+            "expected_current_snapshot_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Snapshot hash currently observed by the consumer; required whenever snapshot_hash is sent, and compared under the shared reference lock."
             },
             "snapshot_hash": {
               "type": "string",

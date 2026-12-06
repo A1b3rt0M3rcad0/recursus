@@ -17,9 +17,11 @@ type reconciliationServiceStub struct {
 	ReconciliationService
 	createCalls  int
 	refreshCalls int
+	resultCalls  int
 	tenantID     string
 	idempotency  string
 	refreshInput domain.RefreshExternalSnapshotRequest
+	resultInput  domain.RecordExternalResultRequest
 }
 
 func (service *reconciliationServiceStub) Create(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, _ domain.CreateRequest) (domain.CommandResult, error) {
@@ -32,6 +34,12 @@ func (service *reconciliationServiceStub) RefreshExternalSnapshot(_ context.Cont
 	service.refreshCalls++
 	service.tenantID, service.idempotency, service.refreshInput = tenantID, idempotencyKey, input
 	return domain.CommandResult{ID: input.ReconciliationID, Version: input.ExpectedVersion + 1, State: string(domain.StateInvestigating)}, nil
+}
+
+func (service *reconciliationServiceStub) RecordExternalResult(_ context.Context, _ authorization.Principal, tenantID, idempotencyKey string, input domain.RecordExternalResultRequest) (domain.CommandResult, error) {
+	service.resultCalls++
+	service.tenantID, service.idempotency, service.resultInput = tenantID, idempotencyKey, input
+	return domain.CommandResult{ID: input.LinkID, Version: input.ExpectedVersion + 1, State: string(domain.LinkVerified)}, nil
 }
 
 func TestReconciliationRESTRequiresTenantAndIdempotencyAndAudits(t *testing.T) {
@@ -127,5 +135,41 @@ func TestReconciliationSnapshotRefreshForwardsCompareAndSwapHash(t *testing.T) {
 	if service.refreshInput.ExpectedCurrentSnapshotHash != currentSnapshotHash || service.refreshInput.SnapshotHash != newSnapshotHash ||
 		service.refreshInput.ExpectedVersion != 3 || service.tenantID != httpTenantA || service.idempotency != "reconciliation-refresh-0001" {
 		t.Fatalf("snapshot refresh service input = %+v tenant=%q idempotency=%q", service.refreshInput, service.tenantID, service.idempotency)
+	}
+}
+
+func TestExternalResultForwardsCompareAndSwapHash(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	key, server, verifier := httpTestVerifier(t)
+	defer server.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	token := httpSignedToken(t, key, map[string]any{
+		"iss": "https://identity.example/tenant", "aud": "recursus-api", "sub": "operator-9", "actor_type": "user",
+		"tenant_ids": []string{httpTenantA}, "roles": []string{"analyst"}, "scope": "reconciliation:apply",
+		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
+	})
+	service := &reconciliationServiceStub{}
+	auditLog := &memoryAudit{}
+	router := NewSecureRouterWithReadAPI(fakeReadinessChecker{}, verifier, nil, auditLog,
+		nil, nil, nil, nil, nil, nil, service)
+	linkID := "55555555-5555-4555-8555-555555555555"
+	currentSnapshotHash := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	newSnapshotHash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	body := `{"expected_version":4,"outcome":"reversed","expected_current_snapshot_hash":"` + currentSnapshotHash +
+		`","snapshot_hash":"` + newSnapshotHash + `","readback_amount":"0.00","rationale":"synthetic reversal"}`
+	request := httptest.NewRequest(http.MethodPost, "/v1/external-links/"+linkID+"/results", strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-Tenant-ID", httpTenantA)
+	request.Header.Set("Idempotency-Key", "external-result-reversal-01")
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || service.resultCalls != 1 {
+		t.Fatalf("external result response = %d %q, service calls=%d", response.Code, response.Body.String(), service.resultCalls)
+	}
+	if service.resultInput.ExpectedCurrentSnapshotHash != currentSnapshotHash || service.resultInput.SnapshotHash != newSnapshotHash ||
+		service.resultInput.Outcome != "reversed" || service.resultInput.ExpectedVersion != 4 ||
+		service.tenantID != httpTenantA || service.idempotency != "external-result-reversal-01" {
+		t.Fatalf("external result service input = %+v tenant=%q idempotency=%q", service.resultInput, service.tenantID, service.idempotency)
 	}
 }

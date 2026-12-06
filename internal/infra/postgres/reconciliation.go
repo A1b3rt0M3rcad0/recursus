@@ -449,6 +449,9 @@ func (store ReconciliationStore) RecordExternalResult(ctx context.Context, acces
 		WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, request.TenantID, externalReferenceID).Scan(&currentSnapshotHash); err != nil {
 		return domain.CommandResult{}, mapReconciliationError(err)
 	}
+	if request.SnapshotHash != "" && request.ExpectedCurrentSnapshotHash != currentSnapshotHash {
+		return domain.CommandResult{}, domain.ErrStale
+	}
 	locked, err := loadReconciliationForUpdate(ctx, tx, request.TenantID, reconciliationID)
 	if err != nil {
 		return domain.CommandResult{}, err

@@ -223,15 +223,16 @@ type CreateExternalLinkRequest struct {
 }
 
 type RecordExternalResultRequest struct {
-	TenantID        string
-	LinkID          string
-	ExpectedVersion int64
-	Outcome         string
-	SnapshotHash    string
-	ReadbackAmount  string
-	Rationale       string
-	Actor           string
-	IdempotencyKey  string
+	TenantID                    string
+	LinkID                      string
+	ExpectedVersion             int64
+	Outcome                     string
+	ExpectedCurrentSnapshotHash string
+	SnapshotHash                string
+	ReadbackAmount              string
+	Rationale                   string
+	Actor                       string
+	IdempotencyKey              string
 }
 
 type RevokeExternalLinkRequest struct {
@@ -327,6 +328,12 @@ func (request RecordExternalResultRequest) Validate() error {
 		return ErrInvalid
 	}
 	if request.ReadbackAmount != "" && request.SnapshotHash == "" {
+		return ErrInvalid
+	}
+	if request.ExpectedCurrentSnapshotHash != "" && !hashPattern.MatchString(request.ExpectedCurrentSnapshotHash) {
+		return ErrInvalid
+	}
+	if request.SnapshotHash != "" && !hashPattern.MatchString(request.ExpectedCurrentSnapshotHash) {
 		return ErrInvalid
 	}
 	if request.Outcome == "reversed" {

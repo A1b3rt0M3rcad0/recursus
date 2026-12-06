@@ -124,8 +124,9 @@ func TestExternalLinkAndResultRequireSafeAmountAndSnapshot(t *testing.T) {
 	}
 	result.Outcome = "reversed"
 	result.SnapshotHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	result.ExpectedCurrentSnapshotHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	if !errors.Is(result.Validate(), ErrInvalid) {
-		t.Fatal("external reversal without an amount readback was accepted")
+		t.Fatal("external reversal with a nonzero readback was accepted")
 	}
 	result.ReadbackAmount = "1.00"
 	if !errors.Is(result.Validate(), ErrInvalid) {
@@ -134,5 +135,9 @@ func TestExternalLinkAndResultRequireSafeAmountAndSnapshot(t *testing.T) {
 	result.ReadbackAmount = "0.00"
 	if err := result.Validate(); err != nil {
 		t.Fatalf("confirmed external reversal rejected: %v", err)
+	}
+	result.ExpectedCurrentSnapshotHash = ""
+	if !errors.Is(result.Validate(), ErrInvalid) {
+		t.Fatal("external result without expected current snapshot hash was accepted")
 	}
 }

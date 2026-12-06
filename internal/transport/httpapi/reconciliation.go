@@ -251,11 +251,12 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 			return
 		}
 		var input struct {
-			ExpectedVersion int64  `json:"expected_version"`
-			Outcome         string `json:"outcome"`
-			SnapshotHash    string `json:"snapshot_hash,omitempty"`
-			ReadbackAmount  string `json:"readback_amount,omitempty"`
-			Rationale       string `json:"rationale"`
+			ExpectedVersion             int64  `json:"expected_version"`
+			Outcome                     string `json:"outcome"`
+			ExpectedCurrentSnapshotHash string `json:"expected_current_snapshot_hash,omitempty"`
+			SnapshotHash                string `json:"snapshot_hash,omitempty"`
+			ReadbackAmount              string `json:"readback_amount,omitempty"`
+			Rationale                   string `json:"rationale"`
 		}
 		if decodeJSON(c, &input, maxMetadataBytes) != nil {
 			writeReconciliationError(c, auditSink, action, linkID, tenantID, domain.ErrInvalid)
@@ -263,7 +264,8 @@ func registerReconciliationRoutes(router *gin.Engine, verifier TokenVerifier, se
 		}
 		result, err := service.RecordExternalResult(c.Request.Context(), principalFromContext(c), tenantID, key, domain.RecordExternalResultRequest{
 			LinkID: linkID, ExpectedVersion: input.ExpectedVersion, Outcome: input.Outcome,
-			SnapshotHash: input.SnapshotHash, ReadbackAmount: input.ReadbackAmount, Rationale: input.Rationale,
+			ExpectedCurrentSnapshotHash: input.ExpectedCurrentSnapshotHash,
+			SnapshotHash:                input.SnapshotHash, ReadbackAmount: input.ReadbackAmount, Rationale: input.Rationale,
 		})
 		if err != nil {
 			writeReconciliationError(c, auditSink, action, linkID, tenantID, err)
