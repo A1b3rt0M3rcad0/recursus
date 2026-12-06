@@ -331,3 +331,173 @@ func TestImportJSONPageArchivesBeforeMappingAndPreservesParserBytes(t *testing.T
 		t.Fatalf("archive/import order or result mismatch: archived=%q records=%#v summary=%#v order=%v", archive.String(), records, result, order)
 	}
 }
+
+func TestImportJSONPagesStagesCompletePaginationChainBeforePublishing(t *testing.T) {
+	firstBody := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`
+	secondBody := `[{"action_plan_id":"000018","amendment_code":"000052","planned_amount_brl":300.10}]`
+	archiveCalls := 0
+	requests := 0
+	client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requests++
+		headers := make(http.Header)
+		body := firstBody
+		if request.URL.Query().Get("page") == "2" {
+			body = secondBody
+		} else {
+			headers.Set("Link", `</api/v1/planos?page=2>; rel="next"`)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: headers, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var records []Record
+	result, err := client.ImportJSONPages(context.Background(), DatasetActionPlans, "/api/v1/planos", nil, "", APICollectionOptions{}, func(page APIPage) error {
+		archiveCalls++
+		if archiveCalls == 1 && string(page.Body) != firstBody {
+			t.Fatalf("first archived page = %q", page.Body)
+		}
+		page.Body[0] = '!'
+		return nil
+	}, func(record Record) error {
+		if archiveCalls != 2 {
+			t.Fatalf("record emitted before all pages were archived: archive calls=%d", archiveCalls)
+		}
+		records = append(records, record)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requests != 2 || archiveCalls != 2 || result.Pages != 2 || !result.PaginationComplete ||
+		result.TotalBytes != int64(len(firstBody)+len(secondBody)) ||
+		result.Rows != 2 || len(records) != 2 || records[0].ExternalKey != "000017" || records[1].ExternalKey != "000018" {
+		t.Fatalf("collection did not complete and stage the page chain: result=%#v requests=%d archives=%d records=%#v", result, requests, archiveCalls, records)
+	}
+	var firstLocator, secondLocator struct {
+		PageNumber int `json:"page_number"`
+	}
+	if err := json.Unmarshal(records[0].Locator, &firstLocator); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(records[1].Locator, &secondLocator); err != nil {
+		t.Fatal(err)
+	}
+	if firstLocator.PageNumber != 1 || secondLocator.PageNumber != 2 {
+		t.Fatalf("page-aware locators lost pagination order: %d, %d", firstLocator.PageNumber, secondLocator.PageNumber)
+	}
+	if records[0].SourceFields != nil || records[1].SourceFields != nil {
+		t.Fatalf("default collector retained unneeded raw source columns in memory: %#v", records)
+	}
+}
+
+func TestImportJSONPagesPaginationFailurePublishesNoStagedRecords(t *testing.T) {
+	archiveCalls := 0
+	recordCalls := 0
+	requests := 0
+	client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requests++
+		headers := make(http.Header)
+		if requests == 1 {
+			headers.Set("Link", `</api/v1/planos?page=2>; rel="next"`)
+			return &http.Response{StatusCode: http.StatusOK, Header: headers,
+				Body: io.NopCloser(strings.NewReader(`[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`)), Request: request}, nil
+		}
+		return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: headers,
+			Body: io.NopCloser(strings.NewReader("private upstream detail")), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.ImportJSONPages(context.Background(), DatasetActionPlans, "/api/v1/planos", nil, "", APICollectionOptions{}, func(APIPage) error {
+		archiveCalls++
+		return nil
+	}, func(Record) error {
+		recordCalls++
+		return nil
+	})
+	if !errors.Is(err, ErrUpstreamStatus) || archiveCalls != 1 || recordCalls != 0 || requests != 2 || strings.Contains(fmt.Sprint(err), "private upstream detail") {
+		t.Fatalf("incomplete pagination published data or leaked upstream details: err=%v archives=%d records=%d requests=%d", err, archiveCalls, recordCalls, requests)
+	}
+}
+
+func TestImportJSONPagesRetainsSourceFieldsOnlyWhenRequested(t *testing.T) {
+	client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		body := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10,"unmapped_label":"source-only"}]`
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var retained Record
+	_, err = client.ImportJSONPages(context.Background(), DatasetActionPlans, "/api/v1/plans", nil, "",
+		APICollectionOptions{KeepSourceFields: true}, func(APIPage) error { return nil }, func(record Record) error {
+			retained = record
+			return nil
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retained.SourceFields["unmapped_label"] != "source-only" {
+		t.Fatalf("explicit source field retention failed: %#v", retained.SourceFields)
+	}
+}
+
+func TestImportJSONPagesStopsCursorCyclesAndEnforcesGlobalLimits(t *testing.T) {
+	pageBody := `[{"action_plan_id":"000017","amendment_code":"000051","planned_amount_brl":200.10}]`
+	for _, test := range []struct {
+		name      string
+		options   APICollectionOptions
+		transport func(*http.Request) *http.Response
+		want      error
+	}{
+		{
+			name: "cursor cycle",
+			transport: func(request *http.Request) *http.Response {
+				headers := make(http.Header)
+				if request.URL.Query().Get("page") == "2" {
+					headers.Set("Link", `</api/v1/planos>; rel="next"`)
+				} else {
+					headers.Set("Link", `</api/v1/planos?page=2>; rel="next"`)
+				}
+				return &http.Response{StatusCode: http.StatusOK, Header: headers, Body: io.NopCloser(strings.NewReader(pageBody)), Request: request}
+			},
+			want: ErrInvalidPagination,
+		},
+		{
+			name:    "page limit",
+			options: APICollectionOptions{MaxPages: 1},
+			transport: func(request *http.Request) *http.Response {
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Link": {`</api/v1/planos?page=2>; rel="next"`}}, Body: io.NopCloser(strings.NewReader(pageBody)), Request: request}
+			},
+			want: ErrTooManyPages,
+		},
+		{
+			name:    "total byte limit",
+			options: APICollectionOptions{MaxTotalBytes: 8},
+			transport: func(request *http.Request) *http.Response {
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(pageBody)), Request: request}
+			},
+			want: ErrCollectionTooLarge,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client, err := NewAPIClient(APIConfig{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				return test.transport(request), nil
+			})})
+			if err != nil {
+				t.Fatal(err)
+			}
+			published := 0
+			_, err = client.ImportJSONPages(context.Background(), DatasetActionPlans, "/api/v1/planos", nil, "", test.options, func(APIPage) error {
+				return nil
+			}, func(Record) error {
+				published++
+				return nil
+			})
+			if !errors.Is(err, test.want) || published != 0 {
+				t.Fatalf("bounded collection error=%v published=%d; want %v with no publication", err, published, test.want)
+			}
+		})
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -43,6 +44,20 @@ type APIPage struct {
 type APIImportSummary struct {
 	ImportSummary
 	NextCursor string `json:"next_cursor,omitempty"`
+}
+
+type APICollectionOptions struct {
+	JSON             JSONOptions
+	MaxPages         int
+	MaxTotalBytes    int64
+	KeepSourceFields bool
+}
+
+type APICollectionSummary struct {
+	ImportSummary
+	Pages              int   `json:"pages"`
+	TotalBytes         int64 `json:"total_bytes"`
+	PaginationComplete bool  `json:"pagination_complete"`
 }
 
 type APIPageArchiver func(APIPage) error
@@ -183,6 +198,10 @@ func (client *APIClient) ImportJSONPage(ctx context.Context, datasetID, path str
 	if archiveErr := archive(page); archiveErr != nil {
 		return APIImportSummary{}, ErrRawArchiveFailed
 	}
+	responseMetadata, err := apiResponseMetadata(page)
+	if err != nil {
+		return APIImportSummary{}, err
+	}
 	options.SourceURL = page.SourceURL
 	options.ObservedAt = page.FetchedAt
 	options.PageNumber = max(options.PageNumber, 1)
@@ -192,12 +211,182 @@ func (client *APIClient) ImportJSONPage(ctx context.Context, datasetID, path str
 	} else if page.LastModified != "" {
 		options.SourceVersion = page.LastModified
 	}
-	summary, err := StreamJSONRecords(ctx, datasetID, bytes.NewReader(pageBodyForMapping), options, emit)
+	summary, err := StreamJSONRecords(ctx, datasetID, bytes.NewReader(pageBodyForMapping), options, func(record Record) error {
+		record.ResponseMetadata = responseMetadata
+		return emit(record)
+	})
 	result := APIImportSummary{ImportSummary: summary, NextCursor: page.NextCursor}
 	if err != nil {
 		return result, err
 	}
 	return result, nil
+}
+
+// ImportJSONPages fetches and validates a complete Link pagination chain before
+// handing any mapped record to the publisher. Raw pages are archived as they
+// arrive; a later fetch or parse failure therefore leaves raw evidence but no
+// partial observations. The cursor is caller supplied and is never logged.
+func (client *APIClient) ImportJSONPages(ctx context.Context, datasetID, path string, query url.Values, cursor string,
+	options APICollectionOptions, archive APIPageArchiver, emit RecordHandler) (APICollectionSummary, error) {
+	if client == nil || client.client == nil || ctx == nil || archive == nil || emit == nil {
+		return APICollectionSummary{}, ErrInvalidInput
+	}
+	if _, ok := datasetContracts[datasetID]; !ok {
+		return APICollectionSummary{}, ErrUnsupportedDataset
+	}
+	maxPages := options.MaxPages
+	if maxPages == 0 {
+		maxPages = DefaultMaxDatasetPages
+	}
+	if maxPages < 1 || maxPages > MaxDatasetPages {
+		return APICollectionSummary{}, ErrInvalidInput
+	}
+	maxTotalBytes := options.MaxTotalBytes
+	if maxTotalBytes == 0 {
+		maxTotalBytes = DefaultMaxDatasetBytes
+	}
+	if maxTotalBytes < 1 || maxTotalBytes > MaxDatasetBytes {
+		return APICollectionSummary{}, ErrInvalidInput
+	}
+	maxRecords := options.JSON.MaxRecords
+	if maxRecords == 0 {
+		maxRecords = DefaultMaxRecords
+	}
+	if maxRecords < 1 || maxRecords > DefaultMaxRecords || options.JSON.MaxBytes < 0 || options.JSON.MaxBytes > MaxPageBytes ||
+		options.JSON.PageNumber < 0 {
+		return APICollectionSummary{}, ErrInvalidInput
+	}
+	if err := ctx.Err(); err != nil {
+		return APICollectionSummary{}, err
+	}
+
+	pageNumber := options.JSON.PageNumber
+	if pageNumber == 0 {
+		pageNumber = 1
+	}
+	currentCursor := cursor
+	seenPages := make(map[string]struct{}, maxPages)
+	staged := make([]Record, 0)
+	exercises := make(map[string]struct{})
+	result := APICollectionSummary{ImportSummary: summaryFor(datasetID, 0, exercises)}
+	for result.Pages < maxPages {
+		page, err := client.FetchPage(ctx, path, query, currentCursor)
+		if err != nil {
+			return collectionSummary(datasetID, len(staged), exercises, result), err
+		}
+		if _, seen := seenPages[page.CursorFingerprint]; seen {
+			return collectionSummary(datasetID, len(staged), exercises, result), ErrInvalidPagination
+		}
+		seenPages[page.CursorFingerprint] = struct{}{}
+		pageBytes := int64(len(page.Body))
+		if pageBytes > maxTotalBytes-result.TotalBytes {
+			return collectionSummary(datasetID, len(staged), exercises, result), ErrCollectionTooLarge
+		}
+		pageBodyForMapping := bytes.Clone(page.Body)
+		if err := archive(page); err != nil {
+			return collectionSummary(datasetID, len(staged), exercises, result), ErrRawArchiveFailed
+		}
+		responseMetadata, err := apiResponseMetadata(page)
+		if err != nil {
+			return collectionSummary(datasetID, len(staged), exercises, result), err
+		}
+		pageIndex := result.Pages
+		result.Pages++
+		result.TotalBytes += pageBytes
+
+		remainingRecords := maxRecords - len(staged)
+		if remainingRecords < 1 {
+			return collectionSummary(datasetID, len(staged), exercises, result), ErrInvalidInput
+		}
+		pageOptions := options.JSON
+		pageOptions.PageNumber = pageNumber + pageIndex
+		pageOptions.MaxRecords = remainingRecords
+		pageOptions.SourceURL = page.SourceURL
+		pageOptions.ObservedAt = page.FetchedAt
+		pageOptions.CursorFingerprint = page.CursorFingerprint
+		if page.ETag != "" {
+			pageOptions.SourceVersion = page.ETag
+		} else if page.LastModified != "" {
+			pageOptions.SourceVersion = page.LastModified
+		}
+		pageRecords := make([]Record, 0)
+		pageSummary, err := StreamJSONRecords(ctx, datasetID, bytes.NewReader(pageBodyForMapping), pageOptions, func(record Record) error {
+			record.ResponseMetadata = responseMetadata
+			if !options.KeepSourceFields {
+				record.SourceFields = nil
+			}
+			pageRecords = append(pageRecords, record)
+			return nil
+		})
+		if err != nil {
+			return collectionSummary(datasetID, len(staged)+len(pageRecords), exercises, result), err
+		}
+		staged = append(staged, pageRecords...)
+		for _, exercise := range pageSummary.Exercises {
+			exercises[exercise] = struct{}{}
+		}
+		result.ImportSummary = summaryFor(datasetID, len(staged), exercises)
+
+		if page.NextCursor == "" {
+			break
+		}
+		if result.Pages == maxPages || cursorFingerprintSeen(cursorFingerprint(page.NextCursor), seenPages) {
+			if result.Pages == maxPages {
+				return collectionSummary(datasetID, len(staged), exercises, result), ErrTooManyPages
+			}
+			return collectionSummary(datasetID, len(staged), exercises, result), ErrInvalidPagination
+		}
+		currentCursor = page.NextCursor
+	}
+	result.PaginationComplete = true
+
+	for _, record := range staged {
+		if err := ctx.Err(); err != nil {
+			return collectionSummary(datasetID, len(staged), exercises, result), err
+		}
+		if err := emit(record); err != nil {
+			return collectionSummary(datasetID, len(staged), exercises, result), sanitizeHandlerError(err)
+		}
+	}
+	return collectionSummary(datasetID, len(staged), exercises, result), nil
+}
+
+func cursorFingerprint(cursor string) string {
+	digest := sha256.Sum256([]byte(cursor))
+	return hex.EncodeToString(digest[:])
+}
+
+func cursorFingerprintSeen(fingerprint string, seen map[string]struct{}) bool {
+	_, exists := seen[fingerprint]
+	return exists
+}
+
+func collectionSummary(datasetID string, rows int, exercises map[string]struct{}, current APICollectionSummary) APICollectionSummary {
+	current.ImportSummary = summaryFor(datasetID, rows, exercises)
+	return current
+}
+
+func apiResponseMetadata(page APIPage) (json.RawMessage, error) {
+	metadata := make(map[string]string, 3)
+	for name, value := range map[string]string{
+		"content_type":  page.ContentType,
+		"etag":          page.ETag,
+		"last_modified": page.LastModified,
+	} {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if len(value) > 4096 || strings.ContainsAny(value, "\x00\r\n") {
+			return nil, ErrInvalidInput
+		}
+		metadata[name] = value
+	}
+	encoded, err := json.Marshal(metadata)
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
+	return encoded, nil
 }
 
 func makeInitialURL(path string, query url.Values) (*url.URL, error) {

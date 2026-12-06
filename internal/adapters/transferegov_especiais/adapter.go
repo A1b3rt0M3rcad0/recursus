@@ -31,6 +31,10 @@ const (
 	DefaultMaxPageBytes       = int64(16 << 20)
 	MaxPageBytes              = int64(64 << 20)
 	DefaultMaxRecords         = 100_000
+	DefaultMaxDatasetPages    = 100
+	MaxDatasetPages           = 1_000
+	DefaultMaxDatasetBytes    = int64(64 << 20)
+	MaxDatasetBytes           = int64(1 << 30)
 	MaxExternalKeyBytes       = 512
 )
 
@@ -46,6 +50,8 @@ var (
 	ErrRawArchiveFailed    = errors.New("FED-02 raw source archive failed")
 	ErrUnexpectedRedirect  = errors.New("FED-02 API returned a redirect")
 	ErrUpstreamStatus      = errors.New("FED-02 API returned an unsuccessful status")
+	ErrTooManyPages        = errors.New("FED-02 API pagination exceeds configured page limit")
+	ErrCollectionTooLarge  = errors.New("FED-02 API dataset exceeds configured byte limit")
 )
 
 type datasetContract struct {
@@ -77,17 +83,18 @@ var datasetContracts = map[string]datasetContract{
 }
 
 type Record struct {
-	SourceID      string            `json:"source_id"`
-	DatasetID     string            `json:"dataset_id"`
-	SourceURL     string            `json:"source_url,omitempty"`
-	ExternalKey   string            `json:"external_key"`
-	EntityType    string            `json:"entity_type"`
-	ObservedAt    time.Time         `json:"observed_at"`
-	SourceVersion string            `json:"source_version,omitempty"`
-	SourceFields  map[string]string `json:"-"`
-	Fields        json.RawMessage   `json:"fields"`
-	Coverage      json.RawMessage   `json:"coverage"`
-	Locator       json.RawMessage   `json:"locator"`
+	SourceID         string            `json:"source_id"`
+	DatasetID        string            `json:"dataset_id"`
+	SourceURL        string            `json:"source_url,omitempty"`
+	ExternalKey      string            `json:"external_key"`
+	EntityType       string            `json:"entity_type"`
+	ObservedAt       time.Time         `json:"observed_at"`
+	SourceVersion    string            `json:"source_version,omitempty"`
+	SourceFields     map[string]string `json:"-"`
+	ResponseMetadata json.RawMessage   `json:"response_metadata,omitempty"`
+	Fields           json.RawMessage   `json:"fields"`
+	Coverage         json.RawMessage   `json:"coverage"`
+	Locator          json.RawMessage   `json:"locator"`
 }
 
 type ImportSummary struct {
