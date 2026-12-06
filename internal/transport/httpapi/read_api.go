@@ -47,7 +47,7 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 				writeReadAPIError(c, auditSink, "amendment.list", "amendment", "", err)
 				return
 			}
-			filters = applyPrincipalTerritory(filters, principalFromContext(c))
+			filters = queries.ApplyPrincipalTerritory(filters, principalFromContext(c))
 			result, err := amendmentQuery.Search(c.Request.Context(), queries.Request{Filters: filters, Limit: limit, Cursor: cursor})
 			if err != nil {
 				writeReadAPIError(c, auditSink, "amendment.list", "amendment", "", err)
@@ -66,7 +66,7 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 				writeReadAPIError(c, auditSink, "amendment.export", "amendment", "", err)
 				return
 			}
-			filters = applyPrincipalTerritory(filters, principalFromContext(c))
+			filters = queries.ApplyPrincipalTerritory(filters, principalFromContext(c))
 			result, err := amendmentQuery.Search(c.Request.Context(), queries.Request{Filters: filters, Limit: limit, Cursor: cursor})
 			if err != nil {
 				writeReadAPIError(c, auditSink, "amendment.export", "amendment", "", err)
@@ -119,7 +119,7 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 				writeReadAPIError(c, auditSink, "amendment.summary", "amendment", "", err)
 				return
 			}
-			filters = applyPrincipalTerritory(filters, principalFromContext(c))
+			filters = queries.ApplyPrincipalTerritory(filters, principalFromContext(c))
 			result, err := amendmentQuery.Search(c.Request.Context(), queries.Request{Filters: filters, Limit: 1})
 			if err != nil {
 				writeReadAPIError(c, auditSink, "amendment.summary", "amendment", "", err)
@@ -142,7 +142,7 @@ func registerReadAPIRoutes(router *gin.Engine, verifier TokenVerifier, auditSink
 				writeReadAPIError(c, auditSink, "amendment.read", "amendment", c.Param("amendmentID"), queries.ErrInvalidRequest)
 				return
 			}
-			filters := applyPrincipalTerritory(queries.Filters{AmendmentID: c.Param("amendmentID")}, principalFromContext(c))
+			filters := queries.ApplyPrincipalTerritory(queries.Filters{AmendmentID: c.Param("amendmentID")}, principalFromContext(c))
 			result, err := amendmentQuery.Search(c.Request.Context(), queries.Request{Filters: filters, Limit: 1})
 			if err != nil {
 				writeReadAPIError(c, auditSink, "amendment.read", "amendment", c.Param("amendmentID"), err)
@@ -333,13 +333,6 @@ func parseLimit(value string) (int, error) {
 		return 0, queries.ErrInvalidRequest
 	}
 	return parsed, nil
-}
-
-func applyPrincipalTerritory(filters queries.Filters, principal authorization.Principal) queries.Filters {
-	if principal.MunicipalityIBGE != "" {
-		filters.Municipality = principal.MunicipalityIBGE
-	}
-	return filters
 }
 
 func writeReadAPIError(c *gin.Context, sink audit.Sink, action, resourceType, resourceID string, err error) {
