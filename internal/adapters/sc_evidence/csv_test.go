@@ -71,6 +71,60 @@ func TestCandidateParserPreservesProvenanceAndExactDecimal(t *testing.T) {
 	}
 }
 
+func TestCandidateParserRejectsCredentialedOrFragmentDocumentURLs(t *testing.T) {
+	contract := sc_evidence.Contract{
+		SourceID: "SC-04", DatasetID: "synthetic", CandidateType: "document_evidence_candidate",
+		LayoutVersion: sc_evidence.CandidateLayoutV1,
+		Fields:        []sc_evidence.Field{{Name: "document_url", Kind: "url", Required: true}},
+		KeyFields:     []string{"document_url"},
+	}
+	for _, documentURL := range []string{
+		"https://user:secret@example.gov/ato.pdf",
+		"https://example.gov/ato.pdf#access-token",
+		"https://example.gov/ato.pdf?access_token=synthetic",
+		"https://example.gov/ato.pdf?X-Amz-Signature=synthetic",
+		"https://example.gov/ato.pdf?session=synthetic",
+		"https://example.gov/ato.pdf?sessionid=synthetic",
+		"https://example.gov/ato.pdf?sid=synthetic",
+		"https://example.gov/ato.pdf?code=synthetic",
+	} {
+		t.Run(documentURL, func(t *testing.T) {
+			input := "document_url\n" + documentURL + "\n"
+			if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader(input), candidateOptions(), func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidRecord) {
+				t.Fatalf("unsafe document URL error = %v", err)
+			}
+		})
+	}
+
+	options := candidateOptions()
+	options.Provenance.DocumentURL = "https://example.gov/ato.pdf#fragment"
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+		t.Fatalf("document provenance fragment error = %v", err)
+	}
+	options = candidateOptions()
+	options.Provenance.SourceURL = "https://example.gov/export.csv?api_key=synthetic"
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+		t.Fatalf("credentialed source provenance query error = %v", err)
+	}
+	options = candidateOptions()
+	options.Provenance.DocumentURL = "https://example.gov/ato.pdf?X-Amz-Credential=synthetic"
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+		t.Fatalf("credentialed document provenance query error = %v", err)
+	}
+	options = candidateOptions()
+	options.Provenance.DocumentURL = "https://example.gov/ato.pdf?auth_code=synthetic"
+	if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+		t.Fatalf("auth code document provenance query error = %v", err)
+	}
+	for _, filterKey := range []string{"oauth_code", "code", "key", "sig", "auth", "client_auth", "signature", "session", "sessionid", "sid"} {
+		options = candidateOptions()
+		options.Provenance.Filters = map[string]string{filterKey: "synthetic"}
+		if _, err := sc_evidence.StreamCSV(context.Background(), contract, strings.NewReader("document_url\nhttps://example.gov/ato.pdf\n"), options, func(sc_evidence.Record) error { return nil }); !errors.Is(err, sc_evidence.ErrInvalidInput) {
+			t.Errorf("credential-shaped filter key %q error = %v", filterKey, err)
+		}
+	}
+}
+
 func TestPotentialOverlapNamespacesAndAmbiguityAreDeterministic(t *testing.T) {
 	candidates := []sc_evidence.Record{{
 		SourceID: "SC-05", ExternalKey: "candidate-1",

@@ -34,9 +34,53 @@ func TestDataSourceRejectsURLsContainingCredentialsOrQueryParameters(t *testing.
 	if !errors.Is(source.Validate(), ErrInvalid) {
 		t.Fatal("source metadata accepted a credential-shaped field")
 	}
+	source.Metadata = []byte(`{"source_filters":{"oauth_code":"fixture"}}`)
+	if !errors.Is(source.Validate(), ErrInvalid) {
+		t.Fatal("source metadata accepted an OAuth code field")
+	}
+	for _, key := range []string{"code", "key", "sig", "auth", "client_auth", "X-Amz-Signature", "session", "sessionid", "sid"} {
+		metadata, err := json.Marshal(map[string]any{"filters": map[string]string{key: "fixture"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		source.Metadata = metadata
+		if !errors.Is(source.Validate(), ErrInvalid) {
+			t.Errorf("source metadata accepted credential-shaped key %q", key)
+		}
+	}
 	source.Metadata = []byte(`{"http":{"headers":[["` + "Bearer " + `","fixture"]]}}`)
 	if !errors.Is(source.Validate(), ErrInvalid) {
 		t.Fatal("source metadata accepted nested credential-shaped values")
+	}
+}
+
+func TestSafeEvidenceURLRejectsCredentialQueryParameters(t *testing.T) {
+	for _, value := range []string{
+		"https://example.gov/document?access_token=fixture",
+		"https://example.gov/document?X-Amz-Signature=fixture",
+		"https://example.gov/document?session=fixture",
+		"https://example.gov/document?sessionid=fixture",
+		"https://example.gov/document?sid=fixture",
+		"https://example.gov/document?api_key=fixture",
+		"https://example.gov/document?client_auth=fixture",
+		"https://example.gov/document?code=fixture",
+		"https://example.gov/document?auth_code=fixture",
+		"https://example.gov/document?oauth_code=fixture",
+		"https://user:fixture@example.gov/document",
+		"https://example.gov/document#fragment",
+	} {
+		if SafeEvidenceURL(value) {
+			t.Errorf("SafeEvidenceURL accepted credential-bearing URL %q", value)
+		}
+	}
+	for _, value := range []string{
+		"https://example.gov/document",
+		"https://example.gov/document?id=public-document-123",
+		"https://example.gov/search?author=deputy&year=2026",
+	} {
+		if !SafeEvidenceURL(value) {
+			t.Errorf("SafeEvidenceURL rejected a non-credential URL %q", value)
+		}
 	}
 }
 

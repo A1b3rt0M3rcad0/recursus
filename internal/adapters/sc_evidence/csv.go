@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	domainsources "github.com/A1b3rt0M3rcad0/recursus/internal/domain/sources"
 )
 
 const (
@@ -421,7 +423,7 @@ func validOptions(options Options) bool {
 		options.Delimiter == 0 || options.Delimiter == '"' || options.Delimiter == '\r' || options.Delimiter == '\n' ||
 		options.HeaderRow < 1 || options.HeaderRow > 100 || options.DecimalSeparator != '.' && options.DecimalSeparator != ',' ||
 		options.ThousandsSeparator != 0 && options.ThousandsSeparator != '.' && options.ThousandsSeparator != ',' ||
-		options.DecimalSeparator == options.ThousandsSeparator || options.ObservedAt.IsZero() || len(options.DateLayouts) == 0 || len(options.DateLayouts) > 8 {
+		options.DecimalSeparator == options.ThousandsSeparator || options.ObservedAt.IsZero() || len(options.DateLayouts) > 8 {
 		return false
 	}
 	for _, layout := range options.DateLayouts {
@@ -429,21 +431,16 @@ func validOptions(options Options) bool {
 			return false
 		}
 	}
-	parsed, err := url.Parse(options.Provenance.SourceURL)
-	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" ||
-		len(options.Provenance.SourceURL) > 2048 || len(options.Provenance.SourceVersion) > 256 || len(options.Provenance.License) > 256 ||
+	if !domainsources.SafeEvidenceURL(options.Provenance.SourceURL) || len(options.Provenance.SourceVersion) > 256 || len(options.Provenance.License) > 256 ||
 		options.Provenance.ExportedAt.IsZero() || options.Provenance.Filters == nil || len(options.Provenance.Filters) > 64 ||
 		len(options.Provenance.DocumentURL) > 2048 || len(options.Provenance.Edition) > 128 || len(options.Provenance.PageNumber) > 128 {
 		return false
 	}
-	if options.Provenance.DocumentURL != "" {
-		documentURL, parseErr := url.Parse(options.Provenance.DocumentURL)
-		if parseErr != nil || (documentURL.Scheme != "https" && documentURL.Scheme != "http") || documentURL.Host == "" || documentURL.User != nil {
-			return false
-		}
+	if options.Provenance.DocumentURL != "" && !domainsources.SafeEvidenceURL(options.Provenance.DocumentURL) {
+		return false
 	}
 	for key, value := range options.Provenance.Filters {
-		if strings.TrimSpace(key) == "" || len(key) > 128 || len(value) > 1024 {
+		if strings.TrimSpace(key) == "" || len(key) > 128 || len(value) > 1024 || domainsources.HasSensitiveCredentialKey(key) {
 			return false
 		}
 	}
@@ -480,8 +477,7 @@ func validateCandidate(contract Contract, fields map[string]string, options Opti
 				return nil, nil, ErrInvalidRecord
 			}
 		case "url":
-			parsed, err := url.Parse(value)
-			if err != nil || parsed.Host == "" || parsed.Scheme != "http" && parsed.Scheme != "https" {
+			if !domainsources.SafeEvidenceURL(value) {
 				return nil, nil, ErrInvalidRecord
 			}
 		case "sha256":

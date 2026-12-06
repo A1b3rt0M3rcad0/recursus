@@ -191,6 +191,25 @@ func TestManualPDFTextRequiresExplicitManualMethod(t *testing.T) {
 	}
 }
 
+func TestManualPDFRejectsCredentialedQueryURLs(t *testing.T) {
+	capturedAt := time.Date(2026, 12, 5, 16, 5, 0, 0, time.UTC)
+	for _, documentURL := range []string{
+		"https://portal.doe.sea.sc.gov.br/ato.pdf?access_token=synthetic",
+		"https://portal.doe.sea.sc.gov.br/ato.pdf?X-Amz-Signature=synthetic",
+	} {
+		_, err := doe.InspectManualPDF(context.Background(), doe.ManualPDFInput{
+			SourceURL: "https://portal.doe.sea.sc.gov.br/", DocumentURL: documentURL,
+			Edition: "SYN-ED-001", PageNumber: "1", CapturedAt: capturedAt,
+			Content: strings.NewReader("%PDF-1.4\n%%EOF"), PersistArtifact: func(context.Context, string, io.Reader) (doe.StoredArtifact, error) {
+				return doe.StoredArtifact{}, nil
+			},
+		})
+		if !errors.Is(err, sc_evidence.ErrInvalidInput) {
+			t.Errorf("credentialed PDF URL %q error = %v", documentURL, err)
+		}
+	}
+}
+
 func manualPDFStore(t *testing.T) (filesystem.ArtifactStore, doe.ArtifactPersister) {
 	t.Helper()
 	store, err := filesystem.NewArtifactStore(filepath.Join(t.TempDir(), "raw"), doe.MaxPDFBytes+doe.MaxReviewedTextBytes)

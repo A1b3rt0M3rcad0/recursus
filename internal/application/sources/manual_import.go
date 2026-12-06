@@ -29,27 +29,51 @@ type ManualImportInput struct {
 }
 
 type StateCandidateImportOptions struct {
-	Exercise           int       `json:"exercise"`
-	LayoutVersion      string    `json:"layout_version"`
-	Encoding           string    `json:"encoding"`
-	Delimiter          string    `json:"delimiter"`
-	HeaderRow          int       `json:"header_row,omitempty"`
-	DecimalSeparator   string    `json:"decimal_separator,omitempty"`
-	ThousandsSeparator string    `json:"thousands_separator,omitempty"`
-	DateLayouts        []string  `json:"date_layouts,omitempty"`
-	ObservedAt         time.Time `json:"observed_at"`
+	Exercise           int                      `json:"exercise"`
+	LayoutVersion      string                   `json:"layout_version"`
+	Encoding           string                   `json:"encoding"`
+	Delimiter          string                   `json:"delimiter"`
+	HeaderRow          int                      `json:"header_row,omitempty"`
+	DecimalSeparator   string                   `json:"decimal_separator,omitempty"`
+	ThousandsSeparator string                   `json:"thousands_separator,omitempty"`
+	DateLayouts        []string                 `json:"date_layouts,omitempty"`
+	ObservedAt         time.Time                `json:"observed_at"`
+	Provenance         StateCandidateProvenance `json:"provenance,omitempty"`
+}
+
+type StateCandidateProvenance struct {
+	SourceURL     string            `json:"source_url,omitempty"`
+	SourceVersion string            `json:"source_version,omitempty"`
+	ExportedAt    time.Time         `json:"exported_at,omitempty"`
+	Filters       map[string]string `json:"filters,omitempty"`
+	License       string            `json:"license,omitempty"`
+	DocumentURL   string            `json:"document_url,omitempty"`
+	Edition       string            `json:"edition,omitempty"`
+	PageNumber    string            `json:"page_number,omitempty"`
 }
 
 type StateCandidatePreflight struct {
-	SourceID             string `json:"source_id"`
-	DatasetID            string `json:"dataset_id"`
-	Exercise             int    `json:"exercise"`
-	LayoutVersion        string `json:"layout_version"`
-	Rows                 int    `json:"rows"`
-	SchemaFingerprint    string `json:"schema_fingerprint"`
-	SourceSchemaVerified bool   `json:"source_schema_verified"`
-	Complete             bool   `json:"complete"`
-	Completeness         string `json:"completeness"`
+	SourceID             string                `json:"source_id"`
+	DatasetID            string                `json:"dataset_id"`
+	Exercise             int                   `json:"exercise"`
+	LayoutVersion        string                `json:"layout_version"`
+	Rows                 int                   `json:"rows"`
+	SchemaFingerprint    string                `json:"schema_fingerprint"`
+	SourceSchemaVerified bool                  `json:"source_schema_verified"`
+	Complete             bool                  `json:"complete"`
+	Completeness         string                `json:"completeness"`
+	CandidateType        string                `json:"candidate_type,omitempty"`
+	SecondaryEvidence    bool                  `json:"secondary_evidence,omitempty"`
+	Mirror               bool                  `json:"mirror,omitempty"`
+	LocationRole         string                `json:"location_role,omitempty"`
+	ValueAttribution     string                `json:"value_attribution_status,omitempty"`
+	Fields               []StateCandidateField `json:"fields,omitempty"`
+}
+
+type StateCandidateField struct {
+	Name     string `json:"name"`
+	Kind     string `json:"kind"`
+	Required bool   `json:"required"`
 }
 
 type StateCandidateValidator interface {
@@ -66,15 +90,44 @@ type StateCandidateImportEvidence struct {
 	Preflight StateCandidatePreflight     `json:"preflight"`
 }
 
+type StateCandidatePDFInput struct {
+	SourceURL   string
+	DocumentURL string
+	Edition     string
+	PageNumber  string
+	CapturedAt  time.Time
+}
+
+type StateCandidatePDFResult struct {
+	DocumentURL                  string
+	Edition                      string
+	PageNumber                   string
+	CapturedAt                   time.Time
+	OriginalPDFSHA256            string
+	OriginalPDFBytes             int64
+	StorageKey                   string
+	ExtractionStatus             string
+	AutomatedExtractionValidated bool
+	ValueAttribution             string
+}
+
+type StateCandidatePDFInspector interface {
+	InspectPDF(context.Context, StateCandidatePDFInput, io.Reader, func(context.Context, string, io.Reader) (domainsources.StoredBlob, error)) (StateCandidatePDFResult, error)
+}
+
 func NewServiceWithStateCandidateValidator(repository Repository, blobs BlobStore, validator StateCandidateValidator) Service {
 	service := NewService(repository, blobs)
 	service.stateCandidateValidator = validator
 	return service
 }
 
-func validStateCandidateOptions(options StateCandidateImportOptions) bool {
+func validStateCandidateOptions(sourceID string, options StateCandidateImportOptions) bool {
 	encoding := strings.ToLower(strings.TrimSpace(options.Encoding))
-	if options.Exercise < 1900 || options.Exercise > 2200 || strings.TrimSpace(options.LayoutVersion) == "" ||
+	exerciseValid := options.Exercise >= 1900 && options.Exercise <= 2200
+	if sourceID == "SC-03" || sourceID == "SC-05" {
+		exerciseValid = options.Exercise == 0
+	}
+	if !exerciseValid || strings.TrimSpace(options.LayoutVersion) == "" ||
 		len(options.LayoutVersion) > 80 || options.ObservedAt.IsZero() || len(options.Delimiter) != 1 ||
 		options.Delimiter[0] > 127 || options.Delimiter[0] == 0 || options.Delimiter == "\"" ||
 		options.Delimiter == "\r" || options.Delimiter == "\n" || options.HeaderRow < 0 || options.HeaderRow > 100 {
@@ -96,7 +149,41 @@ func validStateCandidateOptions(options StateCandidateImportOptions) bool {
 			return false
 		}
 	}
+	if sourceID == "SC-03" || sourceID == "SC-05" {
+		return validStateCandidateProvenance(options.Provenance)
+	}
+	if !emptyStateCandidateProvenance(options.Provenance) {
+		return false
+	}
 	return true
+}
+
+func validStateCandidateProvenance(provenance StateCandidateProvenance) bool {
+	validURL := func(value string, optional bool) bool {
+		if optional && strings.TrimSpace(value) == "" {
+			return true
+		}
+		return domainsources.SafeEvidenceURL(value)
+	}
+	if !validURL(provenance.SourceURL, false) || !validURL(provenance.DocumentURL, true) ||
+		len(provenance.SourceVersion) > 256 || len(provenance.License) > 256 ||
+		provenance.ExportedAt.IsZero() || provenance.Filters == nil || len(provenance.Filters) > 64 ||
+		len(provenance.Edition) > 128 || len(provenance.PageNumber) > 128 {
+		return false
+	}
+	for key, value := range provenance.Filters {
+		if strings.TrimSpace(key) == "" || len(key) > 128 || len(value) > 1024 ||
+			strings.ContainsAny(key+value, "\x00\r\n") || domainsources.HasSensitiveCredentialKey(key) {
+			return false
+		}
+	}
+	return true
+}
+
+func emptyStateCandidateProvenance(provenance StateCandidateProvenance) bool {
+	return provenance.SourceURL == "" && provenance.SourceVersion == "" && provenance.ExportedAt.IsZero() &&
+		provenance.Filters == nil && provenance.License == "" && provenance.DocumentURL == "" &&
+		provenance.Edition == "" && provenance.PageNumber == ""
 }
 
 func candidateDateLayoutsMatch(columns map[string]ingest.FieldMapping, candidateLayouts []string) bool {
@@ -122,8 +209,77 @@ func validStateCandidatePreflight(result StateCandidatePreflight, sourceID, data
 		len(result.SchemaFingerprint) != 64 || result.SourceSchemaVerified || result.Complete || result.Completeness != "unknown" {
 		return false
 	}
+	if (sourceID == "SC-03" || sourceID == "SC-05") && result.CandidateType == "" ||
+		sourceID == "SC-05" && (!result.SecondaryEvidence || result.LocationRole == "") {
+		return false
+	}
+	if sourceID == "SC-03" || sourceID == "SC-05" {
+		if len(result.Fields) == 0 || len(result.Fields) > 256 {
+			return false
+		}
+		seen := make(map[string]struct{}, len(result.Fields))
+		for _, field := range result.Fields {
+			if !validStateCandidateFieldName(field.Name) {
+				return false
+			}
+			switch field.Kind {
+			case "string", "integer", "decimal", "date", "url", "sha256", "boolean":
+			default:
+				return false
+			}
+			if _, exists := seen[field.Name]; exists {
+				return false
+			}
+			seen[field.Name] = struct{}{}
+		}
+	}
 	for _, character := range result.SchemaFingerprint {
 		if character < '0' || character > '9' && character < 'a' || character > 'f' {
+			return false
+		}
+	}
+	return true
+}
+
+func validStateCandidateFieldName(value string) bool {
+	if len(value) == 0 || len(value) > 64 || value[0] < 'a' || value[0] > 'z' {
+		return false
+	}
+	for index := 1; index < len(value); index++ {
+		character := value[index]
+		letter := character >= 'a' && character <= 'z'
+		digit := character >= '0' && character <= '9'
+		if !letter && !digit && character != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func validStateCandidateParserFields(columns map[string]ingest.FieldMapping, fields []StateCandidateField) bool {
+	if len(columns) != len(fields) {
+		return false
+	}
+	for _, field := range fields {
+		mapping, exists := columns[field.Name]
+		if !exists || mapping.Target != field.Name || mapping.Required != field.Required {
+			return false
+		}
+		kind := "string"
+		switch field.Kind {
+		case "integer":
+			kind = "integer"
+		case "decimal":
+			kind = "money"
+		case "date":
+			kind = "date"
+		case "boolean":
+			kind = "boolean"
+		case "string", "url", "sha256":
+		default:
+			return false
+		}
+		if mapping.Type != kind {
 			return false
 		}
 	}
@@ -171,9 +327,18 @@ func (service Service) PreviewManualImport(
 	if err := service.authorizeSync(principal, tenantID); err != nil {
 		return domainsources.ManualImport{}, err
 	}
-	isStateSource := sourceID == "SC-01" || sourceID == "SC-02"
+	if sourceID == "SC-04" {
+		// DOE CSV rows require opaque PDF hash bindings. The public manual-import
+		// route has no trusted way to resolve those bindings, so keep this path
+		// closed until it can verify previously stored PDF evidence end to end.
+		return domainsources.ManualImport{}, domainsources.ErrInvalid
+	}
+	isStateSource := sourceID == "SC-01" || sourceID == "SC-02" || sourceID == "SC-03" || sourceID == "SC-05"
 	if isStateSource != (input.StateCandidate != nil) || input.StateCandidate != nil &&
-		(service.stateCandidateValidator == nil || !validStateCandidateOptions(*input.StateCandidate)) {
+		(service.stateCandidateValidator == nil || !validStateCandidateOptions(sourceID, *input.StateCandidate)) {
+		return domainsources.ManualImport{}, domainsources.ErrInvalid
+	}
+	if (sourceID == "SC-03" || sourceID == "SC-05") && input.EntityType != "administrative_observation" {
 		return domainsources.ManualImport{}, domainsources.ErrInvalid
 	}
 	dataset, err := service.repository.GetDataset(ctx, sourceID, datasetID)
@@ -247,6 +412,9 @@ func (service Service) PreviewManualImport(
 				return domainsources.ErrInvalid
 			}
 			if !validStateCandidatePreflight(preflight, sourceID, datasetID, *input.StateCandidate) || len(candidateExternalKeys) != preflight.Rows {
+				return domainsources.ErrInvalid
+			}
+			if (sourceID == "SC-03" || sourceID == "SC-05") && !validStateCandidateParserFields(input.Parser.Columns, preflight.Fields) {
 				return domainsources.ErrInvalid
 			}
 			input.Metadata, readErr = addStateCandidateEvidence(input.Metadata, *input.StateCandidate, preflight)

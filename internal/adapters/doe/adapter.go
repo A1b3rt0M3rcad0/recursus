@@ -8,13 +8,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/A1b3rt0M3rcad0/recursus/internal/adapters/sc_evidence"
+	domainsources "github.com/A1b3rt0M3rcad0/recursus/internal/domain/sources"
 )
 
 const SourceID = "SC-04"
@@ -248,9 +248,7 @@ func validSHA256(value string) bool {
 }
 
 func validURL(value string) bool {
-	parsed, err := url.Parse(value)
-	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Host != "" &&
-		parsed.User == nil && parsed.Fragment == "" && len(value) <= 2048
+	return domainsources.SafeEvidenceURL(value)
 }
 
 func hasDisallowedControl(value string) bool {
